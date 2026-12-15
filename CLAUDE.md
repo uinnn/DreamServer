@@ -1,0 +1,21 @@
+# DreamServer
+
+DreamServer é um fork do [Paper](https://github.com/PaperMC/Paper) com melhorias próprias.
+
+## Regra 1 — Acompanhar sempre o upstream (Paper)
+- Todo commit novo do Paper (`upstream/main`) deve entrar no DreamServer. O DreamServer nunca pode ficar atrás do Paper.
+- Antes de qualquer trabalho: `git fetch upstream` e `git merge upstream/main`. Resolva conflitos preservando a mudança do Paper e reaplicando a do DreamServer por cima.
+- Remotes: `origin` = github.com/uinnn/DreamServer, `upstream` = github.com/PaperMC/Paper.
+- O workflow `.github/workflows/sync-upstream.yml` faz esse merge todo dia; se houver conflito ele falha e precisa ser resolvido manualmente.
+
+## Regra 2 — Compatibilidade total
+- Se funciona no Paper, tem que funcionar no DreamServer: não quebrar API, pacotes (`io.papermc.*`, `org.bukkit.*`), comportamento vanilla nem plugins.
+- `ServerBuildInfo.isBrandCompatible(papermc:paper)` continua retornando `true`.
+
+## Regra 3 — Diffs pequenos para facilitar merges
+- Não renomear pacotes, classes nem módulos do Paper. Mudar só o necessário.
+- Marcar toda alteração em arquivo do Paper com o comentário `// DreamServer - <motivo>` (mesmo padrão de `// Paper - ...`).
+- Código novo do DreamServer fica, sempre que possível, em arquivos/pacotes próprios.
+
+## Commits
+- Mensagens, branches e PRs em inglês.
