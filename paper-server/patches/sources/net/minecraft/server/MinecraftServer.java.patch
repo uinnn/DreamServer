@@ -1071,7 +1071,7 @@
          ObjectArrayList<NameAndId> sample = new ObjectArrayList<>(sampleSize);
          int offset = Mth.nextInt(this.random, 0, players.size() - sampleSize);
  
-@@ -1086,12 +_,46 @@
+@@ -1086,14 +_,50 @@
      protected void tickChildren(final BooleanSupplier haveTime) {
          ProfilerFiller profiler = Profiler.get();
          this.getPlayerList().getPlayers().forEach(playerx -> playerx.connection.suspendFlushing());
@@ -1118,7 +1118,11 @@
 +            // Paper end - per-world time
              profiler.pop();
          }
++
++        if (this.tickCount % 1200 == 0) this.structureTemplateManager.dreamExpireIdleTemplates(); // DreamServer - expire idle structure templates
  
+         if (this.tickCount % 20 == 0) {
+             profiler.push("timeSync");
 @@ -1101,10 +_,20 @@
              profiler.pop();
          }

@@ -26998,7 +26998,7 @@ index df28b83ab34b2e44a6ce2dbb903ef94db5496aaa..f961326218d56f1455df8d3b7b6079e2
          assert isValidNamespace(namespace);
          assert isValidPath(path);
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 5f835b52630f22ecb031cda8380c3a74ccf0d132..870717fa9906eb6db73be2ddc7d0512bca724878 100644
+index 555ba7504c8ae11f4217217034b4e589a4b907a0..84afb1c633bfbd1389165bf42205bda16dc11f1d 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -187,7 +187,7 @@ import net.minecraft.world.scores.ScoreboardSaveData;
@@ -27239,7 +27239,7 @@ index 5f835b52630f22ecb031cda8380c3a74ccf0d132..870717fa9906eb6db73be2ddc7d0512b
          this.tickFrame.end();
          this.recordEndOfTick(); // Paper - improve tick loop
          profiler.pop();
-@@ -2573,6 +2692,12 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2575,6 +2694,12 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          }
      }
  
@@ -31089,7 +31089,7 @@ index e24de8f105c9889b440c7ba482a0708ee22bb2a8..73b11ae5a52e760041ebe317470459b5
              "Server weather",
              () -> String.format(
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 50bcc1f6a69c13402da8b4c1f789c4c45f685695..d630684d7302717251b591764396bc4b5b3b7c87 100644
+index 77a3903123dfaba978667cab5f501146159db18d..900db38d439e991ff8650c1b021eaf9e470432f8 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -214,7 +214,7 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
