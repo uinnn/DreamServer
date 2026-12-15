@@ -17,8 +17,19 @@ Medições com `benchmark/` (seed fixa, 2000 mobs, sem jogadores). "Paralelo" = 
 | 1 | DAB (dynamic activation of brain) | ✅ feito, **desligado por padrão** (`dream.yml` → `dab.enabled`) | sequencial: MSPT −19%, alocação −22% (sem jogadores = efeito máximo) |
 | 15 | Compartilhar paletas | ⏭️ não feito | Paper usa paleta hash única de propósito (CPU > RAM); ganho estimado 2–5% |
 | 18 | Compactar luz | ⏭️ já no Moonrise | um array por seção em repouso, pool de arrays |
+| 7 | Redstone mais rápida | ⏭️ já no Paper, **recomendado** | `paper-world-defaults.yml` → `misc.redstone-implementation: ALTERNATE_CURRENT`: MSPT −16% com 400 clocks. Não é padrão: muda a ordem de updates em casos raros |
+| 6 | Hoppers | ⏭️ já no Paper | patch "Optimize Hoppers"; o custo restante é semântica vanilla (busca de item por AABB, `getMaxStackSize` via componentes) |
+| 4 | Entity tracker multithread | ❌ não feito | 2,8% da CPU no benchmark; risco de concorrência com plugins alto demais para o ganho |
+| 3 | Pathfinding assíncrono | ❌ não feito | 2,5% da CPU; o DAB já reduz; async quebraria plugins que leem paths no tick |
+| 8 | Lookup de blocos | ⏭️ já no Moonrise | `getBlockState` 1,3% da CPU |
+| 9 | Cache de receitas | ⏭️ sem evidência | 0,1% da CPU; precisa de cenário com crafters automáticos |
+| 10 | Stats/advancements | ⏭️ sem evidência | 0,3% da CPU; só pesa com jogadores (o benchmark ainda não tem bots) |
 | — | Watchdog busy-spin (bug) | ✅ corrigido | `WatchdogThread` ia de 3,6% das amostras de CPU para 0 |
 
 ## Configuração (`dream.yml`)
 Criado no primeiro boot. Qualquer opção pode ser sobrescrita com `-Ddreamserver.<caminho>=valor`
 (ex.: `-Ddreamserver.dab.enabled=true`).
+
+## Cenários do benchmark
+`--hoppers N` (cadeias de 16 hoppers carregadas + hoppers ociosos), `--redstone N` (clocks de observer + fio + lâmpadas),
+`--world-defaults arquivo.yml` (copiado para `config/paper-world-defaults.yml`).

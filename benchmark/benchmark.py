@@ -120,6 +120,32 @@ def spawn_workload(server: Server, entities: int, radius: int) -> None:
 GC_UPTIME = re.compile(r"^\[([\d.]+)s\]")
 
 
+def build_hoppers(server: Server, chains: int) -> None:
+    """chains x (chest -> 16 hoppers -> chest), all moving items every tick."""
+    for i in range(chains):
+        x, z = -100 + (i % 20) * 10, -100 + (i // 20) * 4
+        y = 120
+        server.send(f"setblock {x} {y} {z} minecraft:chest")
+        for slot in range(27):
+            server.send(f"item replace block {x} {y} {z} container.{slot} with minecraft:cobblestone 64")
+        server.send(f"fill {x + 1} {y} {z} {x + 16} {y} {z} minecraft:hopper[facing=east]")
+        server.send(f"setblock {x + 17} {y} {z} minecraft:chest")
+        # idle hoppers under the chain (the common case on real servers)
+        server.send(f"fill {x} {y - 1} {z} {x + 17} {y - 1} {z} minecraft:hopper[facing=down]")
+
+
+def build_redstone(server: Server, clocks: int) -> None:
+    """clocks x (observer clock driving a 15-block redstone line and lamps)."""
+    for i in range(clocks):
+        x, z = -100 + (i % 20) * 10, 40 + (i // 20) * 4
+        y = 120
+        server.send(f"fill {x - 1} {y - 1} {z} {x + 16} {y - 1} {z} minecraft:stone")
+        server.send(f"fill {x + 1} {y} {z} {x + 15} {y} {z} minecraft:redstone_wire")
+        server.send(f"fill {x + 1} {y} {z + 1} {x + 15} {y} {z + 1} minecraft:redstone_lamp")
+        server.send(f"setblock {x} {y} {z} minecraft:observer[facing=up]")
+        server.send(f"setblock {x} {y + 1} {z} minecraft:observer[facing=down]")
+
+
 def parse_gc(path: Path, since_s: float = 0.0) -> dict:
     """GC stats; allocation rate counts only GCs after since_s (JVM uptime) to skip startup."""
     pauses, after = [], []
@@ -169,6 +195,9 @@ def main() -> int:
     ap.add_argument("--jvm-args", default="", help="extra JVM args (quoted)")
     ap.add_argument("--port", type=int, default=25599)
     ap.add_argument("--workdir", default=str(ROOT / "work"))
+    ap.add_argument("--hoppers", type=int, default=0, help="hopper chains to build (scenario)")
+    ap.add_argument("--redstone", type=int, default=0, help="observer clocks to build (scenario)")
+    ap.add_argument("--world-defaults", default=None, help="file copied to config/paper-world-defaults.yml before start")
     ap.add_argument("--histogram", action="store_true", help="save a jcmd GC.class_histogram (live objects) at the end")
     ap.add_argument("--keep-world", action="store_true", help="reuse the world from a previous run")
     args = ap.parse_args()
@@ -191,6 +220,9 @@ def main() -> int:
         else:
             print("Accept the Minecraft EULA first: create run/eula.txt with eula=true", file=sys.stderr)
             return 2
+    if args.world_defaults:
+        (work / "config").mkdir(exist_ok=True)
+        shutil.copy(args.world_defaults, work / "config" / "paper-world-defaults.yml")
     (work / "server.properties").write_text(SERVER_PROPERTIES.format(port=args.port), encoding="utf-8")
     gc_log = work / "gc.log"
     if gc_log.exists():
@@ -207,6 +239,10 @@ def main() -> int:
         sampling_from = None
         print(f"started in {startup_s}s, spawning {args.entities} entities")
         spawn_workload(server, args.entities, args.radius)
+        if args.hoppers:
+            build_hoppers(server, args.hoppers)
+        if args.redstone:
+            build_redstone(server, args.redstone)
         print(f"warming up {args.warmup}s")
         time.sleep(args.warmup)
 
@@ -225,8 +261,8 @@ def main() -> int:
         mark = server.mark()
         server.send("execute if entity @e")
         try:
-            count_line = server.lines[server.wait_for(r"count: \d+", start=mark, timeout=10)]
-            entity_count = int(re.search(r"count: (\d+)", count_line).group(1))
+            count_line = server.lines[server.wait_for(r"(?i)count: \d+", start=mark, timeout=10)]
+            entity_count = int(re.search(r"(?i)count: (\d+)", count_line).group(1))
         except TimeoutError:
             pass
         histogram = None
@@ -243,7 +279,7 @@ def main() -> int:
         "time": dt.datetime.now().isoformat(timespec="seconds"),
         "commit": git_commit(),
         "jar": jar.name,
-        "params": {k: getattr(args, k) for k in ("entities", "radius", "warmup", "duration", "memory", "jvm_args")},
+        "params": {k: getattr(args, k) for k in ("entities", "radius", "warmup", "duration", "memory", "jvm_args", "hoppers", "redstone")},
         "startup_s": startup_s,
         "entities_alive": entity_count,
         "mspt_avg": round(statistics.mean(avgs), 3),
