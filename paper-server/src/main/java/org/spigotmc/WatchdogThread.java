@@ -57,6 +57,16 @@ public class WatchdogThread extends ca.spottedleaf.moonrise.common.util.TickThre
         }
     }
 
+    // DreamServer start - do not busy-spin
+    private static void dreamSleepBeforeRecheck() {
+        try {
+            Thread.sleep(100L);
+        } catch (final InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+    }
+    // DreamServer end - do not busy-spin
+
     @Override
     public void run() {
         while (!this.stopping) {
@@ -68,10 +78,14 @@ public class WatchdogThread extends ca.spottedleaf.moonrise.common.util.TickThre
                 // Don't spam early warning dumps
                 if (!isLongTimeout && (this.earlyWarningEvery <= 0 ||
                     !hasStarted || currentTime < this.lastEarlyWarning + this.earlyWarningEvery ||
-                    currentTime < this.lastTick + this.earlyWarningDelay))
+                    currentTime < this.lastTick + this.earlyWarningDelay)) {
+                    dreamSleepBeforeRecheck(); // DreamServer - do not busy-spin while a tick is slow or the server is stopping
                     continue;
-                if (!isLongTimeout && server.hasStopped())
+                }
+                if (!isLongTimeout && server.hasStopped()) {
+                    dreamSleepBeforeRecheck(); // DreamServer - do not busy-spin during shutdown
                     continue; // Don't spam early watchdog warnings during shutdown, we'll come back to this...
+                }
                 this.lastEarlyWarning = currentTime;
                 if (isLongTimeout) {
                     logger.log(Level.SEVERE, "------------------------------");
