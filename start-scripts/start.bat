@@ -11,7 +11,7 @@ if "%GC%"=="" set GC=g1
 if "%JAR%"=="" set JAR=dreamserver.jar
 
 rem Compact object headers (JDK 25+) shrink every object header from 12 to 8 bytes: less heap, better cache use.
-set COMMON=-Xms%MEMORY% -Xmx%MEMORY% -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+PerfDisableSharedMem -XX:+UseCompactObjectHeaders
+set COMMON=-Xms%MEMORY% -Xmx%MEMORY% -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+PerfDisableSharedMem -XX:+UseCompactObjectHeaders -XX:+UseStringDeduplication
 
 if /I "%GC%"=="zgc" (
   set GC_FLAGS=-XX:+UseZGC

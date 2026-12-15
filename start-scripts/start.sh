@@ -11,7 +11,7 @@ GC="${GC:-g1}"
 JAR="${JAR:-dreamserver.jar}"
 
 # Compact object headers (JDK 25+) shrink every object header from 12 to 8 bytes: less heap, better cache use.
-COMMON="-Xms$MEMORY -Xmx$MEMORY -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+PerfDisableSharedMem -XX:+UseCompactObjectHeaders"
+COMMON="-Xms$MEMORY -Xmx$MEMORY -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+PerfDisableSharedMem -XX:+UseCompactObjectHeaders -XX:+UseStringDeduplication"
 
 if [ "$GC" = "zgc" ]; then
   GC_FLAGS="-XX:+UseZGC"

@@ -26,6 +26,8 @@ def main() -> int:
     ap.add_argument("--quick", action="store_true", help="short warmup/duration")
     ap.add_argument("--histogram", action="store_true")
     ap.add_argument("--rounds", type=int, default=1)
+    ap.add_argument("--before-jvm-args", default="", help="JVM args only for the before side")
+    ap.add_argument("--after-jvm-args", default="", help="JVM args only for the after side")
     args, extra = ap.parse_known_args()
 
     timing = ["--warmup", "30", "--duration", "45"] if args.quick else []
@@ -39,6 +41,9 @@ def main() -> int:
                    "--workdir", str(ROOT / f"work-{side}"), *timing, *extra]
             if args.histogram:
                 cmd.append("--histogram")
+            side_args = getattr(args, f"{side}_jvm_args")
+            if side_args:
+                cmd.append(f"--jvm-args={side_args}")
             procs[side] = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         for side, proc in procs.items():
             out, _ = proc.communicate()
