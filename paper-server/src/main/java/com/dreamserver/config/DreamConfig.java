@@ -32,16 +32,16 @@ public final class DreamConfig {
             "Options that change vanilla behaviour are disabled by default."
         ));
 
-        config.setComments("dab", java.util.List.of(
-            "Dynamic activation of brain: mobs farther than start-distance from every player",
-            "run goal selection and brain sensors/behaviour starts less often.",
-            "interval = clamp(distanceSquared >> activation-dist-mod, 1, max-tick-interval)"
-        ));
         dabEnabled = getBoolean(config, "dab.enabled", false);
         dabStartDistance = getInt(config, "dab.start-distance", 12);
         dabStartDistanceSquared = dabStartDistance * dabStartDistance;
         dabMaxTickInterval = Math.max(1, getInt(config, "dab.max-tick-interval", 20));
         dabActivationDistanceMod = Math.max(0, Math.min(30, getInt(config, "dab.activation-dist-mod", 8)));
+        config.setComments("dab", java.util.List.of(
+            "Dynamic activation of brain: mobs farther than start-distance from every player",
+            "run goal selection and brain sensors/behaviour starts less often.",
+            "interval = clamp(distanceSquared >> activation-dist-mod, 1, max-tick-interval)"
+        ));
 
         try {
             config.save(FILE);
