@@ -61,3 +61,22 @@
          }, context -> {
              Vec3 delta = context.getFrom().subtract(context.getTo());
              return BlockHitResult.miss(context.getTo(), Direction.getApproximateNearest(delta.x, delta.y, delta.z), BlockPos.containing(context.getTo()));
+@@ -183,8 +_,8 @@
+ 
+             return true;
+         } else {
+-            LongSet visitedBlocks = new LongOpenHashSet();
+-
++            final LongOpenHashSet visitedBlocks = com.dreamserver.util.ReusableLongSets.acquire(); // DreamServer - reuse scratch set instead of allocating per moving entity
++            try { // DreamServer
+             for (BlockPos blockPos : BlockPos.betweenCornersInDirection(aabbAtTarget.move(travel.scale(-1.0)), travel)) {
+                 if (!visitor.visit(blockPos, 0)) {
+                     return false;
+@@ -205,6 +_,7 @@
+             }
+ 
+             return true;
++            } finally { com.dreamserver.util.ReusableLongSets.release(visitedBlocks); } // DreamServer
+         }
+     }
+ 
