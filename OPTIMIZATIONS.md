@@ -33,3 +33,17 @@ Criado no primeiro boot. Qualquer opção pode ser sobrescrita com `-Ddreamserve
 ## Cenários do benchmark
 `--hoppers N` (cadeias de 16 hoppers carregadas + hoppers ociosos), `--redstone N` (clocks de observer + fio + lâmpadas),
 `--world-defaults arquivo.yml` (copiado para `config/paper-world-defaults.yml`).
+
+## Block entities decorativos
+Um block entity marcado como decorativo continua no mundo com os mesmos dados (o cliente vê igual:
+placas, banners, cabeças, baús), mas **não tica, não é container, não abre menu e o comparador lê 0**.
+
+- Marcar uma região: `/dream decorate x1 y1 z1 x2 y2 z2 [mundo] [force]` (desfazer: `undecorate`).
+  Containers com itens são pulados; `force` marca mesmo assim e os itens ficam guardados até o `undecorate`.
+- Item que já coloca decorativo: `/dream give hopper [qtd]`.
+- Conferir o bloco que você está olhando: `/dream check`.
+- Plugins: `TileState#getPersistentDataContainer()` com a chave `dreamserver:decorative` (byte 1).
+- Permissão: `dreamserver.command.dream` (op).
+- Limitação: quebrar um bloco decorativo dropa o item normal (a marca não volta no item).
+
+Benchmark (400 cadeias de hoppers, sequencial): MSPT **5,88 → 1,47 ms (−75%)**, pico 25 → 3 ms.

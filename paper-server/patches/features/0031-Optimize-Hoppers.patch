@@ -84,7 +84,7 @@ index f6bda735378900d16f3d20ec3f2e1a5bafe57b05..5268b541026efa740ea123f708a91c15
          return copy;
      }
 diff --git a/net/minecraft/world/level/block/entity/BlockEntity.java b/net/minecraft/world/level/block/entity/BlockEntity.java
-index ef920fb522bba4bfefda81f23dfe564570f2ce85..fd8227022d6dd8438ea6764bf1f5646e16394af7 100644
+index e38c088c640ab0d6b9dbb11978ede787e5df1c5b..6e1cb04dccd2c48e64ce5765730667c34ce2699d 100644
 --- a/net/minecraft/world/level/block/entity/BlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BlockEntity.java
 @@ -40,6 +40,7 @@ import org.jspecify.annotations.Nullable;
@@ -95,7 +95,7 @@ index ef920fb522bba4bfefda81f23dfe564570f2ce85..fd8227022d6dd8438ea6764bf1f5646e
      // CraftBukkit start - data containers
      private static final org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry DATA_TYPE_REGISTRY = new org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry();
      public final org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer persistentDataContainer;
-@@ -211,6 +212,7 @@ public abstract class BlockEntity implements DebugValueSource, TypedInstance<Blo
+@@ -213,6 +214,7 @@ public abstract class BlockEntity implements DebugValueSource, TypedInstance<Blo
  
      public void setChanged() {
          if (this.level != null && this.real) { // Paper - don't broadcast for fake block entities
@@ -104,7 +104,7 @@ index ef920fb522bba4bfefda81f23dfe564570f2ce85..fd8227022d6dd8438ea6764bf1f5646e
          }
      }
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index 54718e68efdd71c192fcdf799b2e0868ede157a9..c094f53b72811eb20873944a5cedeb1ab24337ee 100644
+index 8c39bb14e95f4de2a78c6a3ad69a7bdef711d520..5499e1be825df548a25170971b039107187751ab 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -142,6 +142,43 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
@@ -539,7 +539,7 @@ index 54718e68efdd71c192fcdf799b2e0868ede157a9..c094f53b72811eb20873944a5cedeb1a
              result = getEntityContainer(level, x, y, z);
          }
  
-@@ -573,14 +738,14 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+@@ -574,14 +739,14 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
      }
  
      private static @Nullable Container getEntityContainer(final Level level, final double x, final double y, final double z) {

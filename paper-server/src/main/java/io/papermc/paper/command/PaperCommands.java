@@ -31,6 +31,7 @@ public final class PaperCommands {
         COMMANDS.forEach((s, command) -> {
             server.server.getCommandMap().register(s, "Paper", command);
         });
+        server.server.getCommandMap().register("dream", "DreamServer", new com.dreamserver.command.DreamCommand("dream")); // DreamServer
     }
 
     public static void registerCommands() {

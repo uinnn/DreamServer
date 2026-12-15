@@ -47,7 +47,7 @@
  
          return new BlockPos(x, y, z);
      }
-@@ -94,6 +_,12 @@
+@@ -94,7 +_,15 @@
      }
  
      protected void loadAdditional(final ValueInput input) {
@@ -57,9 +57,12 @@
 +        input.read("PublicBukkitValues", CompoundTag.CODEC)
 +            .ifPresent(this.persistentDataContainer::putAll);
 +        // Paper end - read persistent data container
++        this.dreamDecorative = com.dreamserver.block.DecorativeBlocks.readMark(this); // DreamServer - decorative block entities
      }
++    public boolean dreamDecorative; // DreamServer - decorative block entities: no ticking, no container behaviour
  
      public final void loadWithComponents(final ValueInput input) {
+         this.loadAdditional(input);
 @@ -106,6 +_,11 @@
      }
  

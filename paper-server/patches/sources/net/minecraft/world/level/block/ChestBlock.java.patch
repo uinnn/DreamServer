@@ -32,7 +32,15 @@
                  player.awardStat(this.getOpenChestStat());
                  PiglinAi.angerNearbyPiglins(serverLevel, player, true);
              }
-@@ -295,7 +_,13 @@
+@@ -274,6 +_,7 @@
+     public static @Nullable Container getContainer(
+         final ChestBlock block, final BlockState state, final Level level, final BlockPos pos, final boolean ignoreBeingBlocked
+     ) {
++        if (com.dreamserver.block.DecorativeBlocks.isDecorative(level, pos)) return null; // DreamServer - decorative block entities are not containers
+         return block.combine(state, level, pos, ignoreBeingBlocked).apply(CHEST_COMBINER).orElse(null);
+     }
+ 
+@@ -295,7 +_,14 @@
  
      @Override
      public @Nullable MenuProvider getMenuProvider(final BlockState state, final Level level, final BlockPos pos) {
@@ -42,6 +50,7 @@
 +    }
 +
 +    public @Nullable MenuProvider getMenuProvider(final BlockState state, final Level level, final BlockPos pos, final boolean ignoreObstructions) {
++        if (com.dreamserver.block.DecorativeBlocks.isDecorative(level, pos)) return null; // DreamServer - decorative block entities have no menu
 +        return this.combine(state, level, pos, ignoreObstructions).apply(MENU_PROVIDER_COMBINER).orElse(null);
 +    // CraftBukkit end
      }

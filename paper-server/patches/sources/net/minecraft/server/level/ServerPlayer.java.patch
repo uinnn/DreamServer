@@ -985,9 +985,11 @@
      }
  
      @Override
-@@ -1434,12 +_,39 @@
+@@ -1433,13 +_,41 @@
+         if (provider == null) {
              return OptionalInt.empty();
          }
++        if (provider instanceof net.minecraft.world.level.block.entity.BlockEntity blockEntity && blockEntity.dreamDecorative) return OptionalInt.empty(); // DreamServer - decorative block entities have no menu
  
 -        if (this.containerMenu != this.inventoryMenu) {
 +        if (false && this.containerMenu != this.inventoryMenu) { // CraftBukkit - SPIGOT-6552: Handle inventory closing in CraftEventFactory#callInventoryOpenEventWithTitle(...)

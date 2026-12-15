@@ -246,14 +246,32 @@
      public boolean isEmpty() {
          return false;
      }
-@@ -685,6 +_,7 @@
+@@ -685,6 +_,8 @@
      }
  
      private <T extends BlockEntity> void updateBlockEntityTicker(final T blockEntity) {
 +        if (!this.level.paperConfig().unsupportedSettings.ticking.blockEntities) return; // Paper - option to disable ticking
++        if (blockEntity.dreamDecorative) { this.removeBlockEntityTicker(blockEntity.getBlockPos()); return; } // DreamServer - decorative block entities never tick
          BlockState state = blockEntity.getBlockState();
          BlockEntityTicker<T> ticker = state.getTicker(this.level, (BlockEntityType<T>)blockEntity.getType());
          if (ticker == null) {
+@@ -706,6 +_,8 @@
+         }
+     }
+ 
++    public void dreamRefreshBlockEntityTicker(final BlockEntity blockEntity) { this.updateBlockEntityTicker(blockEntity); } // DreamServer - decorative block entities
++
+     private <T extends BlockEntity> TickingBlockEntity createTicker(final T blockEntity, final BlockEntityTicker<T> ticker) {
+         return new LevelChunk.BoundTickingBlockEntity<>(blockEntity, ticker);
+     }
+@@ -722,6 +_,7 @@
+ 
+         @Override
+         public void tick() {
++            if (this.blockEntity.dreamDecorative) return; // DreamServer - marked decorative after its ticker was created
+             if (!this.blockEntity.isRemoved() && this.blockEntity.hasLevel()) {
+                 BlockPos pos = this.blockEntity.getBlockPos();
+                 if (LevelChunk.this.isTicking(pos)) {
 @@ -732,7 +_,11 @@
                          if (this.blockEntity.getType().isValid(blockState)) {
                              this.ticker.tick(LevelChunk.this.level, this.blockEntity.getBlockPos(), blockState, this.blockEntity);
