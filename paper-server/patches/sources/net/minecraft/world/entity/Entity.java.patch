@@ -194,6 +194,18 @@
      public boolean isSpectator() {
          return false;
      }
+@@ -378,6 +_,11 @@
+         this.requiresPrecisePosition = requiresPrecisePosition;
+     }
+ 
++    // DreamServer start - dynamic activation of brain
++    public int dreamDabInterval = 1;
++    public int dreamDabNextRecompute;
++    // DreamServer end - dynamic activation of brain
++
+     @Override
+     public int getId() {
+         if (this.id == 0) {
 @@ -396,7 +_,7 @@
      }
  

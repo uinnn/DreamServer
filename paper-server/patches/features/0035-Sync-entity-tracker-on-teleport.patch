@@ -39,10 +39,10 @@ index db0f4c2bb30a057c22dae1c6155781812bb27d4b..f3154bc448a990bbb18b2f58144d639a
          // Paper start - Rework map holder tracking
          if (this.mapFrameViewers.remove(player)) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index a8fe1ff17461cf2ba25f4b2aa508319d71557dbc..8c1ab6bb8b03ecba4ee26544e583fd391e0c5731 100644
+index 780b98434cd62cd155f64b2319f8f3f211ff3ddd..c1c8e41df017ee9cc3f61d8957f2e423d81392f5 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -4394,6 +4394,13 @@ public abstract class Entity
+@@ -4399,6 +4399,13 @@ public abstract class Entity
                      ClientboundTeleportEntityPacket.teleport(this.getId(), PositionMoveRotation.of(this), Set.of(), this.onGround),
                      playerx -> !passengers.contains(playerx)
                  );

@@ -32293,7 +32293,7 @@ index e3644ac93ffc2cfdc5e788456e9d54a9975272f3..6111ecdfaac7c003859040d49d91cc74
 +    // Paper end - block counting
  }
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 83ebbbff541c09f05a6a29081f413b3ba3318041..96ea45c5e5474adb5c16a86b349e5b3e3605fdab 100644
+index 1accc7477a16d6efa95a0e26490c266f23d024fc..dcc06fcd2f50ab8dad133c139ed09058efecd90c 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -166,7 +166,7 @@ public abstract class Entity
@@ -32544,7 +32544,7 @@ index 83ebbbff541c09f05a6a29081f413b3ba3318041..96ea45c5e5474adb5c16a86b349e5b3e
  
      public Entity(final EntityType<?> type, final Level level) {
          this.type = type;
-@@ -1504,34 +1610,81 @@ public abstract class Entity
+@@ -1509,34 +1615,81 @@ public abstract class Entity
      }
  
      private Vec3 collide(final Vec3 movement) {
@@ -32649,7 +32649,7 @@ index 83ebbbff541c09f05a6a29081f413b3ba3318041..96ea45c5e5474adb5c16a86b349e5b3e
      }
  
      private static float[] collectCandidateStepUpHeights(
-@@ -2911,17 +3064,106 @@ public abstract class Entity
+@@ -2916,17 +3069,106 @@ public abstract class Entity
              return false;
          }
  
@@ -32766,7 +32766,7 @@ index 83ebbbff541c09f05a6a29081f413b3ba3318041..96ea45c5e5474adb5c16a86b349e5b3e
      }
  
      public InteractionResult interact(final Player player, final InteractionHand hand, final Vec3 location) {
-@@ -4593,15 +4835,17 @@ public abstract class Entity
+@@ -4598,15 +4840,17 @@ public abstract class Entity
      }
  
      public Iterable<Entity> getIndirectPassengers() {
@@ -32792,7 +32792,7 @@ index 83ebbbff541c09f05a6a29081f413b3ba3318041..96ea45c5e5474adb5c16a86b349e5b3e
      }
  
      public int countPlayerPassengers() {
-@@ -4929,6 +5173,15 @@ public abstract class Entity
+@@ -4934,6 +5178,15 @@ public abstract class Entity
      }
  
      public final void setPosRaw(double x, double y, double z, boolean forceBoundingBoxUpdate) {
@@ -32808,7 +32808,7 @@ index 83ebbbff541c09f05a6a29081f413b3ba3318041..96ea45c5e5474adb5c16a86b349e5b3e
          if (!checkPosition(this, x, y, z)) {
              return;
          }
-@@ -5091,6 +5344,12 @@ public abstract class Entity
+@@ -5096,6 +5349,12 @@ public abstract class Entity
  
      @Override
      public final void setRemoved(final Entity.RemovalReason reason, org.bukkit.event.entity.EntityRemoveEvent.@Nullable Cause cause) { // CraftBukkit - add Bukkit remove cause
@@ -32821,7 +32821,7 @@ index 83ebbbff541c09f05a6a29081f413b3ba3318041..96ea45c5e5474adb5c16a86b349e5b3e
          org.bukkit.craftbukkit.event.CraftEventFactory.callEntityRemoveEvent(this, cause); // CraftBukkit
          final boolean alreadyRemoved = this.removalReason != null; // Paper - Folia schedulers
          if (this.removalReason == null) {
-@@ -5102,7 +5361,7 @@ public abstract class Entity
+@@ -5107,7 +5366,7 @@ public abstract class Entity
              this.stopRiding();
          }
  
@@ -32830,7 +32830,7 @@ index 83ebbbff541c09f05a6a29081f413b3ba3318041..96ea45c5e5474adb5c16a86b349e5b3e
          this.levelCallback.onRemove(reason);
          this.onRemoval(reason);
          // Paper start - Folia schedulers
-@@ -5140,7 +5399,7 @@ public abstract class Entity
+@@ -5145,7 +5404,7 @@ public abstract class Entity
      public boolean shouldBeSaved() {
          return (this.removalReason == null || this.removalReason.shouldSave())
              && !this.isPassenger()

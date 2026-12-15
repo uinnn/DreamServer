@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/entity/ai/Brain.java
++++ b/net/minecraft/world/entity/ai/Brain.java
+@@ -387,8 +_,10 @@
+ 
+     public void tick(final ServerLevel level, final E body) {
+         this.forgetOutdatedMemories();
++        if (com.dreamserver.entity.DynamicActivation.shouldRun(body)) { // DreamServer - dynamic activation of brain: sensors and behaviour starts run less often far from players
+         this.tickSensors(level, body);
+         this.startEachNonRunningBehavior(level, body);
++        } // DreamServer - dynamic activation of brain
+         this.tickEachRunningBehavior(level, body);
+     }
+ 

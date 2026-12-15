@@ -240,7 +240,7 @@
                      this.noActionTime = 0;
                  }
              }
-@@ -732,6 +_,15 @@
+@@ -732,12 +_,22 @@
      @Override
      protected final void serverAiStep() {
          this.noActionTime++;
@@ -256,6 +256,14 @@
          ProfilerFiller profiler = Profiler.get();
          profiler.push("sensing");
          this.sensing.tick();
+         profiler.pop();
+         int idBasedTickCount = this.tickCount + this.getId();
+-        if (idBasedTickCount % 2 != 0 && this.tickCount > 1) {
++        final int dreamDabInterval = com.dreamserver.entity.DynamicActivation.interval(this); // DreamServer - dynamic activation of brain
++        if ((dreamDabInterval > 1 ? idBasedTickCount % dreamDabInterval != 0 : idBasedTickCount % 2 != 0) && this.tickCount > 1) { // DreamServer - dynamic activation of brain
+             profiler.push("targetSelector");
+             this.targetSelector.tickRunningGoals(false);
+             profiler.pop();
 @@ -905,15 +_,79 @@
              public boolean stillValid(final Player player) {
                  return player.getVehicle() == Mob.this || player.isWithinEntityInteractionRange(Mob.this, 4.0);

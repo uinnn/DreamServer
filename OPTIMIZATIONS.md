@@ -1,0 +1,24 @@
+# DreamServer — status das otimizações
+
+Medições com `benchmark/` (seed fixa, 2000 mobs, sem jogadores). "Paralelo" = `ab.py` (dois servidores ao mesmo tempo, MSPT ruidoso); "sequencial" = runs um depois do outro.
+
+| # | Ideia | Status | Resultado medido |
+|---|-------|--------|------------------|
+| — | Cache de templates de estrutura | ✅ feito | heap vivo 321 → 302 MB (−6%) |
+| 20 | Benchmark reproduzível | ✅ feito | `benchmark/` (benchmark, ab, compare, alloc_sites) |
+| 19 | Flags/GC recomendados | ✅ feito | `start-scripts/`, aviso no boot |
+| 13 | Boxing / alocação em hot paths | ✅ feito | `PathType.values()` era 3,5% da alocação |
+| 16 | Objetos temporários | ✅ parcial | scratch set reutilizado, `addAll` vazio, iteradores de fluido (~4,4% da alocação). `AABB`/`Vec3` são imutáveis e não podem ir para pool com segurança |
+| 14 | Deduplicar strings | ✅ feito | `-XX:+UseStringDeduplication` nos scripts: −6 MB de `byte[]` |
+| 12 | Flush consolidation | ⏭️ já no Paper | `FlushConsolidationHandler` |
+| 11 | Compressão nativa | ⏭️ já no Paper | libdeflate + cipher do Velocity |
+| 5 | Inactive tick agressivo | ⏭️ já no Paper | entity activation range + throttle de goal selector inativo |
+| 2 | Throttle de sensores/goals | ✅ via DAB | |
+| 1 | DAB (dynamic activation of brain) | ✅ feito, **desligado por padrão** (`dream.yml` → `dab.enabled`) | sequencial: MSPT −19%, alocação −22% (sem jogadores = efeito máximo) |
+| 15 | Compartilhar paletas | ⏭️ não feito | Paper usa paleta hash única de propósito (CPU > RAM); ganho estimado 2–5% |
+| 18 | Compactar luz | ⏭️ já no Moonrise | um array por seção em repouso, pool de arrays |
+| — | Watchdog busy-spin (bug) | ✅ corrigido | `WatchdogThread` ia de 3,6% das amostras de CPU para 0 |
+
+## Configuração (`dream.yml`)
+Criado no primeiro boot. Qualquer opção pode ser sobrescrita com `-Ddreamserver.<caminho>=valor`
+(ex.: `-Ddreamserver.dab.enabled=true`).
