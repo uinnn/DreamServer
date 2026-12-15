@@ -117,15 +117,32 @@ def spawn_workload(server: Server, entities: int, radius: int) -> None:
         server.send(f"summon minecraft:{kind} {x} 200 {z} {{PersistenceRequired:1b}}")
 
 
-def parse_gc(path: Path) -> dict:
+GC_UPTIME = re.compile(r"^\[([\d.]+)s\]")
+
+
+def parse_gc(path: Path, since_s: float = 0.0) -> dict:
+    """GC stats; allocation rate counts only GCs after since_s (JVM uptime) to skip startup."""
     pauses, after = [], []
+    allocated_mb, first_t, last_t, prev_after = 0, None, None, None
     if path.exists():
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             m = GC_PAUSE.search(line)
             if m:
-                after.append(int(m.group(2)))
+                before_mb, after_mb = int(m.group(1)), int(m.group(2))
+                after.append(after_mb)
                 pauses.append(float(m.group(4)))
+                t = GC_UPTIME.search(line)
+                t = float(t.group(1)) if t else 0.0
+                if t >= since_s:
+                    if first_t is None:
+                        first_t = t  # window starts at the first GC after since_s
+                    else:
+                        allocated_mb += max(0, before_mb - prev_after)
+                        last_t = t
+                prev_after = after_mb
+    alloc_rate = round(allocated_mb / (last_t - first_t), 1) if first_t is not None and last_t and last_t > first_t else 0
     return {
+        "alloc_mb_per_s": alloc_rate,
         "gc_count": len(pauses),
         "gc_pause_total_ms": round(sum(pauses), 2),
         "gc_pause_avg_ms": round(statistics.mean(pauses), 3) if pauses else 0,
@@ -152,6 +169,7 @@ def main() -> int:
     ap.add_argument("--jvm-args", default="", help="extra JVM args (quoted)")
     ap.add_argument("--port", type=int, default=25599)
     ap.add_argument("--workdir", default=str(ROOT / "work"))
+    ap.add_argument("--histogram", action="store_true", help="save a jcmd GC.class_histogram (live objects) at the end")
     ap.add_argument("--keep-world", action="store_true", help="reuse the world from a previous run")
     args = ap.parse_args()
 
@@ -186,12 +204,14 @@ def main() -> int:
     try:
         server.wait_for(r"Done \(")
         startup_s = round(time.time() - started, 2)
+        sampling_from = None
         print(f"started in {startup_s}s, spawning {args.entities} entities")
         spawn_workload(server, args.entities, args.radius)
         print(f"warming up {args.warmup}s")
         time.sleep(args.warmup)
 
         samples = []
+        sampling_from = time.time() - started  # ~JVM uptime when sampling starts
         end = time.time() + args.duration
         while time.time() < end:
             mark = server.mark()
@@ -209,6 +229,10 @@ def main() -> int:
             entity_count = int(re.search(r"count: (\d+)", count_line).group(1))
         except TimeoutError:
             pass
+        histogram = None
+        if args.histogram:
+            histogram = subprocess.run(["jcmd", str(server.proc.pid), "GC.class_histogram"],
+                                       capture_output=True, text=True, errors="replace").stdout
     finally:
         server.stop()
 
@@ -226,7 +250,7 @@ def main() -> int:
         "mspt_p95_of_5s_avg": round(percentile(avgs, 95), 3),
         "mspt_max": round(max(maxs), 3),
         "tps_estimate": round(min(20.0, 1000 / max(50.0, statistics.mean(avgs))), 2),
-        **parse_gc(gc_log),
+        **parse_gc(gc_log, sampling_from or 0.0),
         "samples": samples,
     }
     out_dir = ROOT / "results"
@@ -234,6 +258,11 @@ def main() -> int:
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     out = out_dir / f"{stamp}-{re.sub(r'[^A-Za-z0-9_.@-]', '_', result['label'])}.json"
     out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    if histogram:
+        hist_out = out.with_suffix(".histo.txt")
+        hist_out.write_text(histogram, encoding="utf-8")
+        print("histogram", hist_out)
+        print("\n".join(histogram.splitlines()[:25]))
     print(json.dumps({k: v for k, v in result.items() if k != "samples"}, indent=2))
     print("saved", out)
     return 0

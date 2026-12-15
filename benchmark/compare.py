@@ -5,7 +5,7 @@ import sys
 
 METRICS = [
     ("mspt_avg", "lower"), ("mspt_p95_of_5s_avg", "lower"), ("mspt_max", "lower"),
-    ("startup_s", "lower"), ("gc_count", "lower"), ("gc_pause_total_ms", "lower"),
+    ("startup_s", "lower"), ("alloc_mb_per_s", "lower"), ("gc_count", "lower"), ("gc_pause_total_ms", "lower"),
     ("gc_pause_max_ms", "lower"), ("heap_after_gc_avg_mb", "lower"), ("heap_after_gc_max_mb", "lower"),
     ("entities_alive", "same"),
 ]

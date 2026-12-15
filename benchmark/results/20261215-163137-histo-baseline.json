@@ -1,0 +1,48 @@
+{
+  "label": "histo-baseline",
+  "time": "2026-12-15T16:31:37",
+  "commit": "6564738b4b",
+  "jar": "paper-paperclip-26.4.local-SNAPSHOT.jar",
+  "params": {
+    "entities": 2000,
+    "radius": 128,
+    "warmup": 60,
+    "duration": 20,
+    "memory": "2G",
+    "jvm_args": ""
+  },
+  "startup_s": 33.52,
+  "entities_alive": null,
+  "mspt_avg": 21.075,
+  "mspt_p95_of_5s_avg": 22.9,
+  "mspt_max": 57.9,
+  "tps_estimate": 20.0,
+  "gc_count": 29,
+  "gc_pause_total_ms": 772.45,
+  "gc_pause_avg_ms": 26.636,
+  "gc_pause_max_ms": 214.281,
+  "heap_after_gc_avg_mb": 211.3,
+  "heap_after_gc_max_mb": 563,
+  "samples": [
+    [
+      20.3,
+      17.5,
+      36.5
+    ],
+    [
+      22.9,
+      17.8,
+      57.9
+    ],
+    [
+      21.7,
+      17.3,
+      41.8
+    ],
+    [
+      19.4,
+      16.8,
+      28.5
+    ]
+  ]
+}
