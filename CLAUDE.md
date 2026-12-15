@@ -19,3 +19,7 @@ DreamServer é um fork do [Paper](https://github.com/PaperMC/Paper) com melhoria
 
 ## Commits
 - Mensagens, branches e PRs em inglês.
+
+## Regra 4 — Desempenho se prova com números
+- Todo patch de desempenho/memória precisa de antes/depois com `benchmark/benchmark.py` + `benchmark/compare.py` (ver `benchmark/README.md`).
+- Mudanças abaixo de ~3% são ruído; rode cada lado pelo menos duas vezes.
