@@ -171,7 +171,7 @@ tasks.jar {
             "Specification-Version" to project.version,
             "Specification-Vendor" to "Paper Team",
             "Brand-Id" to "dreamserver:dreamserver",
-            "Brand-Name" to "DreamServer",
+            "Brand-Name" to "Dream",
             "Build-Number" to (build ?: ""),
             "Build-Time" to buildTime.toString(),
             "Git-Branch" to gitBranch,
