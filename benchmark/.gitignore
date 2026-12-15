@@ -1,3 +1,4 @@
 work/
 work-jars/
 *.histo.txt
+work-*/

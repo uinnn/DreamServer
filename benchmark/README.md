@@ -10,6 +10,8 @@ No patch is "faster" without a before/after result from here.
 4. Reads GC pauses and heap-after-GC from the JVM unified GC log (`-Xlog:gc`).
 5. Writes `benchmark/results/<time>-<label>.json`.
 
+For a fast parallel A/B use `ab.py` (see its docstring).
+
 The EULA is copied from `run/eula.txt`; accept it there first.
 
 ## Usage
