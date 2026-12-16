@@ -150,6 +150,14 @@ public final class TemplateManager {
             }
         });
         settings.rebuild(warnings);
+        if (!settings.disabledStructureIds.isEmpty()) {
+            final var structures = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+            for (final net.minecraft.resources.Identifier id : settings.disabledStructureIds) {
+                if (structures.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE, id)).isEmpty()) {
+                    warnings.add("world.disabled-structures: unknown structure " + id);
+                }
+            }
+        }
         level.dreamSettings = settings;
         ConfigBridge.apply(level.paperConfig(), ConfigBridge.WORLD_PREFIX, values, warnings); // paper-world.*
         if (!globalBridgeApplied) {
