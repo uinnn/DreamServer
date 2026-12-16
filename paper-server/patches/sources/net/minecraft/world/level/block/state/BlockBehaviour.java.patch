@@ -156,6 +156,19 @@
          }
  
          public void affectNeighborsAfterRemoval(final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
+@@ -778,10 +_,12 @@
+         }
+ 
+         public void tick(final ServerLevel level, final BlockPos pos, final RandomSource random) {
++            if (level.dreamSettings.isScheduledTickDisabled(this.getBlock())) return; // DreamServer - template block physics
+             this.getBlock().tick(this.asState(), level, pos, random);
+         }
+ 
+         public void randomTick(final ServerLevel level, final BlockPos pos, final RandomSource random) {
++            if (level.dreamSettings.isRandomTickDisabled(this.getBlock())) return; // DreamServer - template random ticks
+             this.getBlock().randomTick(this.asState(), level, pos, random);
+         }
+ 
 @@ -799,6 +_,7 @@
              final ServerLevel level, final BlockPos pos, final ItemStack tool, final boolean dropExperience, final @Nullable Entity breaker
          ) {

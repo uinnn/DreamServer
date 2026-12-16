@@ -35,7 +35,11 @@
                  this.playEatingSound();
                  return InteractionResult.SUCCESS_SERVER;
              }
-@@ -170,8 +_,23 @@
+@@ -167,11 +_,27 @@
+     }
+ 
+     public boolean canFallInLove() {
++        if (this.level() instanceof net.minecraft.server.level.ServerLevel serverLevel && !serverLevel.dreamSettings.breeding) return false; // DreamServer - template breeding
          return this.inLove <= 0;
      }
  

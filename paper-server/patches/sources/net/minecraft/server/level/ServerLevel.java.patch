@@ -243,13 +243,15 @@
              this.chunkSource.chunkScanner(),
              this.registryAccess(),
              server.getStructureTemplateManager(),
-@@ -300,13 +_,21 @@
+@@ -300,13 +_,23 @@
  
          this.sleepStatus = new SleepStatus();
          this.gameEventDispatcher = new GameEventDispatcher(this);
 -        this.waypointManager = new ServerWaypointManager();
 +        this.waypointManager = new ServerWaypointManager(this); // Paper - optimize ServerWaypointManager with locator bar disabled
          this.environmentAttributes = EnvironmentAttributeSystem.builder().addDefaultLayers(this).build();
++        com.dreamserver.template.TemplateManager.applyWorld(this); // DreamServer - templates
++        com.dreamserver.template.TemplateManager.applyGamerules(this); // DreamServer - templates
          this.uncachedBiomeResolver = new BiomeManager(
              this.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(this.getChunkSource().randomState()), BiomeManager.obfuscateSeed(seed)
          );
@@ -362,7 +364,30 @@
  
          profiler.popPush("tickBlocks");
          if (tickSpeed > 0) {
-@@ -553,12 +_,12 @@
+@@ -546,19 +_,35 @@
+         profiler.pop();
+     }
+ 
++    public com.dreamserver.template.WorldSettings dreamSettings = new com.dreamserver.template.WorldSettings(); // DreamServer - templates
++
++    // DreamServer start - templates
++    public void dreamRefreshAllBlockEntityTickers() {
++        for (final java.util.PrimitiveIterator.OfLong it = this.chunkSource.fullChunks.keyIterator(); it.hasNext();) {
++            final long key = it.nextLong();
++            final LevelChunk chunk = this.chunkSource.getChunkNow(ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(key), ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(key));
++            if (chunk == null) continue;
++            for (final net.minecraft.world.level.block.entity.BlockEntity blockEntity : new java.util.ArrayList<>(chunk.getBlockEntities().values())) {
++                chunk.dreamRefreshBlockEntityTicker(blockEntity);
++            }
++        }
++    }
++    // DreamServer end - templates
++
+     public void tickThunder(final LevelChunk chunk) {
++        if (!this.dreamSettings.lightning) return; // DreamServer - template lightning
+         ChunkPos chunkPos = chunk.getPos();
+         boolean raining = this.isRaining();
+         int minX = chunkPos.getMinBlockX();
          int minZ = chunkPos.getMinBlockZ();
          ProfilerFiller profiler = Profiler.get();
          profiler.push("thunder");
@@ -395,7 +420,12 @@
                  }
              }
          }
-@@ -588,7 +_,7 @@
+@@ -584,11 +_,12 @@
+ 
+     @VisibleForTesting
+     public void tickPrecipitation(final BlockPos pos) {
++        if (!this.dreamSettings.precipitationEffects) return; // DreamServer - template precipitation effects
+         BlockPos topPos = this.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos);
          BlockPos belowPos = topPos.below();
          Biome biome = this.getBiome(topPos).value();
          if (biome.shouldFreeze(this, belowPos)) {
@@ -445,6 +475,14 @@
          if (center.getY() == this.getMinY() - 1) {
              center = center.above(2);
          }
+@@ -716,6 +_,7 @@
+     }
+ 
+     private void advanceWeatherCycle() {
++        if (!this.dreamSettings.weatherCycle) return; // DreamServer - template weather cycle
+         boolean wasRaining = this.isRaining();
+         if (this.canHaveWeather()) {
+             WeatherData weatherData = this.getWeatherData();
 @@ -756,8 +_,8 @@
                  weatherData.setThunderTime(thunderTime);
                  weatherData.setRainTime(rainTime);

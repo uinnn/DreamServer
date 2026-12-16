@@ -245,7 +245,7 @@
      protected final void serverAiStep() {
          this.noActionTime++;
 +        // Paper start - Allow nerfed mobs to jump and float
-+        if (!this.aware) {
++        if (!this.aware || !((ServerLevel) this.level()).dreamSettings.hasAi(this)) { // DreamServer - template entity AI
 +            if (this.goalFloat != null) {
 +                if (this.goalFloat.canUse()) this.goalFloat.tick();
 +                this.getJumpControl().tick();

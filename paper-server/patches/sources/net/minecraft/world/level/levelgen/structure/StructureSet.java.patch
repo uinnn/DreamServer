@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/level/levelgen/structure/StructureSet.java
++++ b/net/minecraft/world/level/levelgen/structure/StructureSet.java
+@@ -129,6 +_,13 @@
+         final ResourceKey<Level> dimension,
+         final Climate.Sampler climateSampler
+     ) {
++        // DreamServer start - template disabled structures
++        final net.minecraft.server.level.ServerLevel dreamLevel = net.minecraft.server.MinecraftServer.getServer().getLevel(dimension);
++        if (dreamLevel != null && !dreamLevel.dreamSettings.disabledStructureIds.isEmpty()
++            && structure.unwrapKey().map(key -> dreamLevel.dreamSettings.disabledStructureIds.contains(key.identifier())).orElse(false)) {
++            return null;
++        }
++        // DreamServer end - template disabled structures
+         return structure.value()
+             .generate(
+                 structure,

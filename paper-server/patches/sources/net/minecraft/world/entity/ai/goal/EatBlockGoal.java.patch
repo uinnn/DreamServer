@@ -1,5 +1,13 @@
 --- a/net/minecraft/world/entity/ai/goal/EatBlockGoal.java
 +++ b/net/minecraft/world/entity/ai/goal/EatBlockGoal.java
+@@ -28,6 +_,7 @@
+ 
+     @Override
+     public boolean canUse() {
++        if (this.mob.level() instanceof net.minecraft.server.level.ServerLevel serverLevel && !serverLevel.dreamSettings.sheepEatGrass) return false; // DreamServer - template sheep eat grass
+         if (this.mob.getRandom().nextInt(this.adjustedTickDelay(this.mob.isBaby() ? 50 : 1000)) != 0) {
+             return false;
+         }
 @@ -62,8 +_,9 @@
          this.eatAnimationTick = Math.max(0, this.eatAnimationTick - 1);
          if (this.eatAnimationTick == this.adjustedTickDelay(4)) {

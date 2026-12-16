@@ -21,3 +21,19 @@
      }
  
      public float getHeight(final BlockGetter level, final BlockPos pos) {
+@@ -97,6 +_,7 @@
+     }
+ 
+     public void tick(final ServerLevel level, final BlockPos pos, final BlockState blockState) {
++        if (!level.dreamSettings.allowsFluidFlow(this.getType())) return; // DreamServer - template fluid flow
+         this.getType().tick(level, pos, blockState, this);
+     }
+ 
+@@ -109,6 +_,7 @@
+     }
+ 
+     public void randomTick(final ServerLevel level, final BlockPos pos, final RandomSource random) {
++        if (!level.dreamSettings.randomTicks || !level.dreamSettings.fluidRandomTicks) return; // DreamServer - template random ticks
+         this.getType().randomTick(level, pos, this, random);
+     }
+ 

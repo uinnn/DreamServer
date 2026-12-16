@@ -1,21 +1,31 @@
 package com.dreamserver.config;
 
+import com.dreamserver.template.Template;
+import com.dreamserver.template.TemplateManager;
 import java.io.File;
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * DreamServer settings, read from {@code dream.yml} in the server directory.
- * Everything that changes vanilla behaviour is disabled by default.
+ * {@code dream.yml}: which template is active, plus overrides that win over the template.
+ * Any setting can also be overridden with {@code -Ddreamserver.<key>=value}.
  */
 public final class DreamConfig {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("DreamServer");
     private static final File FILE = new File(System.getProperty("dreamserver.config", "dream.yml"));
+    private static final Set<String> NON_SETTING_PROPERTIES = Set.of(
+        "dreamserver.config", "dreamserver.templates", "dreamserver.skipFlagsCheck", "dreamserver.flags", "dreamserver.structureTemplateIdleMinutes"
+    );
 
-    // Dynamic activation of brain: AI of mobs far from players runs less often.
+    // Hot-path copies of the DAB settings (filled by TemplateManager).
     public static boolean dabEnabled = false;
     public static int dabStartDistance = 12;
     public static int dabStartDistanceSquared = 144;
@@ -27,45 +37,68 @@ public final class DreamConfig {
 
     public static void load() {
         final YamlConfiguration config = YamlConfiguration.loadConfiguration(FILE);
-        config.options().setHeader(java.util.List.of(
+        config.options().setHeader(List.of(
             "DreamServer configuration.",
-            "Options that change vanilla behaviour are disabled by default."
+            "template: name of a file in templates/ (without .yml). Templates can extend other templates.",
+            "overrides: settings that win over the template, e.g. block-ticks: {crop-growth: false}",
+            "worlds: per-world overrides, e.g. worlds: {world_nether: {entities: {spawning: {monsters: true}}}}",
+            "Every setting with its description: /dream template settings. Defaults are vanilla behaviour.",
+            "Any setting can also be set with -Ddreamserver.<key>=<value>."
         ));
+        if (!config.isSet("template")) {
+            config.set("template", "vanilla");
+        }
+        if (!config.isConfigurationSection("overrides")) {
+            config.createSection("overrides");
+        }
+        if (!config.isConfigurationSection("worlds")) {
+            config.createSection("worlds");
+        }
 
-        dabEnabled = getBoolean(config, "dab.enabled", false);
-        dabStartDistance = getInt(config, "dab.start-distance", 12);
-        dabStartDistanceSquared = dabStartDistance * dabStartDistance;
-        dabMaxTickInterval = Math.max(1, getInt(config, "dab.max-tick-interval", 20));
-        dabActivationDistanceMod = Math.max(0, Math.min(30, getInt(config, "dab.activation-dist-mod", 8)));
-        config.setComments("dab", java.util.List.of(
-            "Dynamic activation of brain: mobs farther than start-distance from every player",
-            "run goal selection and brain sensors/behaviour starts less often.",
-            "interval = clamp(distanceSquared >> activation-dist-mod, 1, max-tick-interval)"
-        ));
+        // Legacy (before templates): dab.* at the top level -> overrides.ai.dab.*
+        final ConfigurationSection legacyDab = config.getConfigurationSection("dab");
+        if (legacyDab != null) {
+            for (final Map.Entry<String, Object> entry : legacyDab.getValues(false).entrySet()) {
+                if (!config.isSet("overrides.ai.dab." + entry.getKey())) {
+                    config.set("overrides.ai.dab." + entry.getKey(), entry.getValue());
+                }
+            }
+            config.set("dab", null);
+        }
+
+        final Map<String, Object> overrides = Template.flatten(config.getConfigurationSection("overrides"));
+        for (final String key : System.getProperties().stringPropertyNames()) {
+            if (key.startsWith("dreamserver.") && !NON_SETTING_PROPERTIES.contains(key)) {
+                String setting = key.substring("dreamserver.".length());
+                if (setting.startsWith("dab.")) {
+                    setting = "ai." + setting; // legacy property name
+                }
+                overrides.put(setting, System.getProperty(key));
+            }
+        }
+
+        final Map<String, Map<String, Object>> worlds = new LinkedHashMap<>();
+        final ConfigurationSection worldsSection = config.getConfigurationSection("worlds");
+        if (worldsSection != null) {
+            for (final String world : worldsSection.getKeys(false)) {
+                worlds.put(world, Template.flatten(worldsSection.getConfigurationSection(world)));
+            }
+        }
 
         try {
             config.save(FILE);
         } catch (final IOException ex) {
             LOGGER.warn("Could not save {}", FILE, ex);
         }
-        LOGGER.info("Loaded {} (dab: {})", FILE.getName(), dabEnabled);
+        TemplateManager.load(config.getString("template", "vanilla"), overrides, worlds);
+        LOGGER.info("Loaded {} (template: {})", FILE.getName(), TemplateManager.activeTemplate());
+        TemplateManager.logSummary();
     }
 
-    private static boolean getBoolean(final YamlConfiguration config, final String path, final boolean def) {
-        config.addDefault(path, def);
-        if (!config.isSet(path)) {
-            config.set(path, def);
-        }
-        final String override = System.getProperty("dreamserver." + path);
-        return override != null ? Boolean.parseBoolean(override) : config.getBoolean(path, def);
-    }
-
-    private static int getInt(final YamlConfiguration config, final String path, final int def) {
-        config.addDefault(path, def);
-        if (!config.isSet(path)) {
-            config.set(path, def);
-        }
-        final Integer override = Integer.getInteger("dreamserver." + path);
-        return override != null ? override : config.getInt(path, def);
+    /** Changes the active template in dream.yml (used by /dream template use). */
+    public static void setTemplate(final String template) throws IOException {
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(FILE);
+        config.set("template", template);
+        config.save(FILE);
     }
 }

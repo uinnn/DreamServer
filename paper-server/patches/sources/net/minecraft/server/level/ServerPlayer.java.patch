@@ -1171,9 +1171,11 @@
                      }
                  }
              } else if (this.isFallFlying()) {
-@@ -1609,13 +_,13 @@
+@@ -1608,18 +_,20 @@
+ 
      @Override
      public void awardStat(final Stat<?> stat, final int count) {
++        if (!com.dreamserver.template.GlobalSettings.INSTANCE.statistics) return; // DreamServer - template statistics
          this.stats.increment(this, stat, count);
 -        this.level().getScoreboard().forAllObjectives(stat, this, score -> score.add(count));
 +        this.level().getCraftServer().getScoreboardManager().forAllObjectives(stat, this, score -> score.add(count)); // CraftBukkit - Get our scores instead
@@ -1187,6 +1189,11 @@
      }
  
      @Override
+     public int awardRecipes(final Collection<RecipeHolder<?>> recipes) {
++        if (!com.dreamserver.template.GlobalSettings.INSTANCE.recipeUnlocks) return 0; // DreamServer - template recipe unlocks
+         return this.recipeBook.addRecipes(recipes, this);
+     }
+ 
 @@ -1644,9 +_,9 @@
          super.jumpFromGround();
          this.awardStat(Stats.JUMP);

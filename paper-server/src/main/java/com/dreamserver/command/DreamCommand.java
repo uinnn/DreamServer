@@ -40,7 +40,7 @@ public final class DreamCommand extends Command {
     public DreamCommand(final String name) {
         super(name);
         this.description = "DreamServer commands";
-        this.usageMessage = "/dream <decorate|undecorate> x1 y1 z1 x2 y2 z2 [world] [force] | /dream check | /dream give <block> [amount]";
+        this.usageMessage = "/dream <decorate|undecorate> x1 y1 z1 x2 y2 z2 [world] [force] | /dream check | /dream give <block> [amount] | /dream template <list|info|use|reload|settings|world|set|unset>";
         this.setPermission("dreamserver.command.dream");
     }
 
@@ -58,6 +58,7 @@ public final class DreamCommand extends Command {
             case "undecorate" -> this.region(sender, args, false);
             case "check" -> this.check(sender);
             case "give" -> this.give(sender, args);
+            case "template" -> TemplateSubcommand.execute(sender, args);
             default -> sender.sendMessage(this.usageMessage);
         }
         return true;
@@ -195,7 +196,10 @@ public final class DreamCommand extends Command {
     @Override
     public List<String> tabComplete(final CommandSender sender, final String alias, final String[] args) {
         if (args.length == 1) {
-            return List.of("decorate", "undecorate", "check", "give").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            return List.of("decorate", "undecorate", "check", "give", "template").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length >= 2 && args[0].equalsIgnoreCase("template")) {
+            return TemplateSubcommand.complete(args);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
             return List.of("hopper", "chest", "barrel", "furnace", "blast_furnace", "smoker", "dropper", "dispenser", "brewing_stand", "campfire");

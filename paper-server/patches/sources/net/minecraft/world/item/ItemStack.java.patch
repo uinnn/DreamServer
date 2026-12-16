@@ -184,7 +184,7 @@
                  return result;
              }
          }
-@@ -457,31 +_,67 @@
+@@ -457,31 +_,68 @@
          return this.isDamageableItem() && this.getDamageValue() >= this.getMaxDamage() - 1;
      }
  
@@ -230,6 +230,7 @@
 +        return this.processDurabilityChange(amount, level, player, false);
 +    }
 +    private int processDurabilityChange(final int amount, final ServerLevel level, final @Nullable LivingEntity player, final boolean force) {
++        if (!com.dreamserver.template.GlobalSettings.INSTANCE.itemDurability && player instanceof net.minecraft.world.entity.player.Player) return 0; // DreamServer - template item durability
 +        // Paper end - itemstack damage api
          if (!this.isDamageableItem()) {
              return 0;

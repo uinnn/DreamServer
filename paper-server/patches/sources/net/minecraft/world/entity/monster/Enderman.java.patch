@@ -99,6 +99,14 @@
      @Override
      public boolean requiresCustomPersistence() {
          return super.requiresCustomPersistence() || this.getCarriedBlock() != null;
+@@ -459,6 +_,7 @@
+ 
+         @Override
+         public boolean canUse() {
++            if (!getServerLevel(this.enderman).dreamSettings.endermanBlockPickup) return false; // DreamServer - template enderman block pickup
+             return this.enderman.getCarriedBlock() != null
+                 && getServerLevel(this.enderman).getGameRules().get(GameRules.MOB_GRIEFING)
+                 && this.enderman.getRandom().nextInt(reducedTickDelay(2000)) == 0;
 @@ -472,16 +_,19 @@
              int yt = Mth.floor(this.enderman.getY() + random.nextDouble() * 2.0);
              int zt = Mth.floor(this.enderman.getZ() - 1.0 + random.nextDouble() * 2.0);
@@ -129,6 +137,14 @@
                              this.enderman.teleport();
                          }
  
+@@ -599,6 +_,7 @@
+ 
+         @Override
+         public boolean canUse() {
++            if (!getServerLevel(this.enderman).dreamSettings.endermanBlockPickup) return false; // DreamServer - template enderman block pickup
+             return this.enderman.getCarriedBlock() == null
+                 && getServerLevel(this.enderman).getGameRules().get(GameRules.MOB_GRIEFING)
+                 && this.enderman.getRandom().nextInt(reducedTickDelay(20)) == 0;
 @@ -612,15 +_,18 @@
              int yt = Mth.floor(this.enderman.getY() + random.nextDouble() * 3.0);
              int zt = Mth.floor(this.enderman.getZ() - 2.0 + random.nextDouble() * 4.0);

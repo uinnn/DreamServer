@@ -60,10 +60,10 @@ index 2d241afd5df4c187fd1801b4410480fd9bb5dfaf..19a51e26538ace62ce30baacc7a1223d
              profiler.push("tick");
  
 diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
-index f6bda735378900d16f3d20ec3f2e1a5bafe57b05..5268b541026efa740ea123f708a91c157d923637 100644
+index 8e2894bf825a7591d46c0a75bae939f1cf366064..a7d9e4bab1d5f0840168928cf3fadbe8561b9bf7 100644
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
-@@ -802,11 +802,17 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {
+@@ -803,11 +803,17 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {
      }
  
      public ItemStack copy() {

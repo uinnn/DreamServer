@@ -354,10 +354,10 @@ index 0000000000000000000000000000000000000000..b06a03d8bc7f9abf536592eadc34cb59
 +    }
 +}
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 73b11ae5a52e760041ebe317470459b5b1dd848c..bc8ba4387be22bb652e272158a992d4d6185119a 100644
+index c14ebd7b7d44cc3600d74e8360a65ccf2fcd26d9..077cf0da7e3db63bc289029449c50d9a212d1ae8 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -886,6 +886,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -888,6 +888,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                  profiler.pop();
              }
  
@@ -365,7 +365,7 @@ index 73b11ae5a52e760041ebe317470459b5b1dd848c..bc8ba4387be22bb652e272158a992d4d
              this.entityTickList
                  .forEach(
                      entity -> {
-@@ -1405,12 +1406,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1425,12 +1426,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          profiler.push(entity.typeHolder()::getRegisteredName);
          profiler.incrementCounter("tickNonPassenger");
          entity.commonTick();
@@ -382,7 +382,7 @@ index 73b11ae5a52e760041ebe317470459b5b1dd848c..bc8ba4387be22bb652e272158a992d4d
          }
          // Paper start - log detailed entity tick information
          } finally {
-@@ -1421,7 +1425,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1441,7 +1445,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          // Paper end - log detailed entity tick information
      }
  
@@ -391,7 +391,7 @@ index 73b11ae5a52e760041ebe317470459b5b1dd848c..bc8ba4387be22bb652e272158a992d4d
          if (entity.isRemoved() || entity.getVehicle() != vehicle) {
              entity.stopRiding();
          } else if (entity instanceof Player || this.entityTickList.contains(entity)) {
-@@ -1429,12 +1433,21 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1449,12 +1453,21 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              profiler.push(entity.typeHolder()::getRegisteredName);
              profiler.incrementCounter("tickPassenger");
              entity.commonTick();
@@ -521,10 +521,10 @@ index dcc06fcd2f50ab8dad133c139ed09058efecd90c..5657b602e659fa2e5ec7e379df1a483c
              delta = this.maybeBackOffFromEdge(delta, moverType);
              Vec3 movement = this.collide(delta);
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 29a2e2d512ae174f3ba2991645aa273e123b1499..a6033a07a90b4a2e95f66f18a64408cb89ec9402 100644
+index 4af0207b4a76c5af486bf34cf3b351f03fc4a842..bfa0c16b65cf2074010902abea7c5a24d9f41ba3 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -3419,6 +3419,14 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3420,6 +3420,14 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
      protected void playAttackSound() {
      }
  
@@ -540,7 +540,7 @@ index 29a2e2d512ae174f3ba2991645aa273e123b1499..a6033a07a90b4a2e95f66f18a64408cb
      public void tick() {
          super.tick();
 diff --git a/net/minecraft/world/entity/Mob.java b/net/minecraft/world/entity/Mob.java
-index 90ca205cd679098a0b2304fb2faefa9f727c3e9c..6f42d2d66487a717b40ac6bbcc104fd1f1b69de1 100644
+index a6bedb3b7a23657cbeb475e1a31d8f35e1f6f200..cdfd24a0f97d8f5b3b1ed17827ed299f5835ff5d 100644
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
 @@ -219,6 +219,23 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
