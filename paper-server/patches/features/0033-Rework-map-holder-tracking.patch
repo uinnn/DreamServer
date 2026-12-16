@@ -168,10 +168,10 @@ index 31bdc4af8b4e3312015f02d6b8e0019977d70d8d..db0f4c2bb30a057c22dae1c615578181
      public void sendPairingData(final ServerPlayer player, final Consumer<Packet<ClientGamePacketListener>> broadcast) {
          this.entity.updateDataBeforeSync();
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 165af77904f9d372155a04ec2ff68436593e50f3..68153aba81d0951c0d2b2dcc5ce0963d728dcd23 100644
+index 5881921dd5848bdd1a6fb17b1a416c44312a5dc7..5fe58682d98d99d11fc567f0cd889d142f3f0195 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -3179,6 +3179,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3180,6 +3180,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          @Override
          public void onTrackingEnd(final Entity entity) {
              org.spigotmc.AsyncCatcher.catchOp("entity unregister"); // Spigot
@@ -186,7 +186,7 @@ index 165af77904f9d372155a04ec2ff68436593e50f3..68153aba81d0951c0d2b2dcc5ce0963d
              if (entity.getBukkitEntity() instanceof org.bukkit.inventory.InventoryHolder && (!(entity instanceof ServerPlayer) || entity.getRemovalReason() != Entity.RemovalReason.KILLED)) { // SPIGOT-6876: closeInventory clears death message
                  // Paper start - Fix merchant inventory not closing on entity removal
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 3ca52058371650c2f2d067865bf93e6fad4dde68..8b54e99dc379821f1ee65eec9db28c80b26a4189 100644
+index 59caa76a5b888bbb6b4442053b7a66f54bc87f33..4dd3ef912e7c967d10ae7b713c60b42c8d13981d 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -877,14 +877,13 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc

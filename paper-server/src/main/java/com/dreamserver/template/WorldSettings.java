@@ -118,6 +118,14 @@ public final class WorldSettings {
     @Setting(value = "entities.spawning.disabled-types", description = "Entity type ids that never spawn naturally")
     public List<String> spawnDisabledTypes = new ArrayList<>();
 
+    // ------------------------------------------------------------------ anti-lag limits
+    @Setting(value = "entities.limits.items-per-chunk", description = "Max dropped items in one chunk; extra drops are discarded (-1 = no limit)")
+    public int itemsPerChunk = -1;
+    @Setting(value = "entities.limits.xp-orbs-per-chunk", description = "Max experience orbs in one chunk (-1 = no limit)")
+    public int xpOrbsPerChunk = -1;
+    @Setting(value = "entities.limits.mobs-per-chunk", description = "Max mobs in one chunk for natural spawns, breeding, spawners, eggs (-1 = no limit)")
+    public int mobsPerChunk = -1;
+
     // ------------------------------------------------------------------ entity behaviour
     @Setting(value = "entities.breeding", description = "Animals can fall in love and breed")
     public boolean breeding = true;

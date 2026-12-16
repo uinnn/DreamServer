@@ -70,7 +70,8 @@ Use `/dream template settings` para a lista viva com descrições. Resumo:
 
 **entities**: `ai.monsters|animals|ambient|water|villagers|golems`, `ai.disabled-types: [tipos]`,
 `spawning.monsters|animals|ambient|water`, `spawning.disabled-types: [tipos]`, `breeding`, `chicken-eggs`,
-`sheep-eat-grass`, `enderman-block-pickup`, `push`, `mob-fall-damage`
+`sheep-eat-grass`, `enderman-block-pickup`, `push`, `mob-fall-damage`,
+`limits.items-per-chunk`, `limits.xp-orbs-per-chunk`, `limits.mobs-per-chunk` (anti-lag; -1 = sem limite; spawns por comando/plugin nunca são bloqueados)
 
 **world**: `block-drops`, `weather-cycle`, `nether-portals`, `end-portals`, `raids`, `spawners.phantoms|patrols|wandering-traders|cats|village-sieges`,
 `view-distance`, `simulation-distance`, `difficulty`, `pvp`, `fixed-time`, `spawn-limits.*`, `ticks-per-spawn.*`,
@@ -92,7 +93,7 @@ Use `/dream template settings` para a lista viva com descrições. Resumo:
 |---|---|---|
 | `vanilla` | — | referência; não muda nada |
 | `survival` | vanilla | DAB ligado |
-| `performance` | survival | Alternate Current, menos colisões, merge maior, tick-rates mais leves |
+| `performance` | survival | Alternate Current, menos colisões, merge maior, tick-rates mais leves, limites por chunk (400 itens, 100 orbs, 120 mobs) |
 | `skyblock` | survival | sem clima/raios/derretimento; fluidos ligados (geradores) |
 | `prison` | vanilla | sem random ticks, fluidos, gravidade, spawn natural, advancements, portais |
 | `rankup` | prison | + sem fome e sem durabilidade |

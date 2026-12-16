@@ -639,7 +639,7 @@
          if (sync) {
              savedDataStorage.saveAndJoin();
          } else {
-@@ -964,18 +_,40 @@
+@@ -964,18 +_,41 @@
  
      @Override
      public boolean addFreshEntity(final Entity entity) {
@@ -650,6 +650,7 @@
 +
 +    @Override
 +    public boolean addFreshEntity(final Entity entity, final org.bukkit.event.entity.CreatureSpawnEvent.@Nullable SpawnReason reason) {
++        if (!com.dreamserver.entity.ChunkEntityLimits.allow(this, entity, reason)) return false; // DreamServer - template per-chunk entity limits
 +        return this.addEntity(entity, reason);
 +        // CraftBukkit end
      }

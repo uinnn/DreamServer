@@ -52,6 +52,11 @@ final class BuiltinTemplates {
                   mob-spawner: 2
                   grass-spread: 4
                   container-update: 1
+              entities:
+                limits:
+                  items-per-chunk: 400
+                  xp-orbs-per-chunk: 100
+                  mobs-per-chunk: 120
             """);
         TEMPLATES.put("skyblock", """
             name: Skyblock
