@@ -117,8 +117,10 @@ Use `/dream template settings` para a lista viva com descrições. Resumo:
 | `world.nether-portals` | portal forma | não forma |
 | `block-entities.hoppers` | itens chegam ao baú | não chegam |
 | reload ao vivo (`/dream template set/unset`) | — | hoppers param e voltam sem reiniciar |
-| `world.disabled-structures` | — | ids inválidos são avisados (geração em si não testada) |
+| `world.disabled-structures` | `/locate` acha a vila | `/locate` não acha (varre o raio inteiro) e ids inválidos são avisados |
 | todos os 9 templates embutidos | — | carregam sem nenhum aviso |
 
-Não validados funcionalmente ainda: `block-physics.fire-spread` (o fogo só espalha perto de jogadores) e o efeito
-de `world.disabled-structures` na geração.
+Não validado funcionalmente ainda: `block-physics.fire-spread` (o fogo só espalha perto de jogadores).
+
+Limitação conhecida: `/locate` de uma estrutura desligada não a encontra e varre o raio máximo, travando o tick por
+alguns segundos (igual ao vanilla procurando uma estrutura que não existe na dimensão).
