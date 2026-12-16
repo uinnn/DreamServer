@@ -11,7 +11,7 @@
      }
  
      public Optional<Identifier> getTypeNameForDataFixer() {
-@@ -172,16 +_,34 @@
+@@ -172,20 +_,39 @@
      }
  
      public @Nullable Pair<BlockPos, Holder<Structure>> findNearestMapStructure(
@@ -48,6 +48,11 @@
          ChunkGeneratorStructureState generatorState = level.getChunkSource().getGeneratorState();
          Map<StructurePlacement, Set<Holder<Structure>>> placementScans = new Object2ObjectArrayMap<>();
  
+         for (Holder<Structure> structure : wantedStructures) {
++            if (!level.dreamSettings.disabledStructureIds.isEmpty() && structure.unwrapKey().map(key -> level.dreamSettings.disabledStructureIds.contains(key.identifier())).orElse(false)) continue; // DreamServer - template disabled structures are never located
+             for (StructurePlacement placement : generatorState.getPlacementsForStructure(structure)) {
+                 placementScans.computeIfAbsent(placement, p -> new ObjectArraySet<>()).add(structure);
+             }
 @@ -276,6 +_,7 @@
          BlockPos.MutableBlockPos structurePos = new BlockPos.MutableBlockPos();
  
