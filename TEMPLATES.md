@@ -105,3 +105,20 @@ Use `/dream template settings` para a lista viva com descrições. Resumo:
 | `creative` | vanilla | nada cresce, queima, cai ou spawna |
 | `minigame` | creative | arenas congeladas, sem block entities de produção |
 | `lobby` | minigame | o mínimo absoluto: sem IA, sem tick de block entities, tempo fixo, pacífico |
+
+## Validação (testes automatizados pelo console)
+| Interruptor | vanilla | desligado |
+|---|---|---|
+| `block-physics.water-flow` / `gravity` / `block-ticks.random-ticks` (prison) | água espalha, areia cai, trigo cresce | nada acontece |
+| `world.block-drops` | bloco quebrado dropa item | não dropa |
+| `block-physics.explosion-block-damage` | TNT quebra pedra | não quebra |
+| `entities.limits.items-per-chunk: 10` | 19 itens no chunk | 10 |
+| `entities.ai.animals` | 18 de 35 vacas andaram em 15 s | 0 |
+| `world.nether-portals` | portal forma | não forma |
+| `block-entities.hoppers` | itens chegam ao baú | não chegam |
+| reload ao vivo (`/dream template set/unset`) | — | hoppers param e voltam sem reiniciar |
+| `world.disabled-structures` | — | ids inválidos são avisados (geração em si não testada) |
+| todos os 9 templates embutidos | — | carregam sem nenhum aviso |
+
+Não validados funcionalmente ainda: `block-physics.fire-spread` (o fogo só espalha perto de jogadores) e o efeito
+de `world.disabled-structures` na geração.
