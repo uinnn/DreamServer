@@ -72,11 +72,11 @@ Use `/dream template settings` para a lista viva com descrições. Resumo:
 `spawning.monsters|animals|ambient|water`, `spawning.disabled-types: [tipos]`, `breeding`, `chicken-eggs`,
 `sheep-eat-grass`, `enderman-block-pickup`, `push`, `mob-fall-damage`
 
-**world**: `weather-cycle`, `nether-portals`, `end-portals`, `raids`, `spawners.phantoms|patrols|wandering-traders|cats|village-sieges`,
+**world**: `block-drops`, `weather-cycle`, `nether-portals`, `end-portals`, `raids`, `spawners.phantoms|patrols|wandering-traders|cats|village-sieges`,
 `view-distance`, `simulation-distance`, `difficulty`, `pvp`, `fixed-time`, `spawn-limits.*`, `ticks-per-spawn.*`,
 `disabled-structures: [ids]` (só em chunks novos)
 
-**players** (servidor inteiro): `advancements`, `statistics`, `recipe-unlocks`, `hunger`, `fall-damage`, `item-durability`, `xp-orbs`
+**players** (servidor inteiro): `advancements`, `statistics`, `recipe-unlocks`, `hunger`, `fall-damage`, `damage`, `item-pickup`, `item-durability`, `xp-orbs`
 
 **ai.dab**: `enabled`, `start-distance`, `max-tick-interval`, `activation-dist-mod`
 

@@ -32,3 +32,5 @@ Useful options: `--entities 2000`, `--radius 128`, `--warmup 60`, `--duration 12
 - Same machine, nothing else heavy running, same parameters (compare.py warns if they differ).
 - Run each side at least twice; treat changes under ~3% as noise.
 - For live profiling of a running server use the bundled spark: `/spark profiler`.
+- **Alternate the order** for sequential runs (A, B, B, A): on this machine the second of two back-to-back runs is
+  consistently ~10% slower (thermal/boost), which once made `prison` look slower than `survival` when it was not.

@@ -28,6 +28,10 @@ public final class GlobalSettings {
     public boolean playerFallDamage = true;
     @Setting(value = "players.item-durability", description = "Tools, weapons and armour lose durability")
     public boolean itemDurability = true;
+    @Setting(value = "players.item-pickup", description = "Players pick up dropped items")
+    public boolean itemPickup = true;
+    @Setting(value = "players.damage", description = "Players take damage (void and /kill still apply)")
+    public boolean playerDamage = true;
     @Setting(value = "players.xp-orbs", description = "Experience orbs are dropped (when false, experience is not dropped)")
     public boolean xpOrbs = true;
 }

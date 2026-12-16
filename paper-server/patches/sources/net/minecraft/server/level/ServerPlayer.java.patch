@@ -562,7 +562,7 @@
              } else {
                  this.awardStat(Stats.MOB_KILLS);
              }
-@@ -1031,11 +_,11 @@
+@@ -1031,25 +_,37 @@
  
      private void handleTeamKill(final ScoreHolder source, final ScoreHolder target, final Map<TeamColor, ObjectiveCriteria> criteriaByTeam) {
          Scoreboard scoreboard = this.level().getScoreboard();
@@ -576,7 +576,12 @@
              }
          }
      }
-@@ -1047,9 +_,20 @@
+ 
+     @Override
+     public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
++        if (!com.dreamserver.template.GlobalSettings.INSTANCE.playerDamage && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false; // DreamServer - template player damage
+         if (this.isInvulnerableTo(level, source)) {
+             return false;
          }
  
          Entity entity = source.getEntity();

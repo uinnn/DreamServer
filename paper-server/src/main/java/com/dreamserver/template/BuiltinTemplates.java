@@ -196,7 +196,10 @@ final class BuiltinTemplates {
                 push: false
               players:
                 fall-damage: false
+                damage: false
+                item-pickup: false
               world:
+                block-drops: false
                 fixed-time: 6000
                 difficulty: peaceful
               paper-world:

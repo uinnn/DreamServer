@@ -133,6 +133,8 @@ public final class WorldSettings {
     public boolean mobFallDamage = true;
 
     // ------------------------------------------------------------------ world
+    @Setting(value = "world.block-drops", description = "Broken blocks drop items")
+    public boolean blockDrops = true;
     @Setting(value = "world.weather-cycle", description = "Weather changes over time")
     public boolean weatherCycle = true;
     @Setting(value = "world.nether-portals", description = "Nether portals can be lit and used")

@@ -1,0 +1,93 @@
+{
+  "label": "tpl2-survival",
+  "time": "2026-12-15T20:44:24",
+  "commit": "887c3042c5",
+  "jar": "templates.jar",
+  "params": {
+    "entities": 2000,
+    "radius": 128,
+    "warmup": 45,
+    "duration": 60,
+    "memory": "2G",
+    "jvm_args": "-XX:StartFlightRecording=filename=rec.jfr,settings=profile,dumponexit=true",
+    "hoppers": 100,
+    "redstone": 0,
+    "command": [],
+    "template": "survival"
+  },
+  "startup_s": 28.13,
+  "entities_alive": 2177,
+  "mspt_avg": 17.783,
+  "mspt_p95_of_5s_avg": 19.7,
+  "mspt_max": 46.1,
+  "tps_estimate": 20.0,
+  "alloc_mb_per_s": 48.3,
+  "gc_count": 28,
+  "gc_pause_total_ms": 581.97,
+  "gc_pause_avg_ms": 20.785,
+  "gc_pause_max_ms": 88.26,
+  "heap_after_gc_avg_mb": 247.1,
+  "heap_after_gc_max_mb": 565,
+  "samples": [
+    [
+      20.1,
+      17.8,
+      26.6
+    ],
+    [
+      19.7,
+      16.9,
+      26.2
+    ],
+    [
+      19.3,
+      16.6,
+      24.9
+    ],
+    [
+      19.0,
+      16.7,
+      26.9
+    ],
+    [
+      18.6,
+      16.1,
+      25.5
+    ],
+    [
+      19.5,
+      16.4,
+      46.1
+    ],
+    [
+      18.9,
+      15.4,
+      35.7
+    ],
+    [
+      16.8,
+      13.7,
+      23.3
+    ],
+    [
+      15.6,
+      13.3,
+      25.3
+    ],
+    [
+      15.4,
+      12.9,
+      28.0
+    ],
+    [
+      15.2,
+      12.7,
+      25.3
+    ],
+    [
+      15.3,
+      13.0,
+      22.0
+    ]
+  ]
+}
