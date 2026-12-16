@@ -142,6 +142,12 @@ final class TemplateSubcommand {
             }
         }
         level.dreamSettings.gamerules.forEach((rule, value) -> changed.add("gamerules." + rule + " = " + value));
+        final Map<String, Object> effective = new java.util.LinkedHashMap<>(TemplateManager.resolved());
+        final Map<String, Object> perWorld = TemplateManager.resolvedWorlds().get(world.getName());
+        if (perWorld != null) effective.putAll(perWorld);
+        effective.forEach((key, value) -> {
+            if (key.startsWith(com.dreamserver.template.ConfigBridge.WORLD_PREFIX) || key.startsWith(com.dreamserver.template.ConfigBridge.GLOBAL_PREFIX)) changed.add(key + " = " + value);
+        });
         sender.sendMessage("World " + world.getName() + ": " + (changed.isEmpty() ? "vanilla behaviour" : changed.size() + " change(s)"));
         changed.forEach(line -> sender.sendMessage(" " + line));
     }

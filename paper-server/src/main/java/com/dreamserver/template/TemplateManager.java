@@ -33,6 +33,7 @@ public final class TemplateManager {
     private static Map<String, Object> resolved = new LinkedHashMap<>();
     private static Map<String, Map<String, Object>> resolvedWorlds = new LinkedHashMap<>();
     private static final List<String> WARNINGS = new ArrayList<>();
+    private static boolean globalBridgeApplied;
 
     private TemplateManager() {
     }
@@ -78,6 +79,7 @@ public final class TemplateManager {
         worlds.forEach((world, values) -> validate(values, "worlds." + world));
         resolved = settings;
         resolvedWorlds = worlds;
+        globalBridgeApplied = false;
 
         final GlobalSettings global = new GlobalSettings();
         SettingsRegistry.apply(global, true, settings, WARNINGS);
@@ -149,6 +151,14 @@ public final class TemplateManager {
         });
         settings.rebuild(warnings);
         level.dreamSettings = settings;
+        ConfigBridge.apply(level.paperConfig(), ConfigBridge.WORLD_PREFIX, values, warnings); // paper-world.*
+        if (!globalBridgeApplied) {
+            globalBridgeApplied = true;
+            final Object paperGlobal = io.papermc.paper.configuration.GlobalConfiguration.get();
+            if (paperGlobal != null) {
+                ConfigBridge.apply(paperGlobal, ConfigBridge.GLOBAL_PREFIX, resolved, warnings); // paper-global.*
+            }
+        }
         for (final String warning : warnings) {
             warnOnce("[" + worldName + "] " + warning);
         }
@@ -197,7 +207,7 @@ public final class TemplateManager {
         for (final Map.Entry<String, Object> entry : resolved.entrySet()) {
             final SettingsRegistry.Entry meta = SettingsRegistry.entries().get(entry.getKey());
             if (meta == null) {
-                if (entry.getKey().startsWith("gamerules.")) changed.add(entry.getKey() + "=" + entry.getValue());
+                if (SettingsRegistry.isKnown(entry.getKey())) changed.add(entry.getKey() + "=" + entry.getValue());
                 continue;
             }
             final Object def = meta.defaultValue();

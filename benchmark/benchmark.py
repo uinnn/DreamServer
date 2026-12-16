@@ -199,6 +199,7 @@ def main() -> int:
     ap.add_argument("--redstone", type=int, default=0, help="observer clocks to build (scenario)")
     ap.add_argument("--world-defaults", default=None, help="file copied to config/paper-world-defaults.yml before start")
     ap.add_argument("--command", action="append", default=[], help="console command run after the scenario is built (repeatable)")
+    ap.add_argument("--template", default=None, help="DreamServer template written to dream.yml")
     ap.add_argument("--histogram", action="store_true", help="save a jcmd GC.class_histogram (live objects) at the end")
     ap.add_argument("--keep-world", action="store_true", help="reuse the world from a previous run")
     args = ap.parse_args()
@@ -224,6 +225,8 @@ def main() -> int:
     if args.world_defaults:
         (work / "config").mkdir(exist_ok=True)
         shutil.copy(args.world_defaults, work / "config" / "paper-world-defaults.yml")
+    if args.template:
+        (work / "dream.yml").write_text(f"template: {args.template}\n", encoding="utf-8")
     (work / "server.properties").write_text(SERVER_PROPERTIES.format(port=args.port), encoding="utf-8")
     gc_log = work / "gc.log"
     if gc_log.exists():
@@ -282,7 +285,7 @@ def main() -> int:
         "time": dt.datetime.now().isoformat(timespec="seconds"),
         "commit": git_commit(),
         "jar": jar.name,
-        "params": {k: getattr(args, k) for k in ("entities", "radius", "warmup", "duration", "memory", "jvm_args", "hoppers", "redstone", "command")},
+        "params": {k: getattr(args, k) for k in ("entities", "radius", "warmup", "duration", "memory", "jvm_args", "hoppers", "redstone", "command", "template")},
         "startup_s": startup_s,
         "entities_alive": entity_count,
         "mspt_avg": round(statistics.mean(avgs), 3),

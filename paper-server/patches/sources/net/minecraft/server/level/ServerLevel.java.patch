@@ -341,13 +341,20 @@
          }
  
          profiler.push("entityManagement");
-@@ -485,7 +_,7 @@
+@@ -485,13 +_,14 @@
              long time = this.levelData.getGameTime() + 1L;
              this.serverLevelData.setGameTime(time);
              Profiler.get().push("scheduledFunctions");
 -            this.server.getScheduledEvents().tick(this.server, time);
 +            this.scheduledEvents.tick(this.server, time); // Paper - per-level scheduledEvents
              Profiler.get().pop();
+         }
+     }
+ 
+     public void tickCustomSpawners(final boolean spawnEnemies) {
+         for (CustomSpawner spawner : this.customSpawners) {
++            if (!this.dreamSettings.allowsCustomSpawner(spawner)) continue; // DreamServer - template custom spawners
+             spawner.tick(this, spawnEnemies);
          }
      }
 @@ -508,11 +_,13 @@

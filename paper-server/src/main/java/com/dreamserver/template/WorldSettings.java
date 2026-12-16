@@ -135,6 +135,18 @@ public final class WorldSettings {
     public boolean netherPortals = true;
     @Setting(value = "world.end-portals", description = "End portals and gateways teleport")
     public boolean endPortals = true;
+    @Setting(value = "world.spawners.phantoms", description = "Phantoms spawn over sleepless players")
+    public boolean phantomSpawner = true;
+    @Setting(value = "world.spawners.patrols", description = "Pillager patrols spawn")
+    public boolean patrolSpawner = true;
+    @Setting(value = "world.spawners.wandering-traders", description = "Wandering traders spawn")
+    public boolean wanderingTraderSpawner = true;
+    @Setting(value = "world.spawners.cats", description = "Cats spawn in villages and swamp huts")
+    public boolean catSpawner = true;
+    @Setting(value = "world.spawners.village-sieges", description = "Zombie sieges attack villages at night")
+    public boolean villageSieges = true;
+    @Setting(value = "world.raids", description = "Raids run (bad omen triggers them)")
+    public boolean raids = true;
     @Setting(value = "world.disabled-structures", description = "Structure ids that are never generated in new chunks", restart = true)
     public List<String> disabledStructures = new ArrayList<>();
 
@@ -274,6 +286,15 @@ public final class WorldSettings {
     public boolean isRandomTickDisabled(final Block block) {
         final int id = BuiltInRegistries.BLOCK.getId(block);
         return id >= 0 && id < this.randomTickDisabled.length && this.randomTickDisabled[id];
+    }
+
+    public boolean allowsCustomSpawner(final net.minecraft.world.level.CustomSpawner spawner) {
+        if (spawner instanceof net.minecraft.world.level.levelgen.PhantomSpawner) return this.phantomSpawner;
+        if (spawner instanceof net.minecraft.world.level.levelgen.PatrolSpawner) return this.patrolSpawner;
+        if (spawner instanceof net.minecraft.world.entity.npc.wanderingtrader.WanderingTraderSpawner) return this.wanderingTraderSpawner;
+        if (spawner instanceof net.minecraft.world.entity.npc.CatSpawner) return this.catSpawner;
+        if (spawner instanceof net.minecraft.world.entity.ai.village.VillageSiege) return this.villageSieges;
+        return true;
     }
 
     public boolean isScheduledTickDisabled(final Block block) {

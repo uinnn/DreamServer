@@ -45,7 +45,7 @@ public final class SettingsRegistry {
     }
 
     public static boolean isKnown(final String key) {
-        return ENTRIES.containsKey(key) || key.startsWith("gamerules.");
+        return ENTRIES.containsKey(key) || key.startsWith("gamerules.") || key.startsWith(ConfigBridge.WORLD_PREFIX) || key.startsWith(ConfigBridge.GLOBAL_PREFIX);
     }
 
     /** Applies the values whose keys belong to the target (global or world) and returns the problems found. */
