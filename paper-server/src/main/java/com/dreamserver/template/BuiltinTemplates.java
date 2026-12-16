@@ -122,6 +122,8 @@ final class BuiltinTemplates {
                   armor-stands:
                     tick: false
                     do-collision-entity-lookups: false
+                  spawning:
+                    item-despawn-rate: 1200
             """);
         TEMPLATES.put("rankup", """
             name: Rankup

@@ -87,6 +87,9 @@ Use `/dream template settings` para a lista viva com descrições. Resumo:
 - `gamerules.<nome>: valor` — qualquer gamerule, por mundo.
 - `paper-world.<caminho>` — qualquer opção de `paper-world-defaults.yml` (ex.: `paper-world.misc.redstone-implementation: alternate-current`).
 - `paper-global.<caminho>` — qualquer opção de `paper-global.yml`.
+  Exemplos úteis: `paper-world.entities.spawning.item-despawn-rate: 1200` (itens somem em 1 min),
+  `paper-world.tick-rates.hopper-transfer: 8`, `paper-world.collisions.max-entity-collisions: 2`,
+  `paper-world.entities.armor-stands.tick: false`.
   Os valores são aplicados na memória (os arquivos do Paper não são alterados) e voltam ao original quando o template deixa de defini-los.
   Depois de `/paper reload`, rode `/dream template reload`.
 
