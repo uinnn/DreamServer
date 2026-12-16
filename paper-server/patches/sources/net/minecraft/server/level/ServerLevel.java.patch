@@ -278,6 +278,14 @@
      }
  
      @Override
+@@ -355,6 +_,7 @@
+     public void tick(final BooleanSupplier haveTime) {
+         ProfilerFiller profiler = Profiler.get();
+         this.handlingTick = true;
++        com.dreamserver.template.TemplateManager.tickWorld(this); // DreamServer - templates
+         this.environmentAttributes().invalidateTickCache();
+         TickRateManager tickRateManager = this.tickRateManager();
+         boolean runs = tickRateManager.runsNormally();
 @@ -369,11 +_,26 @@
          int percentage = this.getGameRules().get(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
          if (this.sleepStatus.areEnoughSleeping(percentage) && this.sleepStatus.areEnoughDeepSleeping(percentage, this.players)) {

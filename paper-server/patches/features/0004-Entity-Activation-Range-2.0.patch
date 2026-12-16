@@ -354,10 +354,10 @@ index 0000000000000000000000000000000000000000..b06a03d8bc7f9abf536592eadc34cb59
 +    }
 +}
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 6104c4fa8157108082b5e42b771f17d06f788e46..873958c5bf5a4a9d4bdbd8e690f4470c793f7d2d 100644
+index 330fe9fd2468d0c7a2ee73d207d84757caadcd4e..e02a95dba3b7b33cd22c87387e7148f2d627fb61 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -888,6 +888,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -889,6 +889,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                  profiler.pop();
              }
  
@@ -365,7 +365,7 @@ index 6104c4fa8157108082b5e42b771f17d06f788e46..873958c5bf5a4a9d4bdbd8e690f4470c
              this.entityTickList
                  .forEach(
                      entity -> {
-@@ -1426,12 +1427,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1427,12 +1428,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          profiler.push(entity.typeHolder()::getRegisteredName);
          profiler.incrementCounter("tickNonPassenger");
          entity.commonTick();
@@ -382,7 +382,7 @@ index 6104c4fa8157108082b5e42b771f17d06f788e46..873958c5bf5a4a9d4bdbd8e690f4470c
          }
          // Paper start - log detailed entity tick information
          } finally {
-@@ -1442,7 +1446,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1443,7 +1447,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          // Paper end - log detailed entity tick information
      }
  
@@ -391,7 +391,7 @@ index 6104c4fa8157108082b5e42b771f17d06f788e46..873958c5bf5a4a9d4bdbd8e690f4470c
          if (entity.isRemoved() || entity.getVehicle() != vehicle) {
              entity.stopRiding();
          } else if (entity instanceof Player || this.entityTickList.contains(entity)) {
-@@ -1450,12 +1454,21 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1451,12 +1455,21 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              profiler.push(entity.typeHolder()::getRegisteredName);
              profiler.incrementCounter("tickPassenger");
              entity.commonTick();

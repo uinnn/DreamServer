@@ -1,0 +1,101 @@
+# DreamServer — Templates
+
+Templates definem **quais funcionalidades do servidor rodam**. Um servidor de prison não precisa de plantações
+crescendo, água escorrendo ou advancements; um lobby não precisa de quase nada. Cada template desliga o que o
+tipo de servidor não usa, e tudo o que não for desligado continua idêntico ao Paper.
+
+## Escolhendo o template
+`dream.yml`:
+```yaml
+template: prison          # arquivo templates/prison.yml
+overrides:                # vence o template
+  block-ticks:
+    crop-growth: true
+worlds:                   # exceções por mundo (vencem tudo)
+  world_nether:
+    entities:
+      spawning:
+        monsters: true
+```
+Também vale `-Ddreamserver.<chave>=<valor>` na linha de comando (ex.: `-Ddreamserver.ai.dab.enabled=true`).
+
+**Prioridade:** padrão (vanilla) < templates pais < template ativo < `overrides` < seção `worlds` do template < `worlds` do `dream.yml`.
+
+## Criando templates
+Qualquer `.yml` em `templates/` é um template; o nome do arquivo é o id.
+```yaml
+name: Meu Skyblock PvP
+description: Skyblock com PvP e sem phantoms
+extends: skyblock          # herda tudo; pode ser uma lista: [skyblock, outro]
+settings:
+  world:
+    pvp: true
+    spawners:
+      phantoms: false
+worlds:
+  arena:
+    entities:
+      ai:
+        monsters: false
+```
+Os templates embutidos são escritos uma vez e nunca sobrescritos: edite à vontade.
+
+## Comandos (`dreamserver.command.dream`, op)
+| Comando | O que faz |
+|---|---|
+| `/dream template list` | lista templates (com herança) |
+| `/dream template info [nome]` | configurações do template; no ativo mostra o resultado final |
+| `/dream template use <nome>` | troca o template ativo e recarrega |
+| `/dream template reload` | relê `dream.yml` e `templates/` sem reiniciar |
+| `/dream template settings [filtro]` | todas as chaves, valor efetivo, padrão e descrição |
+| `/dream template world [mundo]` | o que está diferente do vanilla naquele mundo |
+| `/dream template set <chave> <valor> [mundo]` | grava em `dream.yml` (overrides ou worlds) e recarrega |
+| `/dream template unset <chave> [mundo]` | remove do `dream.yml` e recarrega |
+
+No boot o console mostra o template, a cadeia de herança, **tudo o que está diferente do vanilla** e avisos
+para chaves, blocos, entidades ou estruturas desconhecidos.
+
+## Chaves
+Use `/dream template settings` para a lista viva com descrições. Resumo:
+
+**block-ticks** (random ticks): `random-ticks` (mestre), `crop-growth`, `sapling-growth`, `plant-growth`, `grass-spread`,
+`leaf-decay`, `ice-and-snow-melt`, `copper-oxidation`, `farmland-moisture`, `amethyst-growth`, `dripstone`, `eggs`,
+`fluid-random-ticks`, `disabled-blocks: [ids]`
+
+**block-physics**: `water-flow`, `lava-flow`, `fire-spread`, `gravity`, `precipitation-effects`, `lightning`,
+`explosion-block-damage`, `farmland-trampling`, `coral-death`
+
+**block-entities**: `ticking` (mestre), `hoppers`, `furnaces`, `brewing-stands`, `beacons`, `spawners`, `campfires`,
+`disabled-ticking: [tipos]`, `decorative-types: [tipos]` (sempre decorativos: sem tick, sem container)
+
+**entities**: `ai.monsters|animals|ambient|water|villagers|golems`, `ai.disabled-types: [tipos]`,
+`spawning.monsters|animals|ambient|water`, `spawning.disabled-types: [tipos]`, `breeding`, `chicken-eggs`,
+`sheep-eat-grass`, `enderman-block-pickup`, `push`, `mob-fall-damage`
+
+**world**: `weather-cycle`, `nether-portals`, `end-portals`, `raids`, `spawners.phantoms|patrols|wandering-traders|cats|village-sieges`,
+`view-distance`, `simulation-distance`, `difficulty`, `pvp`, `fixed-time`, `spawn-limits.*`, `ticks-per-spawn.*`,
+`disabled-structures: [ids]` (só em chunks novos)
+
+**players** (servidor inteiro): `advancements`, `statistics`, `recipe-unlocks`, `hunger`, `fall-damage`, `item-durability`, `xp-orbs`
+
+**ai.dab**: `enabled`, `start-distance`, `max-tick-interval`, `activation-dist-mod`
+
+**Pontes para o que já existe:**
+- `gamerules.<nome>: valor` — qualquer gamerule, por mundo.
+- `paper-world.<caminho>` — qualquer opção de `paper-world-defaults.yml` (ex.: `paper-world.misc.redstone-implementation: alternate-current`).
+- `paper-global.<caminho>` — qualquer opção de `paper-global.yml`.
+  Os valores são aplicados na memória (os arquivos do Paper não são alterados) e voltam ao original quando o template deixa de defini-los.
+  Depois de `/paper reload`, rode `/dream template reload`.
+
+## Templates embutidos
+| Template | Herda | Para quê |
+|---|---|---|
+| `vanilla` | — | referência; não muda nada |
+| `survival` | vanilla | DAB ligado |
+| `performance` | survival | Alternate Current, menos colisões, merge maior, tick-rates mais leves |
+| `skyblock` | survival | sem clima/raios/derretimento; fluidos ligados (geradores) |
+| `prison` | vanilla | sem random ticks, fluidos, gravidade, spawn natural, advancements, portais |
+| `rankup` | prison | + sem fome e sem durabilidade |
+| `creative` | vanilla | nada cresce, queima, cai ou spawna |
+| `minigame` | creative | arenas congeladas, sem block entities de produção |
+| `lobby` | minigame | o mínimo absoluto: sem IA, sem tick de block entities, tempo fixo, pacífico |

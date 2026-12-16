@@ -30,6 +30,29 @@ final class BuiltinTemplates {
                 dab:
                   enabled: true
             """);
+        TEMPLATES.put("performance", """
+            name: Performance
+            description: Survival tuned for large servers. Gameplay stays survival; redstone uses Alternate Current.
+            extends: survival
+            settings:
+              paper-world:
+                misc:
+                  redstone-implementation: alternate-current
+                  update-pathfinding-on-block-update: false
+                collisions:
+                  max-entity-collisions: 2
+                entities:
+                  armor-stands:
+                    do-collision-entity-lookups: false
+                  behavior:
+                    merge-radius:
+                      item: 2.5
+                      experience: 4.0
+                tick-rates:
+                  mob-spawner: 2
+                  grass-spread: 4
+                  container-update: 1
+            """);
         TEMPLATES.put("skyblock", """
             name: Skyblock
             description: Islands. Fluids stay on (cobblestone generators), no structures, no weather effects.
@@ -84,6 +107,15 @@ final class BuiltinTemplates {
                 advancements: false
                 statistics: false
                 recipe-unlocks: false
+              paper-world:
+                misc:
+                  update-pathfinding-on-block-update: false
+                collisions:
+                  max-entity-collisions: 2
+                entities:
+                  armor-stands:
+                    tick: false
+                    do-collision-entity-lookups: false
             """);
         TEMPLATES.put("rankup", """
             name: Rankup
@@ -164,6 +196,14 @@ final class BuiltinTemplates {
                 push: false
               players:
                 fall-damage: false
+              world:
+                fixed-time: 6000
+                difficulty: peaceful
+              paper-world:
+                entities:
+                  armor-stands:
+                    tick: false
+                    do-collision-entity-lookups: false
             """);
     }
 

@@ -189,6 +189,14 @@
              }
          }
      }
+@@ -268,6 +_,7 @@
+     }
+ 
+     private boolean interactsWithBlocks() {
++        if (!this.level.dreamSettings.explosionBlockDamage) return false; // DreamServer - template explosion block damage
+         return this.blockInteraction != Explosion.BlockInteraction.KEEP;
+     }
+ 
 @@ -327,4 +_,85 @@
              }
          }

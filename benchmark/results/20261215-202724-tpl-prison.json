@@ -1,0 +1,93 @@
+{
+  "label": "tpl-prison",
+  "time": "2026-12-15T20:27:23",
+  "commit": "71edd0386c",
+  "jar": "templates.jar",
+  "params": {
+    "entities": 2000,
+    "radius": 128,
+    "warmup": 45,
+    "duration": 60,
+    "memory": "2G",
+    "jvm_args": "",
+    "hoppers": 100,
+    "redstone": 0,
+    "command": [],
+    "template": "prison"
+  },
+  "startup_s": 25.29,
+  "entities_alive": 2155,
+  "mspt_avg": 21.967,
+  "mspt_p95_of_5s_avg": 31.9,
+  "mspt_max": 75.7,
+  "tps_estimate": 20.0,
+  "alloc_mb_per_s": 42.1,
+  "gc_count": 27,
+  "gc_pause_total_ms": 518.75,
+  "gc_pause_avg_ms": 19.213,
+  "gc_pause_max_ms": 75.155,
+  "heap_after_gc_avg_mb": 194.7,
+  "heap_after_gc_max_mb": 554,
+  "samples": [
+    [
+      31.9,
+      20.5,
+      46.3
+    ],
+    [
+      26.1,
+      16.9,
+      52.2
+    ],
+    [
+      32.2,
+      19.5,
+      44.5
+    ],
+    [
+      23.4,
+      16.3,
+      38.4
+    ],
+    [
+      24.1,
+      15.9,
+      40.1
+    ],
+    [
+      21.5,
+      15.2,
+      75.7
+    ],
+    [
+      18.7,
+      14.9,
+      27.4
+    ],
+    [
+      19.2,
+      13.3,
+      35.0
+    ],
+    [
+      16.9,
+      12.8,
+      27.2
+    ],
+    [
+      17.4,
+      12.5,
+      31.0
+    ],
+    [
+      16.2,
+      12.9,
+      24.1
+    ],
+    [
+      16.0,
+      12.8,
+      29.4
+    ]
+  ]
+}

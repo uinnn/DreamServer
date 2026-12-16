@@ -183,6 +183,16 @@ public final class TemplateManager {
         });
     }
 
+    /** Called at the start of every world tick. */
+    public static void tickWorld(final ServerLevel level) {
+        final WorldSettings settings = level.dreamSettings;
+        if (!settings.runtimeApplied) {
+            settings.runtimeApplied = true;
+            WorldRuntime.apply(level, level.getWorld());
+        }
+        WorldRuntime.tick(level);
+    }
+
     private static synchronized void warnOnce(final String warning) {
         if (!WARNINGS.contains(warning)) {
             WARNINGS.add(warning);

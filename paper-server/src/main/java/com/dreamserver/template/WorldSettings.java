@@ -63,6 +63,10 @@ public final class WorldSettings {
     public boolean precipitationEffects = true;
     @Setting(value = "block-physics.lightning", description = "Thunderstorms strike lightning")
     public boolean lightning = true;
+    @Setting(value = "block-physics.explosion-block-damage", description = "Explosions (TNT, creepers, beds, crystals...) break blocks")
+    public boolean explosionBlockDamage = true;
+    @Setting(value = "block-physics.farmland-trampling", description = "Jumping on farmland turns it into dirt")
+    public boolean farmlandTrampling = true;
     @Setting(value = "block-physics.coral-death", description = "Coral dies out of water")
     public boolean coralDeath = true;
 
@@ -147,12 +151,41 @@ public final class WorldSettings {
     public boolean villageSieges = true;
     @Setting(value = "world.raids", description = "Raids run (bad omen triggers them)")
     public boolean raids = true;
+    @Setting(value = "world.view-distance", description = "Per-world view distance in chunks (-1 = server default)")
+    public int viewDistance = -1;
+    @Setting(value = "world.simulation-distance", description = "Per-world simulation distance in chunks (-1 = server default)")
+    public int simulationDistance = -1;
+    @Setting(value = "world.difficulty", description = "peaceful, easy, normal, hard or default (unchanged)")
+    public String difficulty = "default";
+    @Setting(value = "world.pvp", description = "true, false or default (server.properties)")
+    public String pvp = "default";
+    @Setting(value = "world.fixed-time", description = "Locks the time of day to this tick (0-24000), -1 = normal day cycle")
+    public int fixedTime = -1;
+    @Setting(value = "world.spawn-limits.monsters", description = "Max monsters per player mob cap (-1 = default)")
+    public int spawnLimitMonsters = -1;
+    @Setting(value = "world.spawn-limits.animals", description = "Max animals per player mob cap (-1 = default)")
+    public int spawnLimitAnimals = -1;
+    @Setting(value = "world.spawn-limits.water-animals", description = "Max water animals (-1 = default)")
+    public int spawnLimitWaterAnimals = -1;
+    @Setting(value = "world.spawn-limits.water-ambient", description = "Max water ambient mobs (fish) (-1 = default)")
+    public int spawnLimitWaterAmbient = -1;
+    @Setting(value = "world.spawn-limits.ambient", description = "Max ambient mobs (bats) (-1 = default)")
+    public int spawnLimitAmbient = -1;
+    @Setting(value = "world.ticks-per-spawn.monsters", description = "Ticks between monster spawn attempts (-1 = default)")
+    public int ticksPerSpawnMonsters = -1;
+    @Setting(value = "world.ticks-per-spawn.animals", description = "Ticks between animal spawn attempts (-1 = default)")
+    public int ticksPerSpawnAnimals = -1;
     @Setting(value = "world.disabled-structures", description = "Structure ids that are never generated in new chunks", restart = true)
     public List<String> disabledStructures = new ArrayList<>();
 
     // ------------------------------------------------------------------ gamerules (applied on load and reload)
     /** gamerules.<name>: value, applied to the world. */
     public final Map<String, Object> gamerules = new LinkedHashMap<>();
+
+    /** Set once the Bukkit-level world settings were applied (first tick after load or reload). */
+    public boolean runtimeApplied;
+    /** The world has no clock (nether/end): world.fixed-time is ignored there. */
+    public boolean fixedTimeUnsupported;
 
     // ------------------------------------------------------------------ derived lookups
     /** Indexed by block id: true when random ticks are disabled for that block. */
