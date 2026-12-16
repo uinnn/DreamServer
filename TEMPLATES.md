@@ -51,6 +51,8 @@ Os templates embutidos são escritos uma vez e nunca sobrescritos: edite à vont
 | `/dream template world [mundo]` | o que está diferente do vanilla naquele mundo |
 | `/dream template set <chave> <valor> [mundo]` | grava em `dream.yml` (overrides ou worlds) e recarrega |
 | `/dream template unset <chave> [mundo]` | remove do `dream.yml` e recarrega |
+| `/dream template create <nome> [base]` | cria `templates/<nome>.yml` herdando de `base` (padrão: o ativo) |
+| `/dream template diff <a> <b>` | o que muda entre dois templates (com herança) |
 
 No boot o console mostra o template, a cadeia de herança, **tudo o que está diferente do vanilla** e avisos
 para chaves, blocos, entidades ou estruturas desconhecidos.

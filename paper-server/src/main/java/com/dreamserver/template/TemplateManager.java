@@ -208,7 +208,6 @@ public final class TemplateManager {
             applyGamerules(level);
             level.dreamRefreshAllBlockEntityTickers();
         }
-        logSummary();
     }
 
     public static void logSummary() {

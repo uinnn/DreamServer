@@ -22,7 +22,7 @@ import org.bukkit.entity.Player;
 /** /dream template list|info|use|reload|settings|world|set|unset */
 final class TemplateSubcommand {
 
-    static final List<String> ACTIONS = List.of("list", "info", "use", "reload", "settings", "world", "set", "unset");
+    static final List<String> ACTIONS = List.of("list", "info", "use", "reload", "settings", "world", "set", "unset", "create", "diff");
 
     private TemplateSubcommand() {
     }
@@ -42,6 +42,8 @@ final class TemplateSubcommand {
             case "world" -> world(sender, args);
             case "set" -> set(sender, args, false);
             case "unset" -> set(sender, args, true);
+            case "create" -> create(sender, args);
+            case "diff" -> diff(sender, args);
             default -> sender.sendMessage("Usage: /dream template <" + String.join("|", ACTIONS) + ">");
         }
     }
@@ -190,13 +192,90 @@ final class TemplateSubcommand {
         sender.sendMessage((unset ? "Removed " : "Set ") + path + (unset ? "" : " = " + args[3]) + " in dream.yml and reloaded.");
     }
 
+    private static void create(final CommandSender sender, final String[] args) {
+        if (args.length < 3 || !args[2].matches("[a-z0-9_-]+")) {
+            sender.sendMessage("Usage: /dream template create <name: a-z 0-9 _ -> [extends]");
+            return;
+        }
+        final File file = new File(TemplateManager.DIRECTORY, args[2] + ".yml");
+        if (file.exists()) {
+            sender.sendMessage("Template " + args[2] + " already exists: " + file);
+            return;
+        }
+        final String parent = args.length > 3 ? args[3] : TemplateManager.activeTemplate();
+        if (!TemplateManager.templates().containsKey(parent)) {
+            sender.sendMessage("Unknown template " + parent + " to extend.");
+            return;
+        }
+        try {
+            java.nio.file.Files.writeString(file.toPath(), "name: " + args[2] + "\ndescription: \"\"\nextends: " + parent + "\nsettings: {}\n"
+                + "# Add settings here, e.g.\n# settings:\n#   block-ticks:\n#     crop-growth: false\n# See /dream template settings for every key.\n");
+        } catch (final java.io.IOException ex) {
+            sender.sendMessage("Could not create " + file + ": " + ex.getMessage());
+            return;
+        }
+        TemplateManager.reload(MinecraftServer.getServer());
+        sender.sendMessage("Created " + file + " extending " + parent + ". Edit it, then /dream template use " + args[2]);
+    }
+
+    private static void diff(final CommandSender sender, final String[] args) {
+        if (args.length < 4) {
+            sender.sendMessage("Usage: /dream template diff <a> <b>");
+            return;
+        }
+        final Map<String, Object> a = flattened(args[2]);
+        final Map<String, Object> b = flattened(args[3]);
+        if (a == null || b == null) {
+            sender.sendMessage("Unknown template. /dream template list");
+            return;
+        }
+        final java.util.TreeSet<String> keys = new java.util.TreeSet<>(a.keySet());
+        keys.addAll(b.keySet());
+        int differences = 0;
+        for (final String key : keys) {
+            final Object va = a.containsKey(key) ? a.get(key) : defaultOf(key);
+            final Object vb = b.containsKey(key) ? b.get(key) : defaultOf(key);
+            if (!String.valueOf(va).equals(String.valueOf(vb))) {
+                sender.sendMessage(" " + key + ": " + va + " -> " + vb);
+                differences++;
+            }
+        }
+        sender.sendMessage(differences + " difference(s) between " + args[2] + " and " + args[3] + " (template files only, without dream.yml overrides).");
+    }
+
+    private static Object defaultOf(final String key) {
+        final SettingsRegistry.Entry entry = SettingsRegistry.entries().get(key);
+        return entry == null ? "(unset)" : entry.defaultValue();
+    }
+
+    /** Settings of a template with its parents applied (no dream.yml overrides). */
+    private static Map<String, Object> flattened(final String id) {
+        if (!TemplateManager.templates().containsKey(id)) {
+            return null;
+        }
+        final Map<String, Object> out = new java.util.LinkedHashMap<>();
+        collect(id, out, new java.util.HashSet<>());
+        return out;
+    }
+
+    private static void collect(final String id, final Map<String, Object> out, final java.util.Set<String> seen) {
+        final Template template = TemplateManager.templates().get(id);
+        if (template == null || !seen.add(id)) {
+            return;
+        }
+        for (final String parent : template.parents()) {
+            collect(parent, out, seen);
+        }
+        out.putAll(template.settings());
+    }
+
     static List<String> complete(final String[] args) {
         if (args.length == 2) {
             return ACTIONS.stream().filter(s -> s.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length == 3) {
             return switch (args[1].toLowerCase(Locale.ROOT)) {
-                case "use", "info" -> TemplateManager.templates().keySet().stream().filter(s -> s.startsWith(args[2])).toList();
+                case "use", "info", "diff" -> TemplateManager.templates().keySet().stream().filter(s -> s.startsWith(args[2])).toList();
                 case "set", "unset", "settings" -> SettingsRegistry.entries().keySet().stream().filter(s -> s.startsWith(args[2])).toList();
                 case "world" -> Bukkit.getWorlds().stream().map(World::getName).toList();
                 default -> List.of();
