@@ -81,6 +81,9 @@ Use `/dream template settings` para a lista viva com descrições. Resumo:
 
 **players** (servidor inteiro): `advancements`, `statistics`, `recipe-unlocks`, `hunger`, `fall-damage`, `damage`, `item-pickup`, `item-durability`, `xp-orbs`
 
+**storage** (servidor inteiro): `fast-deflate`, `deflate-level`, `zstd-level`, `zstd-dictionary` (auto/none/id),
+`zstd-auto-train`, `zstd-train-samples`, `convert-on-startup` (none/deflate/zstd). Ver STORAGE.md.
+
 **ai.dab**: `enabled`, `start-distance`, `max-tick-interval`, `activation-dist-mod`
 
 **Pontes para o que já existe:**

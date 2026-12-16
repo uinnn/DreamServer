@@ -32,6 +32,8 @@ public final class DreamConfig {
     public static int dabMaxTickInterval = 20;
     public static int dabActivationDistanceMod = 8;
 
+    private static boolean firstLoad = true;
+
     private DreamConfig() {
     }
 
@@ -93,6 +95,11 @@ public final class DreamConfig {
         TemplateManager.load(config.getString("template", "vanilla"), overrides, worlds);
         LOGGER.info("Loaded {} (template: {})", FILE.getName(), TemplateManager.activeTemplate());
         TemplateManager.logSummary();
+        com.dreamserver.storage.RegionStorage.loadGlobal();
+        if (firstLoad) {
+            firstLoad = false;
+            com.dreamserver.storage.RegionStorage.convertOnStartup();
+        }
     }
 
     /** Changes the active template in dream.yml (used by /dream template use). */

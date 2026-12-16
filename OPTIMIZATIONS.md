@@ -63,3 +63,22 @@ Benchmark (2000 mobs + 100 cadeias de hoppers, sequencial, ordem alternada):
 O ganho de prison/creative/minigame aparece em mundos com plantações, fluidos, spawn natural e jogadores,
 que este benchmark ainda não simula. Testes funcionais confirmados: água/areia/trigo congelados em prison,
 drops e dano de explosão desligáveis, limite de itens por chunk (19 → 10), todos os 9 templates sem avisos.
+
+## Compressão de mundos (arquivos de região)
+Comando `/dream region bench [chunks]` mede cada codec em chunks reais do servidor
+(resultado salvo em `region-benchmark.txt`; referência em `benchmark/results/20261216-region-codecs.txt`).
+
+Medido em 1500 chunks reais (média ~51 KB sem compressão), por chunk, Windows (zlib Java):
+
+| Codec | Tamanho | Comprimir | Descomprimir |
+|---|---|---|---|
+| deflate vanilla (zlib novo por chunk) | 8,75 MiB | 1530 µs | 183 µs |
+| deflate DreamServer (zlib reutilizado) | 8,75 MiB (mesmo formato) | 1502 µs | **148 µs (−19%)** |
+| zstd 3 + dicionário 32 KiB (**padrão do zstd**) | 8,90 MiB (+1,7%) | **243 µs (6,2× mais rápido)** | **67 µs (2,7×)** |
+| zstd 6 + dicionário | **7,85 MiB (−10%)** | 756 µs (2×) | 65 µs |
+| lz4 (vanilla) | 14,59 MiB (+67%) | 214 µs | 112 µs |
+
+- No salvamento, a compressão deflate era ~94% do custo (NBT: 150 µs para escrever, 257 µs para ler).
+- Dicionários maiores que 32 KiB não comprimiram melhor e foram mais lentos; 32 KiB é o padrão.
+- libdeflate nativa (Velocity) é usada para comprimir em Linux/macOS automaticamente; não medida aqui (sem Linux).
+- Integridade: deflate → zstd → (jogo carrega e salva) → deflate: 8130 chunks idênticos byte a byte, 0 diferentes.

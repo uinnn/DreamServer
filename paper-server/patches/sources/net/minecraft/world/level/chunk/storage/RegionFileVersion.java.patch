@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/chunk/storage/RegionFileVersion.java
 +++ b/net/minecraft/world/level/chunk/storage/RegionFileVersion.java
-@@ -24,7 +_,7 @@
+@@ -24,11 +_,13 @@
      private static final Int2ObjectMap<RegionFileVersion> VERSIONS = new Int2ObjectOpenHashMap<>();
      private static final Object2ObjectMap<String, RegionFileVersion> VERSIONS_BY_NAME = new Object2ObjectOpenHashMap<>();
      public static final RegionFileVersion VERSION_GZIP = register(
@@ -9,3 +9,34 @@
      );
      public static final RegionFileVersion VERSION_DEFLATE = register(
          new RegionFileVersion(
+-            2, "deflate", in -> new FastBufferedInputStream(new InflaterInputStream(in)), out -> new BufferedOutputStream(new DeflaterOutputStream(out))
++            2, "deflate",
++            in -> com.dreamserver.template.GlobalSettings.INSTANCE.fastDeflate ? com.dreamserver.storage.RegionCodecs.deflateInput(in) : new FastBufferedInputStream(new InflaterInputStream(in)), // DreamServer - fast deflate, same format
++            out -> com.dreamserver.template.GlobalSettings.INSTANCE.fastDeflate ? com.dreamserver.storage.RegionCodecs.deflateOutput(out) : new BufferedOutputStream(new DeflaterOutputStream(out)) // DreamServer - fast deflate, same format
+         )
+     );
+     public static final RegionFileVersion VERSION_NONE = register(new RegionFileVersion(3, "none", FastBufferedInputStream::new, BufferedOutputStream::new));
+@@ -37,12 +_,20 @@
+             4, "lz4", in -> new FastBufferedInputStream(new LZ4BlockInputStream(in)), out -> new BufferedOutputStream(new LZ4BlockOutputStream(out))
+         )
+     );
+-    public static final RegionFileVersion VERSION_CUSTOM = register(new RegionFileVersion(127, null, in -> {
+-        throw new UnsupportedOperationException();
+-    }, out -> {
++    public static final RegionFileVersion VERSION_CUSTOM = register(new RegionFileVersion(127, null, com.dreamserver.storage.ZstdRegionCodec::customInput, out -> { // DreamServer - read dreamserver:zstd chunks
+         throw new UnsupportedOperationException();
+     }));
+     public static final RegionFileVersion DEFAULT = VERSION_DEFLATE;
++    // DreamServer start - zstd region compression (stored under the custom id 127 with the name dreamserver:zstd)
++    public static final RegionFileVersion VERSION_ZSTD = registerByName(new RegionFileVersion(
++        127, "zstd", com.dreamserver.storage.ZstdRegionCodec::customInput, com.dreamserver.storage.ZstdRegionCodec::output
++    ));
++
++    private static RegionFileVersion registerByName(final RegionFileVersion version) {
++        VERSIONS_BY_NAME.put(version.optionName, version);
++        return version;
++    }
++    // DreamServer end - zstd region compression
+     private static volatile RegionFileVersion selected = DEFAULT;
+     private final int id;
+     private final @Nullable String optionName;

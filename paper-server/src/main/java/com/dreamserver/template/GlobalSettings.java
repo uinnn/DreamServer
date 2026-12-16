@@ -15,7 +15,23 @@ public final class GlobalSettings {
     @Setting(value = "ai.dab.activation-dist-mod", description = "interval = distanceSquared >> this value")
     public int dabActivationDistanceMod = 8;
 
-    // --- Players ---
+    // --- Storage (region files) ---
+    @Setting(value = "storage.fast-deflate", description = "Region 'deflate' uses reused zlib contexts and libdeflate (Linux/macOS); same file format", restart = true)
+    public boolean fastDeflate = true;
+    @Setting(value = "storage.deflate-level", description = "Deflate level for region files, 1 (fast) to 9 (small); vanilla is 6")
+    public int deflateLevel = 6;
+    @Setting(value = "storage.zstd-level", description = "zstd level when server.properties region-file-compression=zstd, 1-22")
+    public int zstdLevel = 3;
+    @Setting(value = "storage.zstd-dictionary", description = "auto (newest trained dictionary), none, or a dictionary id")
+    public String zstdDictionary = "auto";
+    @Setting(value = "storage.zstd-auto-train", description = "Train a dictionary at startup when zstd is selected and none exists")
+    public boolean zstdAutoTrain = true;
+    @Setting(value = "storage.convert-on-startup", description = "none, deflate or zstd: rewrite every region file to this compression before worlds load", restart = true)
+    public String convertOnStartup = "none";
+    @Setting(value = "storage.zstd-train-samples", description = "Max chunks sampled when training a dictionary")
+    public int zstdTrainSamples = 20000;
+
+        // --- Players ---
     @Setting(value = "players.advancements", description = "Advancement criteria are evaluated and awarded")
     public boolean advancements = true;
     @Setting(value = "players.statistics", description = "Player statistics (/stats, scoreboard criteria) are counted")

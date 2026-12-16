@@ -150,6 +150,7 @@ public final class TemplateManager {
             }
         });
         settings.rebuild(warnings);
+        com.dreamserver.storage.RegionStorage.loadWorld(level);
         if (!settings.disabledStructureIds.isEmpty()) {
             final var structures = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
             for (final net.minecraft.resources.Identifier id : settings.disabledStructureIds) {
@@ -193,6 +194,7 @@ public final class TemplateManager {
 
     /** Called at the start of every world tick. */
     public static void tickWorld(final ServerLevel level) {
+        com.dreamserver.storage.RegionStorage.maybeAutoTrain(level.getServer());
         final WorldSettings settings = level.dreamSettings;
         if (!settings.runtimeApplied) {
             settings.runtimeApplied = true;

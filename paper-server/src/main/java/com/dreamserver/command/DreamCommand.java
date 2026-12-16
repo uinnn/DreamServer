@@ -59,6 +59,7 @@ public final class DreamCommand extends Command {
             case "check" -> this.check(sender);
             case "give" -> this.give(sender, args);
             case "template" -> TemplateSubcommand.execute(sender, args);
+            case "region" -> RegionSubcommand.execute(sender, args);
             default -> sender.sendMessage(this.usageMessage);
         }
         return true;
@@ -196,7 +197,10 @@ public final class DreamCommand extends Command {
     @Override
     public List<String> tabComplete(final CommandSender sender, final String alias, final String[] args) {
         if (args.length == 1) {
-            return List.of("decorate", "undecorate", "check", "give", "template").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            return List.of("decorate", "undecorate", "check", "give", "template", "region").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("region")) {
+            return RegionSubcommand.ACTIONS;
         }
         if (args.length >= 2 && args[0].equalsIgnoreCase("template")) {
             return TemplateSubcommand.complete(args);
