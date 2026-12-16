@@ -47,3 +47,19 @@ placas, banners, cabeças, baús), mas **não tica, não é container, não abre
 - Limitação: quebrar um bloco decorativo dropa o item normal (a marca não volta no item).
 
 Benchmark (400 cadeias de hoppers, sequencial): MSPT **5,88 → 1,47 ms (−75%)**, pico 25 → 3 ms.
+
+## Templates de servidor
+Detalhes em [TEMPLATES.md](TEMPLATES.md). ~90 chaves próprias + pontes para qualquer gamerule e qualquer opção do Paper.
+
+Benchmark (2000 mobs + 100 cadeias de hoppers, sequencial, ordem alternada):
+
+| Template | MSPT médio |
+|---|---|
+| vanilla | 24,2 ms |
+| survival (DAB) | 17,8–20,3 ms |
+| prison | 19,0–22,0 ms (≈ survival: a carga do benchmark é de mobs invocados, que prison não remove) |
+| lobby (sem IA, sem tick de block entities) | **12,8 ms (−47%)** |
+
+O ganho de prison/creative/minigame aparece em mundos com plantações, fluidos, spawn natural e jogadores,
+que este benchmark ainda não simula. Testes funcionais confirmados: água/areia/trigo congelados em prison,
+drops e dano de explosão desligáveis, limite de itens por chunk (19 → 10), todos os 9 templates sem avisos.
