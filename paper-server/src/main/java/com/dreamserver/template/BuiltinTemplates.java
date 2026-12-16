@@ -53,6 +53,7 @@ final class BuiltinTemplates {
                   grass-spread: 4
                   container-update: 1
               entities:
+                portal-travel: true
                 limits:
                   items-per-chunk: 400
                   xp-orbs-per-chunk: 100

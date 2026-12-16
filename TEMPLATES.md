@@ -70,7 +70,7 @@ Use `/dream template settings` para a lista viva com descrições. Resumo:
 
 **entities**: `ai.monsters|animals|ambient|water|villagers|golems`, `ai.disabled-types: [tipos]`,
 `spawning.monsters|animals|ambient|water`, `spawning.disabled-types: [tipos]`, `breeding`, `chicken-eggs`,
-`sheep-eat-grass`, `enderman-block-pickup`, `push`, `mob-fall-damage`,
+`sheep-eat-grass`, `enderman-block-pickup`, `push`, `mob-fall-damage`, `portal-travel`,
 `limits.items-per-chunk`, `limits.xp-orbs-per-chunk`, `limits.mobs-per-chunk` (anti-lag; -1 = sem limite; spawns por comando/plugin nunca são bloqueados)
 
 **world**: `block-drops`, `weather-cycle`, `nether-portals`, `end-portals`, `raids`, `spawners.phantoms|patrols|wandering-traders|cats|village-sieges`,

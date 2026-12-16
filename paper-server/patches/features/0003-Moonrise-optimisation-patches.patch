@@ -32293,7 +32293,7 @@ index e3644ac93ffc2cfdc5e788456e9d54a9975272f3..6111ecdfaac7c003859040d49d91cc74
 +    // Paper end - block counting
  }
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 1accc7477a16d6efa95a0e26490c266f23d024fc..dcc06fcd2f50ab8dad133c139ed09058efecd90c 100644
+index 91c5ff07285b8924c65edb85c2289d38ae2a7d8f..f572d7cb4f761af4da89f31041f3eebe7009a7be 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -166,7 +166,7 @@ public abstract class Entity
@@ -32766,7 +32766,7 @@ index 1accc7477a16d6efa95a0e26490c266f23d024fc..dcc06fcd2f50ab8dad133c139ed09058
      }
  
      public InteractionResult interact(final Player player, final InteractionHand hand, final Vec3 location) {
-@@ -4598,15 +4840,17 @@ public abstract class Entity
+@@ -4599,15 +4841,17 @@ public abstract class Entity
      }
  
      public Iterable<Entity> getIndirectPassengers() {
@@ -32792,7 +32792,7 @@ index 1accc7477a16d6efa95a0e26490c266f23d024fc..dcc06fcd2f50ab8dad133c139ed09058
      }
  
      public int countPlayerPassengers() {
-@@ -4934,6 +5178,15 @@ public abstract class Entity
+@@ -4935,6 +5179,15 @@ public abstract class Entity
      }
  
      public final void setPosRaw(double x, double y, double z, boolean forceBoundingBoxUpdate) {
@@ -32808,7 +32808,7 @@ index 1accc7477a16d6efa95a0e26490c266f23d024fc..dcc06fcd2f50ab8dad133c139ed09058
          if (!checkPosition(this, x, y, z)) {
              return;
          }
-@@ -5096,6 +5349,12 @@ public abstract class Entity
+@@ -5097,6 +5350,12 @@ public abstract class Entity
  
      @Override
      public final void setRemoved(final Entity.RemovalReason reason, org.bukkit.event.entity.EntityRemoveEvent.@Nullable Cause cause) { // CraftBukkit - add Bukkit remove cause
@@ -32821,7 +32821,7 @@ index 1accc7477a16d6efa95a0e26490c266f23d024fc..dcc06fcd2f50ab8dad133c139ed09058
          org.bukkit.craftbukkit.event.CraftEventFactory.callEntityRemoveEvent(this, cause); // CraftBukkit
          final boolean alreadyRemoved = this.removalReason != null; // Paper - Folia schedulers
          if (this.removalReason == null) {
-@@ -5107,7 +5366,7 @@ public abstract class Entity
+@@ -5108,7 +5367,7 @@ public abstract class Entity
              this.stopRiding();
          }
  
@@ -32830,7 +32830,7 @@ index 1accc7477a16d6efa95a0e26490c266f23d024fc..dcc06fcd2f50ab8dad133c139ed09058
          this.levelCallback.onRemove(reason);
          this.onRemoval(reason);
          // Paper start - Folia schedulers
-@@ -5145,7 +5404,7 @@ public abstract class Entity
+@@ -5146,7 +5405,7 @@ public abstract class Entity
      public boolean shouldBeSaved() {
          return (this.removalReason == null || this.removalReason.shouldSave())
              && !this.isPassenger()

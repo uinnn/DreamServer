@@ -1646,7 +1646,12 @@
          }
  
          if (this instanceof WaypointTransmitter waypoint && this.level instanceof ServerLevel serverLevel) {
-@@ -3332,6 +_,7 @@
+@@ -3328,10 +_,12 @@
+     }
+ 
+     public boolean canUsePortal(final boolean ignorePassenger) {
++        if (!(this instanceof net.minecraft.world.entity.player.Player) && this.level() instanceof net.minecraft.server.level.ServerLevel dreamLevel && !dreamLevel.dreamSettings.entityPortalTravel) return false; // DreamServer - template entity portal travel
+         return (ignorePassenger || !this.isPassenger()) && this.isAlive();
      }
  
      public boolean canTeleport(final Level from, final Level to) {

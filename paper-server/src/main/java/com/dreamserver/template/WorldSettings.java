@@ -137,6 +137,8 @@ public final class WorldSettings {
     public boolean endermanBlockPickup = true;
     @Setting(value = "entities.push", description = "Living entities push each other")
     public boolean push = true;
+    @Setting(value = "entities.portal-travel", description = "Non-player entities (mobs, items, minecarts) can travel through portals")
+    public boolean entityPortalTravel = true;
     @Setting(value = "entities.mob-fall-damage", description = "Mobs take fall damage")
     public boolean mobFallDamage = true;
 
