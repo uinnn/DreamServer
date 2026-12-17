@@ -107,3 +107,21 @@ overrides:
 ```
 Medido no mundo de teste: 65 regiões / 16.984 chunks, 81,6 MB → 57,4 MB (−30%, inclui compactação e chunks deflate
 convertidos); ~10 ms por chunk no boot; 930 chunks frios carregados no jogo sem erro.
+
+## Não salvar luz e heightmaps (opcional)
+```yaml
+overrides:
+  storage:
+    save:
+      drop-light: true        # padrão false
+      drop-heightmaps: true   # padrão false
+```
+Só o armazenamento de chunks é afetado (não `entities`/`poi`), e o chunk na memória não muda: o filtro age numa cópia
+na hora de gravar. Sem luz, as marcas de "iluminado" (`isLightOn`, `starlight.light_version`) também saem, então o
+Moonrise reilumina o chunk ao carregar; heightmaps ausentes são recalculados pelo vanilla.
+
+- **Medido:** chunks completos 9,33 → 7,65 KiB comprimidos (−18%). No Anvil o padding de setor esconde boa parte
+  (arquivo −3%); no `.dreg` o ganho é integral.
+- **Correção:** depois de recarregar, a luz recalculada foi idêntica à original em todos os chunks cujos blocos eram
+  iguais (0 valores de luz diferentes).
+- **Custo:** cada chunk é reiluminado ao carregar (CPU extra no carregamento; não medido ainda).

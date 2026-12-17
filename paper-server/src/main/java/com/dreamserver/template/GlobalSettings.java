@@ -28,6 +28,10 @@ public final class GlobalSettings {
     public boolean zstdAutoTrain = true;
     @Setting(value = "storage.container", description = "anvil (vanilla .mca, 4 KiB sectors) or dream (.dreg, no sectors, ~40% smaller); converted at startup", restart = true)
     public String regionContainer = "anvil";
+    @Setting(value = "storage.save.drop-light", description = "Do not save block/sky light; chunks are relit when they load (smaller files, more CPU on load)")
+    public boolean dropLight = false;
+    @Setting(value = "storage.save.drop-heightmaps", description = "Do not save heightmaps; they are recomputed when chunks load")
+    public boolean dropHeightmaps = false;
     @Setting(value = "storage.cold-tier.enabled", description = "At startup, recompress idle .dreg regions with a high zstd level (smaller files, same load speed)", restart = true)
     public boolean coldTierEnabled = false;
     @Setting(value = "storage.cold-tier.idle-hours", description = "A region is cold when its file was not written for this long")

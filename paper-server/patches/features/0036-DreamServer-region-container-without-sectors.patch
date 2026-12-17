@@ -113,9 +113,18 @@ index 1b23775c49fcbbc831fd7c64c2a879c0b7735251..2018d3e4c9e748776e811b17d7ee9d4f
              this.padToFullSector();
          } finally {
 diff --git a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
-index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..595746cd4cd0cc6551d9356a86c0941e281e0a79 100644
+index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..0d199d6ca2b9643f10485348a9bdedcbe5dd0f94 100644
 --- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
 +++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
+@@ -97,7 +97,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+ 
+         try { // Paper - implement RegionFileSizeException
+         try {
+-            NbtIo.write(compound, writeData.output());
++            NbtIo.write(com.dreamserver.storage.ChunkSaveFilter.filter(this.info, compound), writeData.output()); // DreamServer - optional drop light/heightmaps
+         } finally {
+             writeData.output().close();
+         }
 @@ -247,8 +247,9 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
              }
  
@@ -136,3 +145,12 @@ index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..595746cd4cd0cc6551d9356a86c0941e
  
              this.regionCache.putAndMoveToFirst(key, Optional.of(ret));
  
+@@ -346,7 +347,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+                 // Paper - Only write if successful
+                 DataOutputStream output = region.getChunkDataOutputStream(pos);
+                 try { // Paper - Only write if successful
+-                    NbtIo.write(value, output);
++                    NbtIo.write(com.dreamserver.storage.ChunkSaveFilter.filter(this.info, value), output); // DreamServer - optional drop light/heightmaps
+                     // Paper start - don't write garbage data to disk if writing serialization fails
+                     output.close();
+                 } catch (final RegionFileSizeException ex) {
