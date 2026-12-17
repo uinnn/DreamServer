@@ -30,6 +30,7 @@ public final class RegionStorage {
     /** Runs storage.convert-on-startup once, before any world is loaded. */
     public static void convertOnStartup() {
         DreamRegionStorage.convertAllOnStartup(Path.of(".")); // storage.container: anvil <-> dream
+        VirginPruner.runOnStartup(Path.of(".")); // storage.prune-virgin (before the cold tier: no point recompressing pruned chunks)
         ColdTier.runOnStartup(Path.of(".")); // storage.cold-tier
         final String target = GlobalSettings.INSTANCE.convertOnStartup.trim().toLowerCase(java.util.Locale.ROOT);
         if (target.equals("none") || target.isEmpty()) {

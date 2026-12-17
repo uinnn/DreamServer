@@ -32,6 +32,14 @@ public final class GlobalSettings {
     public boolean dropLight = false;
     @Setting(value = "storage.save.drop-heightmaps", description = "Do not save heightmaps; they are recomputed when chunks load")
     public boolean dropHeightmaps = false;
+    @Setting(value = "storage.prune-virgin.enabled", description = "At startup, delete never-visited chunks (all 8 neighbours too) so they regenerate from the seed; saves disk, costs worldgen CPU", restart = true)
+    public boolean pruneVirginEnabled = false;
+    @Setting(value = "storage.prune-virgin.max-inhabited-ticks", description = "A chunk is virgin when players spent at most this many ticks near it (0 = never)")
+    public long pruneVirginMaxInhabitedTicks = 0;
+    @Setting(value = "storage.prune-virgin.keep-spawn-radius", description = "Chunks within this radius of the world spawn are never pruned")
+    public int pruneVirginKeepSpawnRadius = 16;
+    @Setting(value = "storage.prune-virgin.max-seconds", description = "Time budget per startup")
+    public int pruneVirginMaxSeconds = 120;
     @Setting(value = "storage.cold-tier.enabled", description = "At startup, recompress idle .dreg regions with a high zstd level (smaller files, same load speed)", restart = true)
     public boolean coldTierEnabled = false;
     @Setting(value = "storage.cold-tier.idle-hours", description = "A region is cold when its file was not written for this long")

@@ -73,6 +73,10 @@ public final class SettingsRegistry {
             if (value instanceof Number n) return n.intValue();
             return Integer.parseInt(String.valueOf(value).trim());
         }
+        if (type == long.class) {
+            if (value instanceof Number n) return n.longValue();
+            return Long.parseLong(String.valueOf(value).trim());
+        }
         if (type == double.class) {
             if (value instanceof Number n) return n.doubleValue();
             return Double.parseDouble(String.valueOf(value).trim());

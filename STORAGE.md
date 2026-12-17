@@ -125,3 +125,26 @@ Moonrise reilumina o chunk ao carregar; heightmaps ausentes são recalculados pe
 - **Correção:** depois de recarregar, a luz recalculada foi idêntica à original em todos os chunks cujos blocos eram
   iguais (0 valores de luz diferentes).
 - **Custo:** cada chunk é reiluminado ao carregar (CPU extra no carregamento; não medido ainda).
+
+## Podar chunks virgens (opcional, mais agressivo)
+No boot, antes de carregar os mundos, chunks gerados onde nenhum jogador ficou por perto são apagados de `region`,
+`entities` e `poi` juntos; o servidor os gera de novo pela seed quando alguém se aproxima.
+
+```yaml
+overrides:
+  storage:
+    prune-virgin:
+      enabled: true              # padrão false
+      max-inhabited-ticks: 0     # 0 = nenhum jogador ficou perto; 1200 = até 1 minuto
+      keep-spawn-radius: 16      # chunks ao redor do spawn nunca são podados
+      max-seconds: 120           # limite por boot
+```
+Proteções: só poda um chunk se **os 8 vizinhos** também forem virgens (ou não existirem), então nenhum chunk mantido
+encosta num regenerado (sem emendas de árvores/estruturas); entidades saem junto (sem animais duplicados).
+
+- **Medido no mundo de teste (`run/`, já explorado):** 1979 de 15.671 chunks podados no overworld.
+- **Custo:** regenerar é geração de mundo de novo (muito mais CPU que ler do disco). Carregar centenas de chunks
+  podados de uma vez trava o tick por segundos (o watchdog avisa), igual a gerar terreno novo.
+- **Atenção:** a regeneração usa a seed e a versão atual do jogo. Depois de atualizar a versão do Minecraft, áreas
+  podadas podem voltar diferentes (novo terreno/biomas). Desligue a poda antes de atualizar ou aceite isso.
+- Alterações feitas sem jogador por perto (WorldEdit, plugins, explosões em áreas vazias) se perdem nos chunks podados.
