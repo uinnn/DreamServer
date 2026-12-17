@@ -30,6 +30,7 @@ public final class RegionStorage {
     /** Runs storage.convert-on-startup once, before any world is loaded. */
     public static void convertOnStartup() {
         DreamRegionStorage.convertAllOnStartup(Path.of(".")); // storage.container: anvil <-> dream
+        ColdTier.runOnStartup(Path.of(".")); // storage.cold-tier
         final String target = GlobalSettings.INSTANCE.convertOnStartup.trim().toLowerCase(java.util.Locale.ROOT);
         if (target.equals("none") || target.isEmpty()) {
             return;

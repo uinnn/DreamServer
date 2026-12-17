@@ -53,6 +53,7 @@ public final class DreamRegionContainer implements java.io.Closeable {
     private long garbage;
     private long sequence;
     private boolean closed;
+    private boolean cold; // header byte 8: every chunk was recompressed by the cold tier and nothing changed since
 
     public DreamRegionContainer(final Path path, final boolean sync) throws IOException {
         this.path = path;
@@ -103,6 +104,7 @@ public final class DreamRegionContainer implements java.io.Closeable {
             }
         }
         this.end = size;
+        this.cold = header.get(8) == 1;
         // the newest sequence is needed for new writes; scanning is cheap (record headers only)
         if (!valid) {
             LOGGER.warn("Region file {} has an inconsistent index, rebuilding it from its records", this.path);
@@ -153,6 +155,7 @@ public final class DreamRegionContainer implements java.io.Closeable {
     /** Appends a new version of a chunk, then points the index at it. */
     public synchronized void write(final int index, final byte[] payload) throws IOException {
         this.ensureOpen();
+        this.markHot();
         final long offset = this.end;
         final int length = this.append(index, payload);
         if (this.offsets[index] != 0) this.garbage += this.lengths[index];
@@ -162,6 +165,7 @@ public final class DreamRegionContainer implements java.io.Closeable {
 
     public synchronized void delete(final int index) throws IOException {
         this.ensureOpen();
+        this.markHot();
         if (this.offsets[index] == 0) return;
         final long before = this.end;
         this.append(index, new byte[0]); // tombstone so a rebuild does not bring the chunk back
@@ -310,6 +314,25 @@ public final class DreamRegionContainer implements java.io.Closeable {
         System.arraycopy(newOffsets, 0, this.offsets, 0, 1024);
         System.arraycopy(newLengths, 0, this.lengths, 0, 1024);
         this.garbage = 0;
+    }
+
+    // ------------------------------------------------------------------ cold tier
+
+    public synchronized boolean isCold() {
+        return this.cold;
+    }
+
+    /** Marks every chunk as recompressed by the cold tier; any later write clears the mark. */
+    public synchronized void markCold() throws IOException {
+        this.cold = true;
+        writeFully(this.file, ByteBuffer.wrap(new byte[] {1}), 8);
+    }
+
+    private void markHot() throws IOException {
+        if (this.cold) {
+            this.cold = false;
+            writeFully(this.file, ByteBuffer.wrap(new byte[] {0}), 8);
+        }
     }
 
     // ------------------------------------------------------------------ lifecycle

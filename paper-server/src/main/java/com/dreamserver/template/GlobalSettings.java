@@ -28,6 +28,14 @@ public final class GlobalSettings {
     public boolean zstdAutoTrain = true;
     @Setting(value = "storage.container", description = "anvil (vanilla .mca, 4 KiB sectors) or dream (.dreg, no sectors, ~40% smaller); converted at startup", restart = true)
     public String regionContainer = "anvil";
+    @Setting(value = "storage.cold-tier.enabled", description = "At startup, recompress idle .dreg regions with a high zstd level (smaller files, same load speed)", restart = true)
+    public boolean coldTierEnabled = false;
+    @Setting(value = "storage.cold-tier.idle-hours", description = "A region is cold when its file was not written for this long")
+    public int coldTierIdleHours = 72;
+    @Setting(value = "storage.cold-tier.zstd-level", description = "zstd level for cold regions (19 = small; 22 = smallest, much slower)")
+    public int coldTierLevel = 19;
+    @Setting(value = "storage.cold-tier.max-seconds", description = "Time budget per startup; the rest is done on the next start")
+    public int coldTierMaxSeconds = 60;
     @Setting(value = "storage.convert-on-startup", description = "none, deflate or zstd: rewrite every region file to this compression before worlds load", restart = true)
     public String convertOnStartup = "none";
     @Setting(value = "storage.zstd-train-samples", description = "Max chunks sampled when training a dictionary")

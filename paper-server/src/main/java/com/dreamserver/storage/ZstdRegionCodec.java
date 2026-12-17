@@ -37,7 +37,12 @@ public final class ZstdRegionCodec {
 
     /** One zstd frame for these bytes, with the active dictionary when there is one. */
     public static byte[] compressFrame(final byte[] raw) {
-        final int level = Math.max(1, Math.min(22, GlobalSettings.INSTANCE.zstdLevel));
+        return compressFrame(raw, GlobalSettings.INSTANCE.zstdLevel);
+    }
+
+    /** One zstd frame at an explicit level (the cold tier uses a high one). */
+    public static byte[] compressFrame(final byte[] raw, final int requestedLevel) {
+        final int level = Math.max(1, Math.min(22, requestedLevel));
         final long dictId = ZstdDictionaries.activeId();
         final CompressKey key = new CompressKey(level, dictId);
         ZstdCompressCtx ctx = COMPRESS.get().get(key);

@@ -88,3 +88,22 @@ Voltar: `container: anvil` e reiniciar — os `.dreg` viram `.mca` de novo e o m
 - **Proteção contra crash:** cada registro tem CRC32C e número de sequência; índice inconsistente → reconstruído a partir
   dos registros; escrita interrompida no fim do arquivo → descartada ao abrir. Ambos testados.
 - Ferramentas externas (MCA Selector, Amulet, Chunky) não leem `.dreg`: volte para `anvil` antes de usá-las.
+
+## Camada fria (opcional)
+No boot, antes de carregar os mundos, regiões `.dreg` que não foram escritas há `idle-hours` têm todos os chunks
+recomprimidos em zstd de nível alto (com o dicionário ativo). O zstd descomprime na mesma velocidade em qualquer nível,
+então carregar continua igual e os arquivos ficam menores. Cada chunk só é trocado depois de ser descomprimido de volta e
+comparado com o original. Qualquer escrita nova tira a região da camada fria.
+
+```yaml
+overrides:
+  storage:
+    container: dream          # obrigatório
+    cold-tier:
+      enabled: true           # padrão false
+      idle-hours: 72          # sem escrita há 3 dias = fria
+      zstd-level: 19
+      max-seconds: 60         # limite por boot; o resto fica para o próximo
+```
+Medido no mundo de teste: 65 regiões / 16.984 chunks, 81,6 MB → 57,4 MB (−30%, inclui compactação e chunks deflate
+convertidos); ~10 ms por chunk no boot; 930 chunks frios carregados no jogo sem erro.
