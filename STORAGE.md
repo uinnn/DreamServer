@@ -46,6 +46,7 @@ reinicie uma vez. Todos os chunks voltam ao formato padrão (verificado: conteú
 ## Comandos
 - `/dream region info` — formato ativo, nível, dicionário, se a libdeflate nativa está disponível
 - `/dream region bench [chunks]` — compara todos os codecs em chunks reais deste servidor
+- `/dream region iobench [chunks]` — tempo de salvar/carregar `.mca` × `.dreg` com chunks reais
 - `/dream region train [chunks]` — treina um dicionário novo (em segundo plano) e passa a usá-lo
 
 ## Analisador de disco
@@ -79,6 +80,8 @@ Reinicie: todos os `.mca` viram `.dreg` no boot (cada chunk é conferido byte a 
 Voltar: `container: anvil` e reiniciar — os `.dreg` viram `.mca` de novo e o mundo abre no Paper/vanilla/ferramentas.
 
 - **Medido:** 62 MiB → 37 MiB (−40%) no mundo de teste, ida e volta sem perda (7387 chunks não tocados idênticos byte a byte).
+- **Salvar/carregar** (`/dream region iobench`, 3000 chunks reais): salvar −41% (zstd) / −22% (deflate),
+  regravar −29% / −12%, carregar +3–5% (verificação CRC32C de cada chunk), tamanho −25%.
 - **Funciona com qualquer compressão** (deflate, zstd + dicionário, lz4): o conteúdo de cada chunk é o mesmo do Anvil.
 - **Append-only:** chunks salvos de novo deixam a versão antiga como lixo; quando o lixo passa de 30% o arquivo é
   compactado automaticamente (troca atômica).

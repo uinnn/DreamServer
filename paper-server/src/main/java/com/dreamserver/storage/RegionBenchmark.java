@@ -41,7 +41,8 @@ public final class RegionBenchmark {
     public static List<byte[]> loadChunks(final Path worldFolder, final int limit) throws IOException {
         final List<Path> regions;
         try (Stream<Path> walk = Files.walk(worldFolder)) {
-            regions = walk.filter(p -> p.getFileName().toString().endsWith(".mca") && p.getParent().getFileName().toString().equals("region"))
+            regions = walk.filter(p -> (p.getFileName().toString().endsWith(".mca") || p.getFileName().toString().endsWith(DreamRegionContainer.EXTENSION))
+                    && p.getParent().getFileName().toString().equals("region"))
                 .sorted().toList();
         }
         final List<byte[]> out = new ArrayList<>();
@@ -59,6 +60,17 @@ public final class RegionBenchmark {
     }
 
     private static void readRegion(final Path file, final List<byte[]> out, final int limit) throws IOException {
+        if (file.getFileName().toString().endsWith(DreamRegionContainer.EXTENSION)) {
+            try (DreamRegionContainer container = new DreamRegionContainer(file, false)) {
+                for (int i = 0; i < 1024 && out.size() < limit; i++) {
+                    final byte[] payload = container.read(i);
+                    if (payload == null || payload.length < 2) continue;
+                    final byte[] raw = RegionCodecs.decompressAny(payload[0] & 0x7F, java.util.Arrays.copyOfRange(payload, 1, payload.length));
+                    if (raw != null) out.add(raw);
+                }
+            }
+            return;
+        }
         try (RandomAccessFile raf = new RandomAccessFile(file.toFile(), "r")) {
             if (raf.length() < 8192) return;
             final int[] offsets = new int[1024];

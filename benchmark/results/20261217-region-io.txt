@@ -1,0 +1,6 @@
+Save/load benchmark: /dream region iobench 3000 (3000 real chunks, RegionFile API, best of 2 after warm-up), Windows
+                       first save   save again   load     size
+zstd   .mca (Anvil)       759 us      714 us     280 us   22.4 MiB
+zstd   .dreg (Dream)      450 us      507 us     294 us   16.8 MiB   (-41% / -29% / +5% / -25%)
+deflate .mca (Anvil)     1986 us     1893 us     357 us   22.1 MiB
+deflate .dreg (Dream)    1556 us     1669 us     367 us   16.7 MiB   (-22% / -12% / +3% / -25%)

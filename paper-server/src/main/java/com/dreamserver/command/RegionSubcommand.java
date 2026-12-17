@@ -19,7 +19,7 @@ import com.dreamserver.ui.Card;
 /** /dream region info|bench [chunks]|train [chunks] */
 final class RegionSubcommand {
 
-    static final List<String> ACTIONS = List.of("info", "bench", "train");
+    static final List<String> ACTIONS = List.of("info", "bench", "iobench", "train");
 
     private RegionSubcommand() {
     }
@@ -50,6 +50,7 @@ final class RegionSubcommand {
                     .send(sender);
             }
             case "bench" -> bench(sender, amount);
+            case "iobench" -> ioBench(sender, args.length > 2 ? parse(args[2], 3000) : 3000);
             case "train" -> {
                 final List<Path> worlds = new ArrayList<>();
                 for (final World world : Bukkit.getWorlds()) worlds.add(world.getWorldFolder().toPath());
@@ -59,6 +60,58 @@ final class RegionSubcommand {
             }
             default -> Card.error(sender, "Usage: /dream region <info|bench [chunks]|train [chunks]>");
         }
+    }
+
+    private static void ioBench(final CommandSender sender, final int amount) {
+        final List<Path> worlds = new ArrayList<>();
+        for (final World world : Bukkit.getWorlds()) worlds.add(world.getWorldFolder().toPath());
+        Card.line(sender, Card.DIM, "item/clock_00", "Save/load benchmark: " + amount + " real chunks, .mca vs .dreg...");
+        final Thread thread = new Thread(() -> {
+            try {
+                final List<net.minecraft.nbt.CompoundTag> tags = com.dreamserver.storage.RegionIoBenchmark.loadTags(worlds, amount);
+                if (tags.size() < 50) {
+                    Card.error(sender, "Only " + tags.size() + " chunks on disk. Explore or pre-generate more first.");
+                    return;
+                }
+                final List<com.dreamserver.storage.RegionIoBenchmark.Result> results =
+                    com.dreamserver.storage.RegionIoBenchmark.run(tags, Path.of("dreamserver-iobench"), 3);
+                final var anvil = results.get(0);
+                final var dream = results.get(1);
+                final Card card = Card.of(Card.STORAGE, "item/emerald", "Save / load benchmark", tags.size() + " real chunks • " + codecName());
+                for (final var r : results) {
+                    card.section(r.container())
+                        .stat("First save", String.format(Locale.ROOT, "%.0f us/chunk", r.writeUs()))
+                        .stat("Save again", String.format(Locale.ROOT, "%.0f us/chunk", r.rewriteUs()))
+                        .stat("Load", String.format(Locale.ROOT, "%.0f us/chunk", r.readUs()))
+                        .stat("Size", com.dreamserver.ui.Card.bytes(r.bytes()));
+                }
+                card.section("Dream vs Anvil")
+                    .statRaw("First save", delta(anvil.writeMs(), dream.writeMs()))
+                    .statRaw("Save again", delta(anvil.rewriteMs(), dream.rewriteMs()))
+                    .statRaw("Load", delta(anvil.readMs(), dream.readMs()))
+                    .statRaw("Size", delta(anvil.bytes(), dream.bytes()));
+                card.note("Same RegionFile API as the game; best of 2 runs after warm-up.");
+                card.send(sender);
+                final String report = String.format(Locale.ROOT, "%s%n%s%n", anvil, dream);
+                Files.writeString(Path.of("region-iobench.txt"), report);
+            } catch (final Throwable ex) {
+                Card.error(sender, "Save/load benchmark failed: " + ex);
+            }
+        }, "DreamServer region IO benchmark");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static String codecName() {
+        final RegionFileVersion selected = RegionFileVersion.getSelected();
+        return selected == RegionFileVersion.VERSION_ZSTD ? "zstd" : selected == RegionFileVersion.VERSION_DEFLATE ? "deflate" : "id " + selected.getId();
+    }
+
+    /** "-34% (faster)" in green when the second value is lower. */
+    private static String delta(final double base, final double value) {
+        final double change = base == 0 ? 0 : (value - base) / base;
+        return Card.color(change <= -0.03 ? Card.GOOD : change >= 0.03 ? Card.BAD : Card.VALUE,
+            String.format(Locale.ROOT, "%+.0f%%", change * 100));
     }
 
     private static int parse(final String value, final int fallback) {

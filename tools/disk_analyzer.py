@@ -258,7 +258,18 @@ def decompress(kind: int, data: bytes):
 
 
 def region_files(world: Path, kind: str):
-    return sorted(p for p in world.rglob("*.mca") if p.parent.name == kind)
+    return sorted(p for p in world.rglob("*") if p.suffix in (".mca", ".dreg") and p.parent.name == kind)
+
+
+DREG_HEADER = 64 + 1024 * 8
+
+
+def dreg_entries(data: bytes):
+    """(index, payload) of every live chunk in a DreamServer .dreg container."""
+    for i in range(1024):
+        off, length = struct.unpack_from(">II", data, 64 + i * 8)
+        if off and off + length <= len(data) and length > 20:
+            yield i, data[off + 20:off + length]
 
 
 def layout(files):
@@ -267,6 +278,16 @@ def layout(files):
         data = f.read_bytes()
         out["files"] += 1
         out["bytes"] += len(data)
+        if f.suffix == ".dreg":
+            live = 0
+            for i, payload in dreg_entries(data):
+                off, length = struct.unpack_from(">II", data, 64 + i * 8)
+                live += length
+                out["chunks"] += 1
+                out["compression"][{1: "gzip", 2: "deflate", 3: "none", 4: "lz4", 127: "zstd/custom"}.get(payload[0] & 127, "?") + " (.dreg)"] += 1
+            out["payload"] += live
+            out["free"] += max(0, len(data) - DREG_HEADER - live)
+            continue
         if len(data) < 2 * SECTOR:
             continue
         used = 0
@@ -297,6 +318,15 @@ def iter_chunks(files, limit):
         if total >= limit:
             return
         data = f.read_bytes()
+        if f.suffix == ".dreg":
+            for _, payload in dreg_entries(data):
+                if total >= limit:
+                    return
+                raw = decompress(payload[0] & 127, payload[1:])
+                if raw:
+                    total += 1
+                    yield raw
+            continue
         if len(data) < 2 * SECTOR:
             continue
         taken = 0
