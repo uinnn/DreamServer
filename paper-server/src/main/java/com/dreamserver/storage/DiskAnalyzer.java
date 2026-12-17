@@ -167,6 +167,31 @@ public final class DiskAnalyzer {
             }
             layout.freeSectorBytes += Math.max(0, length - 2L * SECTOR - used);
         }
+        // DreamServer .dreg containers: no sector padding, dead records count as free space until compaction
+        try (Stream<Path> walk = Files.walk(world)) {
+            for (final Path file : walk.filter(p -> p.getFileName().toString().endsWith(DreamRegionContainer.EXTENSION)
+                && p.getParent().getFileName().toString().equals(kind)).toList()) {
+                final long length = Files.size(file);
+                layout.files++;
+                layout.fileBytes += length;
+                layout.headerBytes += DreamRegionContainer.HEADER_SIZE;
+                try (RandomAccessFile raf = new RandomAccessFile(file.toFile(), "r")) {
+                    long live = 0;
+                    for (int i = 0; i < 1024; i++) {
+                        raf.seek(64 + i * 8L);
+                        final int offset = raf.readInt();
+                        final int len = raf.readInt();
+                        if (offset == 0) continue;
+                        layout.chunks++;
+                        live += len;
+                        raf.seek(offset + 20L);
+                        layout.compression.merge(compressionName(raf.readUnsignedByte() & 127) + " (.dreg)", 1L, Long::sum);
+                    }
+                    layout.payloadBytes += live;
+                    layout.freeSectorBytes += Math.max(0, length - DreamRegionContainer.HEADER_SIZE - live);
+                }
+            }
+        }
         try (Stream<Path> walk = Files.walk(world)) {
             layout.externalBytes = walk.filter(p -> p.getFileName().toString().endsWith(".mcc")).mapToLong(p -> {
                 try {

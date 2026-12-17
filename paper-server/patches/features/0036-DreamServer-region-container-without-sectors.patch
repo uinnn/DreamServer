@@ -1,0 +1,138 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Thu, 17 Dec 2026 18:06:06 -0400
+Subject: [PATCH] DreamServer region container without sectors
+
+
+diff --git a/net/minecraft/world/level/chunk/storage/RegionFile.java b/net/minecraft/world/level/chunk/storage/RegionFile.java
+index 1b23775c49fcbbc831fd7c64c2a879c0b7735251..2018d3e4c9e748776e811b17d7ee9d4ff4b0d4e7 100644
+--- a/net/minecraft/world/level/chunk/storage/RegionFile.java
++++ b/net/minecraft/world/level/chunk/storage/RegionFile.java
+@@ -35,6 +35,7 @@ public class RegionFile implements AutoCloseable, ca.spottedleaf.moonrise.patche
+     private static final int EXTERNAL_STREAM_FLAG = 128;
+     private static final int EXTERNAL_CHUNK_THRESHOLD = 256;
+     private static final int CHUNK_NOT_PRESENT = 0;
++    public final com.dreamserver.storage.@Nullable DreamRegionContainer dreamContainer; // DreamServer - region container without sectors
+     private final RegionStorageInfo info;
+     private final Path path;
+     private final FileChannel file;
+@@ -185,6 +186,7 @@ public class RegionFile implements AutoCloseable, ca.spottedleaf.moonrise.patche
+ 
+     @Override
+     public final @Nullable Boolean moonrise$tryRecalcHeader(final int expectedRecalcCount) throws IOException {
++        if (this.dreamContainer != null) return Boolean.FALSE; // DreamServer - the container verifies and rebuilds itself
+         if (!this.canRecalcHeader()) {
+             return Boolean.FALSE;
+         }
+@@ -207,6 +209,7 @@ public class RegionFile implements AutoCloseable, ca.spottedleaf.moonrise.patche
+      */
+     @Override
+     public final boolean moonrise$recalculateHeader() throws IOException {
++        if (this.dreamContainer != null) return false; // DreamServer - the container verifies and rebuilds itself
+         if (!this.canRecalcHeader()) {
+             return false;
+         }
+@@ -419,6 +422,7 @@ public class RegionFile implements AutoCloseable, ca.spottedleaf.moonrise.patche
+ 
+     @Override
+     public final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData moonrise$startWrite(final net.minecraft.nbt.CompoundTag data, final ChunkPos pos) throws IOException {
++        if (this.dreamContainer != null) return com.dreamserver.storage.DreamRegionIO.startWrite(this.dreamContainer, data, pos, this.version); // DreamServer
+         final RegionFile.ChunkBuffer buffer = ((RegionFile)(Object)this).new ChunkBuffer(pos);
+         ((ca.spottedleaf.moonrise.patches.chunk_system.storage.ChunkSystemChunkBuffer)buffer).moonrise$setWriteOnClose(false);
+ 
+@@ -435,7 +439,21 @@ public class RegionFile implements AutoCloseable, ca.spottedleaf.moonrise.patche
+         this(info, path, externalFileDir, RegionFileVersion.getSelected(), sync);
+     }
+ 
++    // DreamServer start - region container without sectors: the RegionFile API delegates to the container
++    public RegionFile(final RegionStorageInfo info, final Path path, final Path externalFileDir, final boolean sync, final com.dreamserver.storage.DreamRegionContainer container) {
++        this.dreamContainer = container;
++        this.info = info;
++        this.path = path;
++        this.version = RegionFileVersion.getSelected();
++        this.externalFileDir = externalFileDir;
++        this.offsets = this.header.asIntBuffer();
++        this.timestamps = this.header.asIntBuffer();
++        this.file = null;
++    }
++    // DreamServer end - region container without sectors
++
+     public RegionFile(final RegionStorageInfo info, final Path path, final Path externalFileDir, final RegionFileVersion version, final boolean sync) throws IOException {
++        this.dreamContainer = null; // DreamServer
+         this.info = info;
+         this.path = path;
+         this.version = version;
+@@ -563,6 +581,7 @@ public class RegionFile implements AutoCloseable, ca.spottedleaf.moonrise.patche
+ 
+     // Paper start - rewrite chunk system
+     public synchronized @Nullable DataInputStream getChunkDataInputStream(final ChunkPos pos) throws IOException {
++        if (this.dreamContainer != null) return com.dreamserver.storage.DreamRegionIO.read(this.dreamContainer, pos); // DreamServer
+         return this.getChunkDataInputStream(pos, true);
+     }
+ 
+@@ -709,6 +728,7 @@ public class RegionFile implements AutoCloseable, ca.spottedleaf.moonrise.patche
+     }
+ 
+     public synchronized boolean doesChunkExist(final ChunkPos pos) { // Paper - rewrite chunk system; avoid reading the header during recalculation
++        if (this.dreamContainer != null) return this.dreamContainer.has(com.dreamserver.storage.DreamRegionIO.index(pos)); // DreamServer
+         int offset = this.getOffset(pos);
+         if (offset == 0) {
+             return false;
+@@ -758,14 +778,17 @@ public class RegionFile implements AutoCloseable, ca.spottedleaf.moonrise.patche
+     }
+ 
+     public DataOutputStream getChunkDataOutputStream(final ChunkPos pos) throws IOException {
++        if (this.dreamContainer != null) return com.dreamserver.storage.DreamRegionIO.output(this.dreamContainer, pos, this.version); // DreamServer
+         return new DataOutputStream(this.version.wrap(new RegionFile.ChunkBuffer(pos)));
+     }
+ 
+     public void flush() throws IOException {
++        if (this.dreamContainer != null) { this.dreamContainer.flush(); return; } // DreamServer
+         this.file.force(true);
+     }
+ 
+     public synchronized void clear(final ChunkPos pos) throws IOException { // Paper - rewrite chunk system; synchronize header modification
++        if (this.dreamContainer != null) { this.dreamContainer.delete(com.dreamserver.storage.DreamRegionIO.index(pos)); return; } // DreamServer
+         int offsetIndex = getOffsetIndex(pos);
+         int offset = this.offsets.get(offsetIndex);
+         if (offset != 0) {
+@@ -843,6 +866,7 @@ public class RegionFile implements AutoCloseable, ca.spottedleaf.moonrise.patche
+     }
+ 
+     public synchronized boolean hasChunk(final ChunkPos pos) { // Paper - rewrite chunk system; avoid reading the header during recalculation
++        if (this.dreamContainer != null) return this.dreamContainer.has(com.dreamserver.storage.DreamRegionIO.index(pos)); // DreamServer
+         return this.getOffset(pos) != 0;
+     }
+ 
+@@ -852,6 +876,7 @@ public class RegionFile implements AutoCloseable, ca.spottedleaf.moonrise.patche
+ 
+     @Override
+     public synchronized void close() throws IOException { // Paper - rewrite chunk system; prevent closing the file during recalculation
++        if (this.dreamContainer != null) { this.dreamContainer.close(); return; } // DreamServer
+         try {
+             this.padToFullSector();
+         } finally {
+diff --git a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
+index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..595746cd4cd0cc6551d9356a86c0941e281e0a79 100644
+--- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
++++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
+@@ -247,8 +247,9 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+             }
+ 
+             final Path regionPath = this.folder.resolve(getRegionFileName(pos.x(), pos.z()));
++            final boolean dreamContainer = com.dreamserver.storage.DreamRegionStorage.enabled(); // DreamServer - region container without sectors
+ 
+-            if (!create && !Files.isRegularFile(regionPath)) {
++            if (!create && !Files.isRegularFile(regionPath) && !(dreamContainer && com.dreamserver.storage.DreamRegionStorage.exists(regionPath))) { // DreamServer - .dreg files
+                 // unlike vanilla, do not cache Optional.empty() here: missing regions are tracked in
+                 // nonExistingRegionFiles so that a read miss cannot evict a live RegionFile from the cache
+                 this.markNonExisting(key);
+@@ -268,7 +269,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+ 
+             FileUtil.createDirectoriesSafe(this.folder);
+ 
+-            final RegionFile ret = new RegionFile(this.info, regionPath, this.folder, this.sync);
++            final RegionFile ret = dreamContainer ? com.dreamserver.storage.DreamRegionStorage.open(this.info, regionPath, this.folder, this.sync) : new RegionFile(this.info, regionPath, this.folder, this.sync); // DreamServer - region container without sectors
+ 
+             this.regionCache.putAndMoveToFirst(key, Optional.of(ret));
+ 

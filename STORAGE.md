@@ -64,3 +64,24 @@ Mostra para onde vai o espaço e quanto cada técnica economizaria **nos seus da
 python tools/disk_analyzer.py /caminho/do/servidor [--samples 5000] [--json resultado.json]
 ```
 Lê chunks deflate/gzip/none; chunks zstd do DreamServer com `pip install zstandard` (usa os dicionários do servidor).
+
+## Contêiner sem setores (`.dreg`)
+O Anvil grava cada chunk em múltiplos de 4 KiB; chunks comprimidos têm em média ~1,4 KiB, então ~40% dos `.mca`
+(e ~80–90% de `entities`/`poi`) é espaço vazio. O formato `.dreg` do DreamServer grava os chunks um atrás do outro.
+
+```yaml
+# dream.yml
+overrides:
+  storage:
+    container: dream   # anvil = .mca (vanilla), dream = .dreg
+```
+Reinicie: todos os `.mca` viram `.dreg` no boot (cada chunk é conferido byte a byte antes de o `.mca` ser apagado).
+Voltar: `container: anvil` e reiniciar — os `.dreg` viram `.mca` de novo e o mundo abre no Paper/vanilla/ferramentas.
+
+- **Medido:** 62 MiB → 37 MiB (−40%) no mundo de teste, ida e volta sem perda (7387 chunks não tocados idênticos byte a byte).
+- **Funciona com qualquer compressão** (deflate, zstd + dicionário, lz4): o conteúdo de cada chunk é o mesmo do Anvil.
+- **Append-only:** chunks salvos de novo deixam a versão antiga como lixo; quando o lixo passa de 30% o arquivo é
+  compactado automaticamente (troca atômica).
+- **Proteção contra crash:** cada registro tem CRC32C e número de sequência; índice inconsistente → reconstruído a partir
+  dos registros; escrita interrompida no fim do arquivo → descartada ao abrir. Ambos testados.
+- Ferramentas externas (MCA Selector, Amulet, Chunky) não leem `.dreg`: volte para `anvil` antes de usá-las.

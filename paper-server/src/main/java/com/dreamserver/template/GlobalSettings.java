@@ -26,6 +26,8 @@ public final class GlobalSettings {
     public String zstdDictionary = "auto";
     @Setting(value = "storage.zstd-auto-train", description = "Train a dictionary at startup when zstd is selected and none exists")
     public boolean zstdAutoTrain = true;
+    @Setting(value = "storage.container", description = "anvil (vanilla .mca, 4 KiB sectors) or dream (.dreg, no sectors, ~40% smaller); converted at startup", restart = true)
+    public String regionContainer = "anvil";
     @Setting(value = "storage.convert-on-startup", description = "none, deflate or zstd: rewrite every region file to this compression before worlds load", restart = true)
     public String convertOnStartup = "none";
     @Setting(value = "storage.zstd-train-samples", description = "Max chunks sampled when training a dictionary")
