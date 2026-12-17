@@ -27,6 +27,7 @@ import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.entity.Player;
 import org.jspecify.annotations.Nullable;
+import com.dreamserver.ui.Card;
 
 /**
  * /dream decorate|undecorate x1 y1 z1 x2 y2 z2 [world] [force]
@@ -50,7 +51,7 @@ public final class DreamCommand extends Command {
             return true;
         }
         if (args.length == 0) {
-            sender.sendMessage(this.usageMessage);
+            help(sender);
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -60,14 +61,15 @@ public final class DreamCommand extends Command {
             case "give" -> this.give(sender, args);
             case "template" -> TemplateSubcommand.execute(sender, args);
             case "region" -> RegionSubcommand.execute(sender, args);
-            default -> sender.sendMessage(this.usageMessage);
+            case "disk" -> DiskSubcommand.execute(sender, args);
+            default -> help(sender);
         }
         return true;
     }
 
     private void region(final CommandSender sender, final String[] args, final boolean decorative) {
         if (args.length < 7) {
-            sender.sendMessage("Usage: /dream " + args[0] + " x1 y1 z1 x2 y2 z2 [world] [force]");
+            Card.error(sender, "Usage: /dream " + args[0] + " x1 y1 z1 x2 y2 z2 [world] [force]");
             return;
         }
         final int[] c = new int[6];
@@ -75,7 +77,7 @@ public final class DreamCommand extends Command {
             try {
                 c[i] = Integer.parseInt(args[i + 1]);
             } catch (final NumberFormatException ex) {
-                sender.sendMessage("Invalid coordinate: " + args[i + 1]);
+                Card.error(sender, "Invalid coordinate: " + args[i + 1]);
                 return;
             }
         }
@@ -89,7 +91,7 @@ public final class DreamCommand extends Command {
             }
         }
         if (world == null) {
-            sender.sendMessage("Unknown world; from the console pass the world name.");
+            Card.error(sender, "Unknown world; from the console pass the world name.");
             return;
         }
         final int minX = Math.min(c[0], c[3]), maxX = Math.max(c[0], c[3]);
@@ -97,7 +99,7 @@ public final class DreamCommand extends Command {
         final int minZ = Math.min(c[2], c[5]), maxZ = Math.max(c[2], c[5]);
         final long chunks = (long) ((maxX >> 4) - (minX >> 4) + 1) * ((maxZ >> 4) - (minZ >> 4) + 1);
         if (chunks > MAX_CHUNKS) {
-            sender.sendMessage("Region too large (" + chunks + " chunks, max " + MAX_CHUNKS + ").");
+            Card.error(sender, "Region too large: " + chunks + " chunks (max " + MAX_CHUNKS + ").");
             return;
         }
 
@@ -121,46 +123,80 @@ public final class DreamCommand extends Command {
                 }
             }
         }
-        sender.sendMessage((decorative ? "Decorated " : "Restored ") + changed + " block entities"
-            + (unchanged > 0 ? ", " + unchanged + " already " + (decorative ? "decorative" : "normal") : "")
-            + (skippedWithItems > 0 ? ", skipped " + skippedWithItems + " containers with items (add 'force' to mark them anyway; items stay stored and come back with undecorate)" : "") + ".");
+        final Card card = Card.of(Card.BLOCKS, decorative ? "item/hopper" : "item/chest_minecart",
+            decorative ? "Decorated region" : "Restored region", "decorative block entities")
+            .section("Result")
+            .stat(decorative ? "Now decorative" : "Now normal", changed, Card.GOOD)
+            .stat("Already " + (decorative ? "decorative" : "normal"), unchanged);
+        if (skippedWithItems > 0) {
+            card.stat("Skipped (have items)", skippedWithItems, Card.WARN)
+                .note("Add 'force' to mark them anyway; items stay stored.");
+        }
+        card.send(sender);
+    }
+
+    private void help(final CommandSender sender) {
+        Card.of(Card.DREAM, "item/nether_star", "DreamServer", "commands")
+            .description("Performance fork of Paper. Click a line to fill in the command.")
+            .controls(
+                "/dream template", "Server templates (what runs)", "/dream template ",
+                "/dream region", "World compression and codecs", "/dream region ",
+                "/dream disk", "Where the disk space goes", "/dream disk",
+                "/dream decorate <area>", "Freeze block entities", "/dream decorate ",
+                "/dream undecorate <area>", "Restore block entities", "/dream undecorate ",
+                "/dream check", "Inspect the block you look at", "/dream check",
+                "/dream give <block>", "Decorative block item", "/dream give ")
+            .send(sender);
     }
 
     private void check(final CommandSender sender) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Only players can use /dream check.");
+            Card.error(sender, "Only players can use /dream check.");
             return;
         }
         final Block target = player.getTargetBlockExact(8);
         if (target == null) {
-            sender.sendMessage("Look at a block within 8 blocks.");
+            Card.error(sender, "Look at a block within 8 blocks.");
             return;
         }
         final ServerLevel level = ((CraftWorld) target.getWorld()).getHandle();
         final BlockEntity blockEntity = level.getBlockEntity(new BlockPos(target.getX(), target.getY(), target.getZ()));
         if (blockEntity == null) {
-            sender.sendMessage(target.getType().getKey() + " has no block entity.");
+            Card.of(Card.BLOCKS, "item/spyglass", target.getType().getKey().toString(), "block check")
+                .section("State").stat("Block entity", "none", Card.DIM)
+                .note("Only blocks with a block entity can be decorative.")
+                .send(sender);
         } else {
-            sender.sendMessage(target.getType().getKey() + " is " + (blockEntity.dreamDecorative ? "DECORATIVE" : "normal") + ".");
+            final org.bukkit.Location l = target.getLocation();
+            final String pos = l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ();
+            Card.of(Card.BLOCKS, "item/spyglass", target.getType().getKey().toString(), "block check")
+                .section("State")
+                .statRaw("Mode", blockEntity.dreamDecorative ? Card.color(Card.BLOCKS, "decorative") : Card.color(Card.GOOD, "normal"))
+                .stat("Ticks", blockEntity.dreamDecorative ? "no" : "yes", blockEntity.dreamDecorative ? Card.BAD : Card.GOOD)
+                .stat("Container", blockEntity.dreamDecorative ? "no" : (blockEntity instanceof net.minecraft.world.Container ? "yes" : "-"))
+                .action(blockEntity.dreamDecorative ? "Click to make it normal" : "Click to make it decorative",
+                    "/dream " + (blockEntity.dreamDecorative ? "undecorate " : "decorate ") + pos + " " + pos + " " + target.getWorld().getName(),
+                    blockEntity.dreamDecorative ? "It will tick and work as a container again" : "Stops ticking and container logic; looks the same")
+                .send(sender);
         }
     }
 
     private void give(final CommandSender sender, final String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Only players can use /dream give.");
+            Card.error(sender, "Only players can use /dream give.");
             return;
         }
         if (args.length < 2) {
-            sender.sendMessage("Usage: /dream give <block> [amount]");
+            Card.error(sender, "Usage: /dream give <block> [amount]");
             return;
         }
         final ItemStack stack = decorativeItem(args[1], args.length > 2 ? parseAmount(args[2]) : 1);
         if (stack == null) {
-            sender.sendMessage(args[1] + " is not a block with a block entity.");
+            Card.error(sender, args[1] + " is not a block with a block entity.");
             return;
         }
         ((CraftPlayer) player).getHandle().getInventory().add(stack);
-        sender.sendMessage("Gave decorative " + args[1] + ".");
+        Card.line(sender, Card.BLOCKS, "item/hopper", "Gave a decorative " + args[1] + ". It places without ticking.");
     }
 
     private static int parseAmount(final String value) {
@@ -197,7 +233,10 @@ public final class DreamCommand extends Command {
     @Override
     public List<String> tabComplete(final CommandSender sender, final String alias, final String[] args) {
         if (args.length == 1) {
-            return List.of("decorate", "undecorate", "check", "give", "template", "region").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            return List.of("decorate", "undecorate", "check", "give", "template", "region", "disk").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length >= 2 && args[0].equalsIgnoreCase("disk")) {
+            return DiskSubcommand.complete(args);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("region")) {
             return RegionSubcommand.ACTIONS;

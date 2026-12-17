@@ -18,6 +18,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.entity.Player;
+import com.dreamserver.ui.Card;
 
 /** /dream template list|info|use|reload|settings|world|set|unset */
 final class TemplateSubcommand {
@@ -35,8 +36,8 @@ final class TemplateSubcommand {
             case "use" -> use(sender, args);
             case "reload" -> {
                 TemplateManager.reload(MinecraftServer.getServer());
-                sender.sendMessage("Reloaded dream.yml and templates. Active: " + TemplateManager.activeTemplate()
-                    + (TemplateManager.warnings().isEmpty() ? "" : " (" + TemplateManager.warnings().size() + " warning(s), see console)"));
+                Card.line(sender, Card.TEMPLATE, "item/book", "Reloaded. Active template: " + TemplateManager.activeTemplate()
+                    + (TemplateManager.warnings().isEmpty() ? "" : " (" + TemplateManager.warnings().size() + " warning(s) in console)"));
             }
             case "settings" -> settings(sender, args.length > 2 ? args[2] : "");
             case "world" -> world(sender, args);
@@ -44,87 +45,133 @@ final class TemplateSubcommand {
             case "unset" -> set(sender, args, true);
             case "create" -> create(sender, args);
             case "diff" -> diff(sender, args);
-            default -> sender.sendMessage("Usage: /dream template <" + String.join("|", ACTIONS) + ">");
+            default -> Card.error(sender, "Usage: /dream template <" + String.join("|", ACTIONS) + ">");
         }
     }
 
     private static void list(final CommandSender sender) {
-        sender.sendMessage("Templates in " + TemplateManager.DIRECTORY + " (active: " + TemplateManager.activeTemplate() + "):");
+        final Card card = Card.of(Card.TEMPLATE, "item/book", "Templates", TemplateManager.templates().size() + " in " + TemplateManager.DIRECTORY);
+        card.section("Active").statRaw("Template", Card.color(Card.TEMPLATE, TemplateManager.activeTemplate()) + " " + Card.color(Card.DIM, String.join(" ➞ ", TemplateManager.chain())));
+        card.section("Available");
         for (final Template template : TemplateManager.templates().values()) {
-            sender.sendMessage((template.id().equals(TemplateManager.activeTemplate()) ? " * " : " - ") + template.id()
-                + (template.parents().isEmpty() ? "" : " extends " + String.join(", ", template.parents()))
-                + " : " + template.description());
+            final boolean active = template.id().equals(TemplateManager.activeTemplate());
+            card.raw("<hover:show_text:'<" + Card.VALUE + ">" + Card.esc(template.description()).replace("'", "\\'") + "<newline><" + Card.DIM + ">Click to use it'>"
+                + "<click:run_command:'/dream template use " + template.id() + "'>"
+                + (active ? Card.color(Card.TEMPLATE, "● " + template.id()) : Card.color(Card.WHITE, template.id()))
+                + (template.parents().isEmpty() ? "" : " " + Card.color(Card.DIM, "extends " + String.join(", ", template.parents()))) + "</click>");
         }
+        card.note("Hover for the description, click to switch.");
+        card.controls(
+            "/dream template info <name>", "What a template changes", "/dream template info ",
+            "/dream template diff <a> <b>", "Compare two templates", "/dream template diff ",
+            "/dream template create <name>", "New template file", "/dream template create ");
+        card.send(sender);
     }
 
     private static void info(final CommandSender sender, final String id) {
         final Template template = TemplateManager.templates().get(id);
         if (template == null) {
-            sender.sendMessage("Unknown template " + id + ". /dream template list");
+            Card.error(sender, "Unknown template " + id + ". Use /dream template list");
             return;
         }
-        sender.sendMessage(template.name() + " (" + template.id() + ") - " + template.description());
-        if (!template.parents().isEmpty()) {
-            sender.sendMessage(" extends: " + String.join(", ", template.parents()));
-        }
-        if (id.equals(TemplateManager.activeTemplate())) {
-            sender.sendMessage(" resolved chain: " + String.join(" -> ", TemplateManager.chain()));
-            sender.sendMessage(" effective settings (template + dream.yml overrides):");
-            print(sender, TemplateManager.resolved());
-        } else {
-            sender.sendMessage(" settings declared in this file:");
-            print(sender, template.settings());
-        }
+        final boolean active = id.equals(TemplateManager.activeTemplate());
+        final Card card = Card.of(Card.TEMPLATE, "item/book", template.name(), active ? "active template" : "template");
+        card.description(template.description());
+        card.section("Inheritance").stat("Chain", active ? String.join(" ➞ ", TemplateManager.chain()) : (template.parents().isEmpty() ? "-" : "extends " + String.join(", ", template.parents())));
+        card.section(active ? "Effective settings" : "Settings in this file");
+        print(card, active ? TemplateManager.resolved() : template.settings());
         template.worlds().forEach((world, values) -> {
-            sender.sendMessage(" world " + world + ":");
-            print(sender, values);
+            card.section("World " + world);
+            print(card, values);
         });
+        if (!active) card.action("Click to use this template", "/dream template use " + id, "Switches the server to " + id + " and reloads");
+        card.send(sender);
     }
 
-    private static void print(final CommandSender sender, final Map<String, Object> values) {
+    private static void print(final Card card, final Map<String, Object> values) {
         if (values.isEmpty()) {
-            sender.sendMessage("   (nothing - vanilla behaviour)");
+            card.bullet("nothing - vanilla behaviour");
+            return;
         }
-        values.forEach((key, value) -> sender.sendMessage("   " + key + ": " + value));
+        final Map<String, String> lines = new java.util.TreeMap<>();
+        values.forEach((key, value) -> lines.put(key, value(value)));
+        grouped(card, lines, "");
+    }
+
+    /** Config keys grouped by category: the category becomes a section header, keys stay in plain text. */
+    private static void grouped(final Card card, final Map<String, String> keyToValue, final String headerPrefix) {
+        String group = null;
+        for (final Map.Entry<String, String> e : new java.util.TreeMap<>(keyToValue).entrySet()) {
+            final String key = e.getKey();
+            final int split = key.startsWith("paper-") ? key.indexOf('.', key.indexOf('.') + 1) : key.indexOf('.');
+            final String category = split < 0 ? "other" : key.substring(0, split);
+            final String rest = split < 0 ? key : key.substring(split + 1);
+            if (!category.equals(group)) {
+                group = category;
+                card.section(headerPrefix + category);
+            }
+            card.raw("<" + Card.WHITE + ">" + Card.esc(rest) + "<" + Card.DIM + ">: " + e.getValue());
+        }
+    }
+
+    private static String value(final Object value) {
+        final String text = String.valueOf(value);
+        if (text.equals("true")) return Card.color(Card.GOOD, "true");
+        if (text.equals("false")) return Card.color(Card.BAD, "false");
+        return Card.color(Card.VALUE, text);
     }
 
     private static void use(final CommandSender sender, final String[] args) {
         if (args.length < 3) {
-            sender.sendMessage("Usage: /dream template use <name>");
+            Card.error(sender, "Usage: /dream template use <name>");
             return;
         }
         if (!TemplateManager.templates().containsKey(args[2])) {
-            sender.sendMessage("Unknown template " + args[2] + ". /dream template list");
+            Card.error(sender, "Unknown template " + args[2] + ". /dream template list");
             return;
         }
         try {
             DreamConfig.setTemplate(args[2]);
         } catch (final Exception ex) {
-            sender.sendMessage("Could not write dream.yml: " + ex.getMessage());
+            Card.error(sender, "Could not write dream.yml: " + ex.getMessage());
             return;
         }
         TemplateManager.reload(MinecraftServer.getServer());
-        sender.sendMessage("Active template: " + TemplateManager.activeTemplate()
+        Card.line(sender, Card.TEMPLATE, "item/book", "Active template: " + TemplateManager.activeTemplate()
             + ". Settings marked (restart) in /dream template settings take full effect after a restart.");
     }
 
     private static void settings(final CommandSender sender, final String filter) {
-        sender.sendMessage("Settings" + (filter.isEmpty() ? "" : " matching '" + filter + "'") + " (key = effective value [default]):");
+        final Card card = Card.of(Card.TEMPLATE, "item/comparator", "Settings", filter.isEmpty() ? "every template key" : "matching " + filter);
+        String group = "";
+        int shown = 0;
         for (final SettingsRegistry.Entry entry : SettingsRegistry.entries().values()) {
-            if (!filter.isEmpty() && !entry.key().contains(filter)) {
-                continue;
+            if (!filter.isEmpty() && !entry.key().contains(filter)) continue;
+            final String section = entry.key().substring(0, entry.key().indexOf('.'));
+            if (!section.equals(group)) {
+                group = section;
+                card.section(section);
             }
-            final Object effective = TemplateManager.resolved().containsKey(entry.key()) ? TemplateManager.resolved().get(entry.key()) : entry.defaultValue();
-            sender.sendMessage(" " + entry.key() + " = " + effective + " [" + entry.defaultValue() + "]"
-                + (entry.global() ? " (server)" : "") + (entry.meta().restart() ? " (restart)" : "") + " - " + entry.meta().description());
+            final Object def = entry.defaultValue();
+            final Object effective = TemplateManager.resolved().containsKey(entry.key()) ? TemplateManager.resolved().get(entry.key()) : def;
+            final boolean changed = !String.valueOf(effective).equals(String.valueOf(def));
+            card.raw("<hover:show_text:'<" + Card.WHITE + ">" + Card.esc(entry.key()) + "<newline><" + Card.VALUE + ">" + Card.esc(entry.meta().description()).replace("'", "\\'")
+                + "<newline><" + Card.DIM + ">Default: " + Card.esc(String.valueOf(def)) + (entry.meta().restart() ? " • needs restart" : "") + (entry.global() ? " • server-wide" : " • per world")
+                + "<newline><" + Card.DIM + ">Click to set it'><click:suggest_command:'/dream template set " + entry.key() + " '>"
+                + "<" + Card.WHITE + ">" + Card.esc(entry.key().substring(entry.key().indexOf('.') + 1)) + "<" + Card.DIM + ">: " + value(effective)
+                + (changed ? " " + Card.color(Card.DIM, "(changed)") : "") + "</click>");
+            shown++;
         }
-        sender.sendMessage(" gamerules.<name> = <value> applies any gamerule per world.");
+        if (shown == 0) card.bullet("no setting matches " + filter);
+        card.note("Hover a key for its description, click to set it.");
+        card.note("Also: gamerules.<name>, paper-world.<path>, paper-global.<path>");
+        card.send(sender);
     }
 
     private static void world(final CommandSender sender, final String[] args) {
         World world = args.length > 2 ? Bukkit.getWorld(args[2]) : sender instanceof Player player ? player.getWorld() : Bukkit.getWorlds().get(0);
         if (world == null) {
-            sender.sendMessage("Unknown world.");
+            Card.error(sender, "Unknown world.");
             return;
         }
         final ServerLevel level = ((CraftWorld) world).getHandle();
@@ -150,18 +197,28 @@ final class TemplateSubcommand {
         effective.forEach((key, value) -> {
             if (key.startsWith(com.dreamserver.template.ConfigBridge.WORLD_PREFIX) || key.startsWith(com.dreamserver.template.ConfigBridge.GLOBAL_PREFIX)) changed.add(key + " = " + value);
         });
-        sender.sendMessage("World " + world.getName() + ": " + (changed.isEmpty() ? "vanilla behaviour" : changed.size() + " change(s)"));
-        changed.forEach(line -> sender.sendMessage(" " + line));
+        final Card card = Card.of(Card.TEMPLATE, "item/filled_map", world.getName(),
+            changed.isEmpty() ? "vanilla behaviour" : changed.size() + " changes from vanilla");
+        if (changed.isEmpty()) {
+            card.section("Settings").bullet("nothing is changed in this world");
+        }
+        final Map<String, String> lines = new java.util.TreeMap<>();
+        for (final String line : changed) {
+            final int eq = line.indexOf(" = ");
+            lines.put(line.substring(0, eq), value(line.substring(eq + 3)));
+        }
+        grouped(card, lines, "");
+        card.send(sender);
     }
 
     private static void set(final CommandSender sender, final String[] args, final boolean unset) {
         if (args.length < (unset ? 3 : 4)) {
-            sender.sendMessage("Usage: /dream template " + (unset ? "unset <key> [world]" : "set <key> <value> [world]"));
+            Card.error(sender, "Usage: /dream template " + (unset ? "unset <key> [world]" : "set <key> <value> [world]"));
             return;
         }
         final String key = args[2];
         if (!SettingsRegistry.isKnown(key)) {
-            sender.sendMessage("Unknown setting " + key + ". /dream template settings");
+            Card.error(sender, "Unknown setting " + key + ". /dream template settings");
             return;
         }
         final String world = unset ? (args.length > 3 ? args[3] : null) : (args.length > 4 ? args[4] : null);
@@ -185,62 +242,71 @@ final class TemplateSubcommand {
         try {
             config.save(file);
         } catch (final Exception ex) {
-            sender.sendMessage("Could not write dream.yml: " + ex.getMessage());
+            Card.error(sender, "Could not write dream.yml: " + ex.getMessage());
             return;
         }
         TemplateManager.reload(MinecraftServer.getServer());
-        sender.sendMessage((unset ? "Removed " : "Set ") + path + (unset ? "" : " = " + args[3]) + " in dream.yml and reloaded.");
+        Card.line(sender, Card.TEMPLATE, "item/comparator", (unset ? "Removed " : "Set ") + path + (unset ? "" : " = " + args[3]) + " (dream.yml) and reloaded.");
     }
 
     private static void create(final CommandSender sender, final String[] args) {
         if (args.length < 3 || !args[2].matches("[a-z0-9_-]+")) {
-            sender.sendMessage("Usage: /dream template create <name: a-z 0-9 _ -> [extends]");
+            Card.error(sender, "Usage: /dream template create <name: a-z 0-9 _ -> [extends]");
             return;
         }
         final File file = new File(TemplateManager.DIRECTORY, args[2] + ".yml");
         if (file.exists()) {
-            sender.sendMessage("Template " + args[2] + " already exists: " + file);
+            Card.error(sender, "Template " + args[2] + " already exists: " + file);
             return;
         }
         final String parent = args.length > 3 ? args[3] : TemplateManager.activeTemplate();
         if (!TemplateManager.templates().containsKey(parent)) {
-            sender.sendMessage("Unknown template " + parent + " to extend.");
+            Card.error(sender, "Unknown template " + parent + " to extend.");
             return;
         }
         try {
             java.nio.file.Files.writeString(file.toPath(), "name: " + args[2] + "\ndescription: \"\"\nextends: " + parent + "\nsettings: {}\n"
                 + "# Add settings here, e.g.\n# settings:\n#   block-ticks:\n#     crop-growth: false\n# See /dream template settings for every key.\n");
         } catch (final java.io.IOException ex) {
-            sender.sendMessage("Could not create " + file + ": " + ex.getMessage());
+            Card.error(sender, "Could not create " + file + ": " + ex.getMessage());
             return;
         }
         TemplateManager.reload(MinecraftServer.getServer());
-        sender.sendMessage("Created " + file + " extending " + parent + ". Edit it, then /dream template use " + args[2]);
+        Card.of(Card.TEMPLATE, "item/writable_book", "Template created", args[2])
+            .section("File").stat("Path", file.getPath(), Card.WHITE).stat("Extends", parent)
+            .note("Edit the file, then use it.")
+            .action("Click to use " + args[2], "/dream template use " + args[2], "Switches the server to " + args[2])
+            .send(sender);
     }
 
     private static void diff(final CommandSender sender, final String[] args) {
         if (args.length < 4) {
-            sender.sendMessage("Usage: /dream template diff <a> <b>");
+            Card.error(sender, "Usage: /dream template diff <a> <b>");
             return;
         }
         final Map<String, Object> a = flattened(args[2]);
         final Map<String, Object> b = flattened(args[3]);
         if (a == null || b == null) {
-            sender.sendMessage("Unknown template. /dream template list");
+            Card.error(sender, "Unknown template. /dream template list");
             return;
         }
         final java.util.TreeSet<String> keys = new java.util.TreeSet<>(a.keySet());
         keys.addAll(b.keySet());
+        final Card card = Card.of(Card.TEMPLATE, "item/comparator", args[2] + " ➞ " + args[3], "template diff");
+        final Map<String, String> lines = new java.util.TreeMap<>();
         int differences = 0;
         for (final String key : keys) {
             final Object va = a.containsKey(key) ? a.get(key) : defaultOf(key);
             final Object vb = b.containsKey(key) ? b.get(key) : defaultOf(key);
             if (!String.valueOf(va).equals(String.valueOf(vb))) {
-                sender.sendMessage(" " + key + ": " + va + " -> " + vb);
+                lines.put(key, value(va) + " <" + Card.DIM + ">➞ " + value(vb));
                 differences++;
             }
         }
-        sender.sendMessage(differences + " difference(s) between " + args[2] + " and " + args[3] + " (template files only, without dream.yml overrides).");
+        grouped(card, lines, "");
+        if (differences == 0) card.section("Differences").bullet("the two templates behave the same");
+        card.note("Template files only, without dream.yml overrides.");
+        card.send(sender);
     }
 
     private static Object defaultOf(final String key) {

@@ -47,3 +47,20 @@ reinicie uma vez. Todos os chunks voltam ao formato padrão (verificado: conteú
 - `/dream region info` — formato ativo, nível, dicionário, se a libdeflate nativa está disponível
 - `/dream region bench [chunks]` — compara todos os codecs em chunks reais deste servidor
 - `/dream region train [chunks]` — treina um dicionário novo (em segundo plano) e passa a usá-lo
+
+## Analisador de disco
+Mostra para onde vai o espaço e quanto cada técnica economizaria **nos seus dados**. Só leitura.
+
+**No jogo** (`/dream disk`, permissão `dreamserver.command.dream`):
+| Comando | O que mostra |
+|---|---|
+| `/dream disk` | tamanho da pasta do servidor, maiores pastas, mundos |
+| `/dream disk world [mundo]` | pastas do mundo; arquivos de região: dados úteis × padding de setor × setores livres, compressão, `.mcc` |
+| `/dream disk chunks [mundo] [n]` | peso de cada campo do chunk, chunks virgens, seções só de ar e economia estimada de cada técnica |
+| `/dream disk report` | tudo, de todos os mundos, em `disk-report.txt` |
+
+**Fora do servidor** (qualquer servidor Java, inclusive vanilla/Paper):
+```
+python tools/disk_analyzer.py /caminho/do/servidor [--samples 5000] [--json resultado.json]
+```
+Lê chunks deflate/gzip/none; chunks zstd do DreamServer com `pip install zstandard` (usa os dicionários do servidor).
