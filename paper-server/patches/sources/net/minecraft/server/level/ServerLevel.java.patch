@@ -250,7 +250,7 @@
 -        this.waypointManager = new ServerWaypointManager();
 +        this.waypointManager = new ServerWaypointManager(this); // Paper - optimize ServerWaypointManager with locator bar disabled
          this.environmentAttributes = EnvironmentAttributeSystem.builder().addDefaultLayers(this).build();
-+        com.dreamserver.template.TemplateManager.applyWorld(this); // DreamServer - templates
++        com.dreamserver.template.TemplateManager.loadWorld(this); // DreamServer - templates
 +        com.dreamserver.template.TemplateManager.applyGamerules(this); // DreamServer - templates
          this.uncachedBiomeResolver = new BiomeManager(
              this.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(this.getChunkSource().randomState()), BiomeManager.obfuscateSeed(seed)

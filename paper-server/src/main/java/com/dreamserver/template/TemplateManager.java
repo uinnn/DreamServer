@@ -34,6 +34,7 @@ public final class TemplateManager {
     private static Map<String, Map<String, Object>> resolvedWorlds = new LinkedHashMap<>();
     private static final List<String> WARNINGS = new ArrayList<>();
     private static boolean globalBridgeApplied;
+    private static boolean globalsLoaded;
 
     private TemplateManager() {
     }
@@ -119,13 +120,19 @@ public final class TemplateManager {
     private static void copyGlobal(final GlobalSettings from) {
         try {
             for (final SettingsRegistry.Entry entry : SettingsRegistry.entries().values()) {
-                if (entry.global()) {
-                    entry.field().set(GlobalSettings.INSTANCE, entry.field().get(from));
+                if (!entry.global()) continue;
+                final Object value = entry.field().get(from);
+                // Storage format and the like are in use by open files: a reload must never switch them under a running server
+                if (globalsLoaded && entry.meta().restart()) {
+                    if (!value.equals(entry.field().get(GlobalSettings.INSTANCE))) WARNINGS.add(entry.key() + " changed to " + value + ": it only takes effect after a restart");
+                    continue;
                 }
+                entry.field().set(GlobalSettings.INSTANCE, value);
             }
         } catch (final ReflectiveOperationException ex) {
             throw new IllegalStateException(ex);
         }
+        globalsLoaded = true;
         DreamConfig.dabEnabled = from.dabEnabled;
         DreamConfig.dabStartDistance = from.dabStartDistance;
         DreamConfig.dabStartDistanceSquared = from.dabStartDistance * from.dabStartDistance;
@@ -133,8 +140,15 @@ public final class TemplateManager {
         DreamConfig.dabActivationDistanceMod = Math.max(0, Math.min(30, from.dabActivationDistanceMod));
     }
 
+    /** A world is being created: nothing has opened its region files yet, so storage can still be converted. */
+    public static void loadWorld(final ServerLevel level) {
+        applyWorld(level);
+        com.dreamserver.storage.LucidChunks.onWorldLoad(level);
+        com.dreamserver.storage.LucidConversion.onWorldLoad(level);
+    }
+
     /** Resolves and installs the settings of one world. Called when a world is created and on reload. */
-    public static synchronized void applyWorld(final ServerLevel level) {
+    private static synchronized void applyWorld(final ServerLevel level) {
         final String worldName = level.getWorld().getName();
         final Map<String, Object> values = new LinkedHashMap<>(resolved);
         final Map<String, Object> worldValues = resolvedWorlds.get(worldName);
@@ -151,8 +165,6 @@ public final class TemplateManager {
         });
         settings.rebuild(warnings);
         com.dreamserver.storage.RegionStorage.loadWorld(level);
-        com.dreamserver.storage.LucidChunks.onWorldLoad(level);
-        com.dreamserver.storage.LucidConversion.onWorldLoad(level);
         if (!settings.disabledStructureIds.isEmpty()) {
             final var structures = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
             for (final net.minecraft.resources.Identifier id : settings.disabledStructureIds) {
