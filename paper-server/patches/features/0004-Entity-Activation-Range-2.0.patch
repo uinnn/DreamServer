@@ -354,7 +354,7 @@ index 0000000000000000000000000000000000000000..b06a03d8bc7f9abf536592eadc34cb59
 +    }
 +}
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 330fe9fd2468d0c7a2ee73d207d84757caadcd4e..e02a95dba3b7b33cd22c87387e7148f2d627fb61 100644
+index efc614990af483cc6d87882f3ba9e8a203b95096..3155e2c27c3186e48fbf6b3f4c9a719516893244 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -889,6 +889,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -415,7 +415,7 @@ index 330fe9fd2468d0c7a2ee73d207d84757caadcd4e..e02a95dba3b7b33cd22c87387e7148f2
          }
      }
 diff --git a/net/minecraft/world/entity/AgeableMob.java b/net/minecraft/world/entity/AgeableMob.java
-index 84afaaf4a67eb3a441c621d2b872547dc3944dcd..1499a090a870a2638ee46e523ab85867565d4f34 100644
+index bf17783121276106d4fb54131c235c8e3f9b39f2..836e005cbf760dea763ab68c2e419cfc204502f3 100644
 --- a/net/minecraft/world/entity/AgeableMob.java
 +++ b/net/minecraft/world/entity/AgeableMob.java
 @@ -197,6 +197,21 @@ public abstract class AgeableMob extends PathfinderMob {
@@ -441,10 +441,10 @@ index 84afaaf4a67eb3a441c621d2b872547dc3944dcd..1499a090a870a2638ee46e523ab85867
      public void aiStep() {
          super.aiStep();
 diff --git a/net/minecraft/world/entity/AreaEffectCloud.java b/net/minecraft/world/entity/AreaEffectCloud.java
-index 3b5a4780fbed9db18870dbb489360a78cfdfd227..c4dfcf30f3e055938d5d7bf13bdb8655cce65f7c 100644
+index 4d9394e31ecdfdc22093f02a98dd2e29cd243f95..435fef5ae2703af449405396f2ff41027b35f5c4 100644
 --- a/net/minecraft/world/entity/AreaEffectCloud.java
 +++ b/net/minecraft/world/entity/AreaEffectCloud.java
-@@ -144,6 +144,16 @@ public class AreaEffectCloud extends Entity implements TraceableEntity {
+@@ -150,6 +150,16 @@ public class AreaEffectCloud extends Entity implements TraceableEntity {
          this.duration = duration;
      }
  
@@ -462,7 +462,7 @@ index 3b5a4780fbed9db18870dbb489360a78cfdfd227..c4dfcf30f3e055938d5d7bf13bdb8655
      public void tick() {
          super.tick();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index dcc06fcd2f50ab8dad133c139ed09058efecd90c..5657b602e659fa2e5ec7e379df1a483cbbde57c0 100644
+index f572d7cb4f761af4da89f31041f3eebe7009a7be..07b0a05fd7706a18a6d3cd10599135fdfc4c75c6 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -383,6 +383,15 @@ public abstract class Entity
@@ -643,7 +643,7 @@ index d46e0e3a4a7fc3bb3f1dd695d4cc563778b99db0..c6e9b155c2341c13d569f28f54f0c1d2
                          }
                      }
 diff --git a/net/minecraft/world/entity/item/ItemEntity.java b/net/minecraft/world/entity/item/ItemEntity.java
-index b3e9166c7ef82f5767beba84076856503f6dacbe..0bada2b92200141e5a01e738400e0a82af3ea4a3 100644
+index c1df7c0ea4d73eb3c7d91be4552e340483257324..d1632670a0fd68f8a28d6fff339db3a3d6ac5021 100644
 --- a/net/minecraft/world/entity/item/ItemEntity.java
 +++ b/net/minecraft/world/entity/item/ItemEntity.java
 @@ -118,6 +118,29 @@ public class ItemEntity extends Entity implements TraceableEntity {
