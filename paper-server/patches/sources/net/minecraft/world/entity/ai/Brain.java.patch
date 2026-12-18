@@ -1,5 +1,60 @@
 --- a/net/minecraft/world/entity/ai/Brain.java
 +++ b/net/minecraft/world/entity/ai/Brain.java
+@@ -43,6 +_,7 @@
+     private final Map<MemoryModuleType<?>, MemorySlot<?>> memories = new HashMap<>();
+     private final Map<SensorType<? extends Sensor<? super E>>, Sensor<? super E>> sensors = new LinkedHashMap<>();
+     private final Map<Integer, Map<Activity, Set<BehaviorControl<? super E>>>> availableBehaviorsByPriority = new TreeMap<>();
++    private com.dreamserver.entity.@Nullable BehaviorLayout<E> behaviorLayout; // DreamServer - flat copy of availableBehaviorsByPriority, null when it changed
+     private @Nullable EnvironmentAttribute<Activity> schedule;
+     private final Map<Activity, Set<Pair<MemoryModuleType<?>, MemoryStatus>>> activityRequirements = new HashMap<>();
+     private final Map<Activity, Set<MemoryModuleType<?>>> activityMemoriesToEraseWhenStopped = new HashMap<>();
+@@ -271,19 +_,21 @@
+     public List<BehaviorControl<? super E>> getRunningBehaviors() {
+         List<BehaviorControl<? super E>> runningBehaviours = new ObjectArrayList<>();
+ 
+-        for (Map<Activity, Set<BehaviorControl<? super E>>> behavioursByActivities : this.availableBehaviorsByPriority.values()) {
+-            for (Set<BehaviorControl<? super E>> behaviors : behavioursByActivities.values()) {
+-                for (BehaviorControl<? super E> behavior : behaviors) {
+-                    if (behavior.getStatus() == Behavior.Status.RUNNING) {
+-                        runningBehaviours.add(behavior);
+-                    }
+-                }
+-            }
+-        }
++        this.behaviorLayout().collectRunning(runningBehaviours); // DreamServer - flat behavior layout
+ 
+         return runningBehaviours;
+     }
+ 
++    // DreamServer start - flat behavior layout
++    private com.dreamserver.entity.BehaviorLayout<E> behaviorLayout() {
++        com.dreamserver.entity.BehaviorLayout<E> layout = this.behaviorLayout;
++        if (layout == null) {
++            this.behaviorLayout = layout = new com.dreamserver.entity.BehaviorLayout<>(this.availableBehaviorsByPriority);
++        }
++        return layout;
++    }
++    // DreamServer end - flat behavior layout
++
+     public void useDefaultActivity() {
+         this.setActiveActivity(this.defaultActivity);
+     }
+@@ -357,6 +_,7 @@
+         final Set<Pair<MemoryModuleType<?>, MemoryStatus>> conditions,
+         final Set<MemoryModuleType<?>> memoriesToEraseWhenStopped
+     ) {
++        this.behaviorLayout = null; // DreamServer - flat behavior layout
+         this.activityRequirements.put(activity, conditions);
+         if (!memoriesToEraseWhenStopped.isEmpty()) {
+             this.activityMemoriesToEraseWhenStopped.put(activity, memoriesToEraseWhenStopped);
+@@ -379,6 +_,7 @@
+     @VisibleForTesting
+     public void removeAllBehaviors() {
+         this.availableBehaviorsByPriority.clear();
++        this.behaviorLayout = null; // DreamServer - flat behavior layout
+     }
+ 
+     public boolean isActive(final Activity activity) {
 @@ -387,14 +_,18 @@
  
      public void tick(final ServerLevel level, final E body) {
@@ -19,17 +74,35 @@
          }
      }
  
-@@ -419,7 +_,9 @@
-                 if (this.activeActivities.contains(activity)) {
-                     for (BehaviorControl<? super E> behavior : behavioursForActivity.getValue()) {
-                         if (behavior.getStatus() == Behavior.Status.STOPPED) {
-+                            final long dreamStart = com.dreamserver.profiler.DreamProfiler.aiStart(); // DreamServer - profiler
-                             behavior.tryStart(level, body, time);
-+                            com.dreamserver.profiler.DreamProfiler.aiEnd("behavior", behavior.getClass(), true, dreamStart); // DreamServer - profiler
-                         }
+@@ -413,25 +_,29 @@
+     private void startEachNonRunningBehavior(final ServerLevel level, final E body) {
+         long time = level.getGameTime();
+ 
+-        for (Map<Activity, Set<BehaviorControl<? super E>>> behavioursByActivities : this.availableBehaviorsByPriority.values()) {
+-            for (Entry<Activity, Set<BehaviorControl<? super E>>> behavioursForActivity : behavioursByActivities.entrySet()) {
+-                Activity activity = behavioursForActivity.getKey();
+-                if (this.activeActivities.contains(activity)) {
+-                    for (BehaviorControl<? super E> behavior : behavioursForActivity.getValue()) {
+-                        if (behavior.getStatus() == Behavior.Status.STOPPED) {
+-                            behavior.tryStart(level, body, time);
+-                        }
++        // DreamServer start - flat behavior layout
++        final com.dreamserver.entity.BehaviorLayout<E> layout = this.behaviorLayout();
++        for (int group = 0; group < layout.activities.length; group++) {
++            if (this.activeActivities.contains(layout.activities[group])) {
++                for (BehaviorControl<? super E> behavior : layout.behaviors[group]) {
++                    if (behavior.getStatus() == Behavior.Status.STOPPED) {
++                        final long dreamStart = com.dreamserver.profiler.DreamProfiler.aiStart(); // DreamServer - profiler
++                        behavior.tryStart(level, body, time);
++                        com.dreamserver.profiler.DreamProfiler.aiEnd("behavior", behavior.getClass(), true, dreamStart); // DreamServer - profiler
                      }
                  }
-@@ -431,7 +_,9 @@
+             }
+         }
++        // DreamServer end - flat behavior layout
+     }
+ 
+     private void tickEachRunningBehavior(final ServerLevel level, final E body) {
          long timestamp = level.getGameTime();
  
          for (BehaviorControl<? super E> behavior : this.getRunningBehaviors()) {
