@@ -25,6 +25,16 @@ public final class GlobalSettings {
     @Setting(value = "pregen.pause-with-players", description = "Pre-generation only works while nobody is online")
     public boolean pregenPauseWithPlayers = false;
 
+    // --- Network ---
+    @Setting(value = "network.uncompressed-for", description = "Connections that are not compressed: none, loopback (a proxy on this machine) or private (also the local network)")
+    public String networkUncompressed = "none";
+    @Setting(value = "network.entities.far-distance", description = "Mobs farther than this from every viewer, or seen by nobody, are sent less often (blocks, 0 = off; 32 is a good start)")
+    public int networkFarDistance = 0;
+    @Setting(value = "network.entities.far-factor", description = "How many times less often far mobs are sent")
+    public int networkFarFactor = 2;
+    @Setting(value = "network.chunks.look-first", description = "Load and send first the chunks the player is looking at (the closest ones always come first)")
+    public boolean networkLookFirst = false;
+
     // --- Storage (region files) ---
     @Setting(value = "storage.fast-deflate", description = "Region 'deflate' uses reused zlib contexts and libdeflate (Linux/macOS); same file format", restart = true)
     public boolean fastDeflate = true;

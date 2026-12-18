@@ -65,6 +65,7 @@ public final class DreamCommand extends Command {
             case "profiler" -> ProfilerSubcommand.execute(sender, args);
             case "pregen" -> PregenSubcommand.execute(sender, args);
             case "chunk" -> ChunkSubcommand.execute(sender, args);
+            case "network" -> NetworkSubcommand.execute(sender, args);
             case "debug" -> DebugSubcommand.execute(sender, args);
             default -> help(sender);
         }
@@ -147,6 +148,7 @@ public final class DreamCommand extends Command {
                 "/dream region", "World compression and codecs", "/dream region ",
                 "/dream disk", "Where the disk space goes", "/dream disk",
                 "/dream pregen", "Generate terrain ahead", "/dream pregen ",
+                "/dream network", "Compression and what is sent", "/dream network",
                 "/dream chunk", "Look at, regenerate or fix chunks", "/dream chunk ",
                 "/dream decorate <area>", "Freeze block entities", "/dream decorate ",
                 "/dream undecorate <area>", "Restore block entities", "/dream undecorate ",
@@ -239,7 +241,7 @@ public final class DreamCommand extends Command {
     @Override
     public List<String> tabComplete(final CommandSender sender, final String alias, final String[] args) {
         if (args.length == 1) {
-            return List.of("decorate", "undecorate", "check", "give", "template", "region", "disk", "pregen", "chunk", "profiler").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            return List.of("decorate", "undecorate", "check", "give", "template", "region", "disk", "pregen", "chunk", "network", "profiler").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length >= 2 && args[0].equalsIgnoreCase("disk")) {
             return DiskSubcommand.complete(args);
@@ -249,6 +251,9 @@ public final class DreamCommand extends Command {
         }
         if (args.length >= 2 && args[0].equalsIgnoreCase("chunk")) {
             return ChunkSubcommand.complete(args);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("network")) {
+            return NetworkSubcommand.ACTIONS;
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("profiler")) {
             return ProfilerSubcommand.ACTIONS;
