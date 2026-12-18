@@ -1,6 +1,6 @@
 // Diagnostics: rules over a report -> findings { level: "bad"|"warn"|"info"|"good", title, evidence, fix, link, apply }.
 // link = tab with the details; apply = [[setting, value], ...] that the page can change (see tuning.js).
-import { timeByOwner } from "./flame.js";
+import { timeByOwner } from "./stacks.js";
 import { simple } from "./util.js";
 
 const hasTimings = (r) => !!(r.timings && r.timings.sampledTicks);

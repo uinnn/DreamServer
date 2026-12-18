@@ -32,12 +32,14 @@ overrides:
 - **Diagnóstico** no topo: regras sobre o relatório (`profiler-web/diagnose.js`) com gravidade, evidência e solução
   apontando a configuração certa (dream.yml, Paper, spigot.yml, flags da JVM). Cobre ticks, picos, GC, heap, flags,
   CPU, distâncias, plugins pesados e pontos quentes conhecidos (hoppers, pathfinding, redstone, luz, geração...).
-- **Flame graph** em canvas: zoom por clique, busca, visão de cima para baixo e de baixo para cima, cores por dono
-  (Minecraft, Paper, DreamServer, Java, cada plugin em tom quente).
+- **Para onde vai a CPU**: barras que se abrem (área → assunto → método), com explicação em português de cada assunto e
+  método, quem chama, como reduzir e o ajuste que ajuda. Filtro por thread e por plugin (só as pilhas que passam por
+  ele; as porcentagens continuam sendo da thread inteira). O assunto vem da chamada conhecida mais profunda da pilha e
+  fica em `profiler-web/explain.js`; código sem explicação própria é descrito de forma geral
 - **Tempo por plugin e componente:** cada amostra vai para o plugin mais fundo na pilha; sem plugin, para o dono do
   código (biblioteca como fastutil conta para quem a chamou).
 - **Picos de lag:** cada tick acima de 50 ms abre uma página com os ticks em volta, GC por perto, entidades/heap no
-  momento, o caminho dominante da thread principal e um flame graph só das amostras daquele tick (o servidor guarda
+  momento, o caminho dominante da thread principal e as barras e a árvore só das amostras daquele tick (o servidor guarda
   as amostras dos 300 maiores picos).
 - **Comparar** dois relatórios (marque dois na lista): métricas com diferença em %, plugins e métodos que mudaram.
 - Exportar JSON, links diretos para cada seção (`#/r/<id>/cpu`), layout para celular, tema claro/escuro.
@@ -144,6 +146,7 @@ aplicar, e a página Ajustes mostra todas com o valor atual. Regras do servidor 
 **Site:** cada assunto tem sua aba (menu lateral no computador, faixa no celular). Busca em todo o relatório com `/`,
 cursor sincronizado entre os gráficos, nota de saúde (100 menos 18 por problema grave e 7 por aviso), "marcar como
 visto" (guardado no navegador) e resumo para colar no chat. Arquivos: `report.js` (abas), `map.js`, `charts.js`,
+`bars.js` (barras que se abrem), `stacks.js` (amostras de CPU), `explain.js`, `explain-panel.js`,
 `memory.js`, `compare.js`, `tuning.js`, `net.js`, `util.js`.
 
 ## Custo medido

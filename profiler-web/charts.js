@@ -135,37 +135,6 @@ export function bars(el, items, { format = (v) => fmt(v), limit = 12, legend = n
   tips(el);
 }
 
-/** Squares sized by value (squarified). items: { label, value, color?, tip?, href? }. */
-export function treemap(el, items, { format = (v) => fmt(v), height = 300 } = {}) {
-  const list = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value).slice(0, 60);
-  const total = list.reduce((a, i) => a + i.value, 0);
-  if (!total) { el.innerHTML = `<p class="muted none">Nada medido.</p>`; return; }
-  const W = el.clientWidth || 600, H = height;
-  let x = 0, y = 0, w = W, h = H, rest = total, out = "", k = 0;
-  while (k < list.length) {
-    const side = Math.min(w, h), area = (w * h) / rest;
-    let row = [], best = Infinity;
-    while (k < list.length) {
-      const next = [...row, list[k]], s = next.reduce((a, i) => a + i.value, 0) * area, thick = s / side;
-      const worst = Math.max(...next.map((i) => { const len = (i.value * area) / thick; return Math.max(len / thick, thick / len); }));
-      if (worst > best) break;
-      best = worst; row = next; k++;
-    }
-    const value = row.reduce((a, i) => a + i.value, 0), thick = (value * area) / side;
-    let p = 0;
-    for (const i of row) {
-      const len = (i.value * area) / thick, [bx, by, bw, bh] = w >= h ? [x, y + p, thick, len] : [x + p, y, len, thick];
-      p += len;
-      const index = list.indexOf(i);
-      out += `<a class="cell" ${i.href ? `href="${esc(i.href)}"` : ""} style="left:${bx}px;top:${by}px;width:${Math.max(0, bw - 2)}px;height:${Math.max(0, bh - 2)}px;background:${i.color || color(index)}" data-tip="${esc(`<b>${esc(i.label)}</b><div>${esc(format(i.value))} · ${pct(i.value / total)}</div>${i.tip ? `<div class="muted">${esc(i.tip)}</div>` : ""}`)}">${bw > 46 && bh > 22 ? `<b>${esc(i.label)}</b>${bh > 38 ? `<span>${esc(format(i.value))}</span>` : ""}` : ""}</a>`;
-    }
-    rest -= value;
-    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
-  }
-  el.innerHTML = `<div class="treemap" style="height:${H}px">${out}</div>`;
-  tips(el);
-}
-
 /** Vertical bars for counts. items: { label, value, color?, tip? }. */
 export function columns(el, items, { format = (v) => fmt(v, 0), height = 190 } = {}) {
   const top = items.reduce((a, i) => Math.max(a, i.value), 0) || 1;

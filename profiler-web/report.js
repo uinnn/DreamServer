@@ -1,12 +1,14 @@
 // One report: a menu on the side, one subject per tab. Tabs are drawn only when opened.
 import { esc, fmt, pct, avg, sum, peak, known, bytes, dur, ms, ns, css, level, idDate, short, simple, splitFrame, column, tpCommand, card, stat, bar, pill, empty, copyButton, table, segments } from "./util.js";
-import { line, donut, bars, treemap, columns, scatter, color, resetGroups, COLORS } from "./charts.js";
-import { mountFlame, timeByOwner, childrenOf, dominantPath, LIBRARIES, ownerResolver } from "./flame.js";
+import { line, donut, bars, columns, scatter, color, resetGroups, COLORS } from "./charts.js";
+import { timeByOwner, childrenOf, dominantPath, LIBRARIES, ownerResolver, ownerOfName, pluginsOf, onlyPlugin } from "./stacks.js";
+import { openBars } from "./bars.js";
+import { bySubject } from "./explain.js";
+import { explainMethod, explainSubject, closeExplain } from "./explain-panel.js";
 import { diagnose, health } from "./diagnose.js";
 import { renderMap } from "./map.js";
 import { tuning, suggestions, bindSuggestions } from "./tuning.js";
 
-const $tip = document.getElementById("tip");
 const $ = (id) => document.getElementById(id);
 
 // ---------------------------------------------------------------- numbers used by several tabs
@@ -220,27 +222,41 @@ const TABS = {
     types();
   }],
 
-  cpu: ["CPU", (el, r) => {
+  cpu: ["CPU", (el, r, o) => {
     const f = facts(r), all = sum(r.threads.map((x) => x.samples));
     if (!r.threads.length) { el.innerHTML = empty("Sem amostras de CPU."); return; }
-    el.innerHTML = `${card("Flame graph", `<div id="u-flame"></div>`, `<select id="u-thread" aria-label="Thread">${r.threads.map((th, i) => `<option value="${i}">${esc(th.name)} · ${fmt(th.samples, 0)}</option>`).join("")}</select>`)}
-      ${card("Árvore de chamadas", `<p class="muted small">Cada linha chamou as que estão dentro dela. <b>Total</b> inclui tudo o que ela chamou; <b>próprio</b> é só o que ela mesma fez. O caminho mais pesado já vem aberto.</p>
-        <div class="tree"><div class="row head"><span>Método</span><span class="num">Total</span><span class="num">Próprio</span><span></span></div><div id="u-tree"></div></div>`, `<span id="u-tree-of"></span> · <label><input type="checkbox" id="u-steps"> mostrar todos os passos</label>`)}
-      ${card("Métodos mais pesados", `<div id="u-hot"></div>`, "onde a CPU realmente estava, thread principal")}
+    el.innerHTML = `<div class="tools"><label class="field">Thread <select id="u-thread">${r.threads.map((th, i) => `<option value="${i}">${esc(th.name)} · ${fmt(th.samples, 0)} amostras</option>`).join("")}</select></label>
+        <label class="field">Plugin <select id="u-plugin"></select></label><span class="muted small" id="u-note"></span></div>
+      ${card("Para onde vai a CPU", `<div id="u-bars"></div>`, "clique para abrir; ? explica")}
+      ${treeCard("u-tree", `<label><input type="checkbox" id="u-steps"> mostrar todos os passos</label>`)}
+      ${card("Métodos mais pesados", `<div id="u-hot"></div>`, "onde a CPU realmente estava · clique para entender")}
       <div class="grid g2">${card("Quem usa a thread principal", `<div id="u-owners"></div>`, "por componente")}${card("Threads", `<div id="u-threads"></div>`, fmt(all, 0) + " amostras")}</div>`;
-    const flame = mountFlame($("u-flame"), { report: r, thread: r.threads[0], intervalMs: r.meta.intervalMs, tip: $tip }), select = $("u-thread");
-    const tree = (th) => { $("u-tree-of").textContent = `thread: ${th.name}`; renderTree($("u-tree"), r, th, $("u-steps").checked); };
-    $("u-steps").addEventListener("change", () => tree(r.threads[+select.value]));
-    select.addEventListener("change", () => { flame.setThread(r.threads[+select.value]); tree(r.threads[+select.value]); });
-    tree(r.threads[0]);
-    if (f.server) {
-      donut($("u-owners"), timeByOwner(r, f.server).map((o) => ({ label: o.name + (o.plugin ? " (plugin)" : ""), value: o.samples })), { format: (v) => pct(v / f.server.samples), center: fmt(f.server.samples, 0), note: "amostras" });
+    const select = $("u-thread"), plugin = $("u-plugin"), owner = ownerResolver(r);
+    let th = r.threads[0];
+    const draw = () => {
+      closeExplain();
+      const whole = r.threads[+select.value], base = whole.total[0] || 1;
+      th = plugin.value ? onlyPlugin(r, whole, plugin.value) : whole;
+      $("u-note").textContent = plugin.value ? `Só o que passa por ${plugin.value}: ${pct(th.total[0] / base, 2)} da thread. As porcentagens são da thread inteira.` : "";
+      subjectBars($("u-bars"), r, th, 1);
+      renderTree($("u-tree"), r, th, $("u-steps").checked);
       const self = new Map();
-      for (let i = 1; i < f.server.frame.length; i++) if (f.server.self[i]) self.set(f.server.frame[i], (self.get(f.server.frame[i]) || 0) + f.server.self[i]);
-      const owner = ownerResolver(r), top = peak([...self.values()]);
+      for (let i = 1; i < th.frame.length; i++) if (th.self[i]) self.set(th.frame[i], (self.get(th.frame[i]) || 0) + th.self[i]);
+      const top = peak([...self.values()]);
       table($("u-hot"), [{ label: "Método", value: (x) => r.frames[x[0]], html: (x) => { const [p, n] = splitFrame(r.frames[x[0]]); return `<span class="muted">${esc(p)}</span>${esc(n)}`; }, cls: "mono name" }, { label: "De quem é", value: (x) => owner(x[0]).name, html: (x) => { const o = owner(x[0]); return o.plugin ? pill(o.name, "warn") : `<span class="muted">${esc(o.name)}</span>`; } },
-        { label: "Parte da thread", num: 1, value: (x) => x[1], html: (x) => `<b>${pct(x[1] / f.server.samples)}</b>` }, { label: "", value: () => "", cls: "barcell", html: (x) => bar(x[1] / top) }], [...self], { sort: 2, limit: 25, search: "Filtrar método…" });
-    }
+        { label: "Parte da thread", num: 1, value: (x) => x[1], html: (x) => `<b>${pct(x[1] / base, x[1] / base < 0.01 ? 2 : 1)}</b>` }, { label: "", value: () => "", cls: "barcell", html: (x) => bar(x[1] / top) }], [...self], { sort: 2, limit: 25, search: "Filtrar método…", onRow: (x) => explainMethod(r, th, x[0]), empty: "Nenhuma amostra." });
+    };
+    const plugins = (want = "") => {
+      const whole = r.threads[+select.value], list = pluginsOf(r, whole);
+      plugin.innerHTML = `<option value="">${list.length ? "todos" : "nenhum apareceu nesta thread"}</option>${list.map(([name, v]) => `<option value="${esc(name)}">${esc(name)} · ${pct(v / (whole.total[0] || 1), 2)}</option>`).join("")}`;
+      plugin.disabled = !list.length;
+      plugin.value = list.some(([name]) => name === want) ? want : "";
+    };
+    select.addEventListener("change", () => { plugins(plugin.value); draw(); });
+    plugin.addEventListener("change", draw);
+    $("u-steps").addEventListener("change", () => renderTree($("u-tree"), r, th, $("u-steps").checked));
+    plugins(o.filter); draw();
+    if (f.server) donut($("u-owners"), timeByOwner(r, f.server).map((x) => ({ label: x.name + (x.plugin ? " (plugin)" : ""), value: x.samples })), { format: (v) => pct(v / f.server.samples), center: fmt(f.server.samples, 0), note: "amostras" });
     bars($("u-threads"), r.threads.map((th) => ({ label: th.name, parts: [{ value: th.samples, color: css("--c4") }] })), { format: (v) => pct(v / Math.max(1, all)), limit: 18 });
   }],
 
@@ -261,9 +277,9 @@ const TABS = {
     el.innerHTML = `<div class="grid g4">${stat("Pico", bytes(peak(heap)), `de ${bytes(r.system.maxHeap)}`, level(peak(heap) / r.system.maxHeap, 0.8, 0.92))}${stat("Menor uso", r.gc.length ? bytes(floor) : "–", "logo depois de uma limpeza")}${stat("Tempo em pausas", pct(gc / Math.max(1, r.meta.durationMs), 2), `${r.gc.length} coletas, ${fmt(gc, 0)} ms`, level(gc / Math.max(1, r.meta.durationMs), 0.01, 0.05))}${stat("Maior pausa", fmt(peak(r.gc.map((g) => g.longestPauseMs)), 0) + " ms", "", level(peak(r.gc.map((g) => g.longestPauseMs)), 100, 200))}</div>
       ${card("Memória em uso", `<div id="y-heap"></div>`, "linhas: coletas do GC")}
       <div class="finding info"><span class="dot" aria-hidden="true">i</span><div><div class="ftitle">Procurando um vazamento?</div><div class="muted">Aqui está o que foi <b>criado</b>. Para saber o que <b>fica preso</b> e quem segura, rode <code>/dream profiler memory 5</code> ou use “Analisar memória” na página Ao vivo.</div></div></div>
-      <div class="grid g2">${card("O que mais cria objetos", `<div id="y-class"></div>`, r.meta.trigger ? "a caixa-preta não mede isto" : `≈ ${bytes(total / minutes)} por minuto, por amostragem`)}${card("Quem cria", `<div id="y-thread"></div>`, "por thread")}</div>${card("Esperas por travas (locks)", `<div id="y-locks"></div>`, `esperas acima de ${r.meta.trigger ? 20 : 5} ms`)}`;
+      ${card("O que mais cria objetos", `<div id="y-class"></div>`, r.meta.trigger ? "a caixa-preta não mede isto" : `≈ ${bytes(total / minutes)} por minuto, por amostragem · clique para abrir`)}<div class="grid g2">${card("Quem cria", `<div id="y-thread"></div>`, "por thread")}${card("Esperas por travas (locks)", `<div id="y-locks"></div>`, `esperas acima de ${r.meta.trigger ? 20 : 5} ms`)}</div>`;
     line($("y-heap"), x, [{ name: "reservada", values: column(r, "heapCommitted"), color: css("--muted") }, { name: "em uso", values: heap, color: css("--c1") }], { format: bytes, marks: r.gc.map((g) => ({ x: g.t / 1000, label: `${g.name}: ${fmt(g.pauseMs, 1)} ms (${g.cause})` })) });
-    treemap($("y-class"), r.allocations.byClass.slice(0, 40).map(([c, b]) => ({ label: className(c), value: b, tip: c })), { format: (v) => bytes(v / minutes) + "/min" });
+    openBars($("y-class"), allocationGroups(r.allocations.byClass), { format: (v) => bytes(v / minutes) + "/min", open: 1 });
     bars($("y-thread"), r.allocations.byThread.map(([c, b]) => ({ label: c, parts: [{ value: b / minutes, color: css("--c1") }] })), { format: (v) => bytes(v) + "/min" });
     table($("y-locks"), [{ label: "Trava", value: (l) => l[0], cls: "mono name" }, { label: "Esperas", num: 1, value: (l) => l[1], html: (l) => fmt(l[1], 0) }, { label: "Total", num: 1, value: (l) => l[2], html: (l) => fmt(l[2], 1) + " ms" }, { label: "Maior", num: 1, value: (l) => l[3], html: (l) => fmt(l[3], 1) + " ms" }], r.locks, { sort: 2, empty: "Nenhuma thread esperou tanto por outra." });
   }],
@@ -290,8 +306,13 @@ function objects(el, r, o, entities) {
   }
   const all = [...types.values()].sort((a, b) => b.nanos - a.nanos), total = entities ? f.entities : f.blocks, count = sum(all.map((v) => v.calls)) / t.sampledTicks, top = all[0];
   el.innerHTML = `<div class="grid g4">${stat(entities ? "Custo das entidades" : "Custo dos blocos", ms(total), `${pct(total / f.mspt)} do tick`, level(total / f.mspt, 0.4, 0.65))}${stat("Quantidade", fmt(count, 0), "rodando por tick, em média")}${stat("Tipo mais pesado", top ? esc(short(top.type)) : "–", top ? `${ms(f.per(top.nanos))} por tick` : "")}${stat("Mais caro por unidade", all.length ? esc(short([...all].filter((v) => v.calls > t.sampledTicks / 4).sort((a, b) => b.nanos / b.calls - a.nanos / a.calls)[0]?.type || top.type)) : "–", "custa mais cada um")}</div>
-    ${card("Custo por tipo", `<div id="e-tree"></div>`, "área = tempo por tick")}<div class="grid g2">${card("Por tipo", `<div id="e-types"></div>`)}${card(entities ? "As entidades mais pesadas" : "Os blocos mais pesados", `<div id="e-worst"></div>`, `<a href="#/r/${r.id}/map">ver no mapa</a>`)}</div>`;
-  treemap($("e-tree"), all.map((v) => ({ label: short(v.type), value: f.per(v.nanos), tip: `${fmt(v.calls / t.sampledTicks, 0)} por tick, ${ns(v.nanos / v.calls)} cada` })), { format: ms, height: 260 });
+    ${card("Custo por tipo", `<div id="e-bars"></div>`, entities ? "clique num tipo para ver as mais pesadas e onde estão" : "clique num tipo para ver os mais pesados e onde estão")}<div class="grid g2">${card("Por tipo", `<div id="e-types"></div>`)}${card(entities ? "As entidades mais pesadas" : "Os blocos mais pesados", `<div id="e-worst"></div>`, `<a href="#/r/${r.id}/map">ver no mapa</a>`)}</div>`;
+  openBars($("e-bars"), all.map((v, k) => {
+    const mine = list.filter((x) => x.type === v.type), rest = v.nanos - sum(mine.map((x) => x.nanos)), n = v.calls / t.sampledTicks;
+    const kids = mine.map((x) => ({ label: `${x.x} ${x.y} ${x.z}`, sub: t.worlds.length > 1 ? x.world : "", value: f.per(x.nanos), action: copyButton(tpCommand(x.world, x.x, x.y + (entities ? 0 : 1), x.z), "tp") }));
+    if (mine.length && rest > 0) kids.push({ label: "as demais, somadas", value: f.per(rest), color: css("--muted") });
+    return { label: short(v.type), sub: `${fmt(n, n < 10 ? 1 : 0)} por tick, ${ns(v.nanos / v.calls)} cada`, value: f.per(v.nanos), color: color(k), kids };
+  }), { format: ms, total: f.mspt, open: 0 });
   table($("e-types"), [{ label: "Tipo", value: (v) => short(v.type), html: (v) => `<b>${esc(short(v.type))}</b>` }, { label: "Por tick", num: 1, value: (v) => v.nanos, html: (v) => ms(f.per(v.nanos)) }, { label: "Do tick", num: 1, value: (v) => v.nanos, html: (v) => pct(f.per(v.nanos) / f.mspt) }, { label: "Quantos", num: 1, value: (v) => v.calls, html: (v) => fmt(v.calls / t.sampledTicks, v.calls / t.sampledTicks < 10 ? 1 : 0) }, { label: "Cada um", num: 1, value: (v) => v.nanos / v.calls, html: (v) => ns(v.nanos / v.calls) }, { label: "Pior", num: 1, value: (v) => v.max, html: (v) => ns(v.max) }], all, { sort: 1, filter: o.filter, search: "Filtrar tipo…" });
   table($("e-worst"), [{ label: "Tipo", value: (v) => short(v.type) }, { label: "Onde", value: (v) => `${v.world} ${v.x} ${v.y} ${v.z}`, html: (v) => `<span class="mono">${v.x} ${v.y} ${v.z}</span>${t.worlds.length > 1 ? ` <small class="muted">${esc(v.world)}</small>` : ""}` }, { label: "Por tick", num: 1, value: (v) => v.nanos, html: (v) => ns(v.nanos / t.sampledTicks) }, { label: "Pior", num: 1, value: (v) => v.max, html: (v) => ns(v.max) }, { label: "", value: () => "", html: (v) => copyButton(tpCommand(v.world, v.x, v.y + (entities ? 0 : 1), v.z), "tp") }], list, { sort: 2, filter: o.filter, search: "Filtrar por tipo ou lugar…" });
 }
@@ -317,18 +338,39 @@ function renderSpike(el, r, tick) {
   el.innerHTML = `<div class="tools"><a class="btn" href="#/r/${r.id}/spikes">‹ Todos os picos</a><span class="grow"></span>${prev ? `<a class="btn" href="${link(prev)}">‹ anterior</a>` : ""}${next ? `<a class="btn" href="${link(next)}">próximo ›</a>` : ""}</div>${cause}
     <div class="grid g4">${stat("Duração", fmt(micros / 1000, 0) + " ms", `${fmt(micros / 50000, 1)}× o limite`, level(micros / 1000, 50, 200))}${stat("Quando", dur(offset), `tick #${fmt(tick, 0)}`)}${stat("GC por perto", near.length ? fmt(sum(near.map((g) => g.pauseMs)), 0) + " ms" : "nenhum", near.map((g) => esc(g.cause)).join(", "))}${row ? stat("Entidades", fmt(row[col("entities")], 0), `${fmt(row[col("chunks")], 0)} chunks · ${fmt(row[col("players")], 0)} jogadores`) : ""}</div>
     <div class="grid g2">${card("Ticks em volta", `<div id="q-ticks"></div>`, "40 antes, 20 depois")}${card("Segundos em volta", `<div id="q-line"></div>`)}</div>
-    ${card("O que a thread principal fazia", th ? `<div id="q-flame"></div>` : empty(`Nenhuma amostra de CPU caiu neste tick${trace ? "" : " (só os 300 maiores picos guardam amostras)"}. Picos curtos podem ficar sem amostra; picos longos sem amostra costumam ser GC, disco ou espera por trava.`), th ? `${fmt(trace.samples, 0)} amostras durante o tick` : "")}`;
+    ${card("O que a thread principal fazia", th ? `<div id="q-bars"></div>` : empty(`Nenhuma amostra de CPU caiu neste tick${trace ? "" : " (só os 300 maiores picos guardam amostras)"}. Picos curtos podem ficar sem amostra; picos longos sem amostra costumam ser GC, disco ou espera por trava.`), th ? `${fmt(trace.samples, 0)} amostras durante o tick` : "")}${th ? treeCard("q-tree") : ""}`;
   const here = Math.min(40, tick);
   columns($("q-ticks"), around.map((us, i) => ({ label: "", name: i === here ? "este tick" : `${i > here ? "+" : ""}${i - here}`, value: us / 1000, color: css(i === here ? "--danger" : us > 50000 ? "--warn" : "--local-ink") })), { format: (v) => fmt(v, 1) + " ms" });
   line($("q-line"), rows.map((v) => v[0]), [{ name: "pior", values: rows.map((v) => v[col("msptMax")]), color: css("--c2") }, { name: "média", values: rows.map((v) => v[col("msptAvg")]), color: css("--local-ink") }], { unit: " ms", threshold: 50, marks: [{ x: at, label: "este pico", color: css("--danger") }] });
-  if (th) mountFlame($("q-flame"), { report: r, thread: th, intervalMs: r.meta.intervalMs, tip: $tip });
+  if (th) { subjectBars($("q-bars"), r, th, 2); renderTree($("q-tree"), r, th); }
+}
+
+// ---------------------------------------------------------------- CPU by subject
+/** Areas -> subjects -> methods. depth = how many levels of the heaviest one start open. */
+function subjectBars(el, r, th, open = 1) {
+  openBars(el, bySubject(r, th).map((a) => ({ label: a.name, value: a.value, color: css(a.color), kids: a.subjects.map((s) => ({
+    label: s.subject.name, title: s.subject.what, value: s.value, help: () => explainSubject(r, th, s),
+    kids: () => [...s.methods].map(([frame, value]) => { const [pkg, name] = splitFrame(r.frames[frame]); return { label: /^0x/.test(name) ? "função interna (lambda)" : name, title: pkg + name, value, pick: () => explainMethod(r, th, frame) }; }),
+  })) })), { total: th.base || th.total[0], open, none: "Nenhuma amostra." });
+}
+/** What was created, by whose class it is. */
+function allocationGroups(byClass) {
+  const groups = new Map();
+  for (const [c, b] of byClass) {
+    const base = c.replace(/^\[+L?/, ""), g = /^\[+[BCDFIJSZ]$/.test(c) ? "Listas de números e textos (byte[], int[]…)" : ownerOfName(base);
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push({ label: className(c), title: c, value: b });
+  }
+  return [...groups].map(([label, kids], i) => ({ label, kids, value: sum(kids.map((k) => k.value)), color: color(i) }));
 }
 
 // ---------------------------------------------------------------- call tree
+const treeCard = (id, extra = "") => card("Árvore de chamadas", `<p class="muted small">Cada linha chamou as que estão dentro dela. <b>Total</b> inclui tudo o que ela chamou; <b>próprio</b> é só o que ela mesma fez. Clique em <b>?</b> para uma explicação.</p>
+  <div class="tree"><div class="row head"><span>Método</span><span class="num">Total</span><span class="num">Próprio</span><span></span><span></span></div><div class="tree-body" id="${id}"></div></div>`, extra);
 /** Calls that only pass the work on are joined into one line (first → … → last), unless every step is wanted. */
 function renderTree(el, r, th, steps = false) {
   if (!th?.frame || th.frame.length < 2) { el.innerHTML = empty("Sem amostras."); return; }
-  const kids = childrenOf(th), total = Math.max(1, th.total[0]);
+  const kids = childrenOf(th), total = Math.max(1, th.total[0]), all = th.base || total, part = (v) => pct(v / all, v / all < 0.01 ? 2 : 1);
   el.innerHTML = "";
   const frame = (n, pack = true) => { const [pkg, name] = splitFrame(r.frames[th.frame[n]] ?? ""); return /^0x/.test(name) ? `<i class="pkg">lambda</i>` : `${pack ? `<span class="pkg">${esc(pkg)}</span>` : ""}${esc(name)}`; };
   const add = (parent, start, depth) => {
@@ -337,7 +379,8 @@ function renderTree(el, r, th, steps = false) {
     while (!steps && kids[node].length && th.total[kids[node][0]] >= 0.97 * th.total[node]) chain.push(node = kids[node][0]);
     const row = document.createElement("div"), box = document.createElement("div"), share = th.total[start] / total, self = chain.reduce((a, n) => a + th.self[n], 0);
     row.className = "row";
-    row.innerHTML = `<div class="fn" style="padding-left:${depth * 16}px" title="${esc(chain.map((n) => r.frames[th.frame[n]]).join("\n"))}"><span class="tog">${kids[node].length ? "▸" : ""}</span>${frame(start)}${chain.length > 1 ? ` <span class="skip">${chain.length > 2 ? `→ ${chain.length - 2} ${chain.length === 3 ? "passo" : "passos"} →` : "→"}</span> ${frame(node, false)}` : ""}</div><b class="num">${pct(share)}</b><span class="num muted">${self ? pct(self / total) : ""}</span>${bar(share)}`;
+    row.innerHTML = `<div class="fn" style="padding-left:${depth * 16}px" title="${esc(chain.map((n) => r.frames[th.frame[n]]).join("\n"))}"><span class="tog">${kids[node].length ? "▸" : ""}</span>${frame(start)}${chain.length > 1 ? ` <span class="skip">${chain.length > 2 ? `→ ${chain.length - 2} ${chain.length === 3 ? "passo" : "passos"} →` : "→"}</span> ${frame(node, false)}` : ""}</div><b class="num">${part(th.total[start])}</b><span class="num muted">${self ? part(self) : ""}</span>${bar(share)}<button type="button" class="ohelp" aria-label="Explicar" title="Explicar">?</button>`;
+    row.querySelector(".ohelp").addEventListener("click", (e) => { e.stopPropagation(); explainMethod(r, th, th.frame[node]); });
     parent.append(row, box);
     let open = false;
     const toggle = () => {
@@ -396,6 +439,7 @@ export async function renderReport($app, r, parts, alive) {
   await Promise.race([tuning(), new Promise((ok) => setTimeout(ok, 1500))]); // current settings, for the suggestions
   if (!alive()) return;
   resetGroups();
+  closeExplain();
   const open = f.findings.filter((x) => x.level === "bad" || x.level === "warn").length, missing = (id) => !f.t && ["map", "entities", "blocks", "ai", "plugins", "chunks", "network"].includes(id);
   const badge = { diagnosis: open, spikes: r.ticks.spikes.length };
   if ($app.dataset.report !== r.id || !$("tab-body")) {
@@ -429,8 +473,8 @@ function bindFinder(r) {
 document.addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && $("find")) { e.preventDefault(); $("find").focus(); } });
 
 export function download(r) {
-  const clean = { ...r }; delete clean.facts; delete clean.index;
-  clean.threads = r.threads?.map(({ kids, inverted, ...th }) => th); // leaves out what the page calculated
+  const clean = { ...r }; delete clean.facts; delete clean.index; delete clean.owners;
+  clean.threads = r.threads?.map(({ kids, ...th }) => th); // leaves out what the page calculated
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(clean)], { type: "application/json" }));
   a.download = `dream-profiler-${r.id}.json`;

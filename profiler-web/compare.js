@@ -1,7 +1,7 @@
 // Two reports side by side: did it get better?
 import { esc, fmt, pct, avg, sum, idDate, column, css, card, table, splitFrame, short, pill, ms } from "./util.js";
 import { line } from "./charts.js";
-import { timeByOwner } from "./flame.js";
+import { timeByOwner } from "./stacks.js";
 
 const $ = (id) => document.getElementById(id);
 

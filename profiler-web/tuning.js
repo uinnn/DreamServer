@@ -46,6 +46,10 @@ export async function tuning(fresh = false) {
 }
 const item = (key) => state?.items.find((i) => i.key === key);
 const effective = (i) => (i.value === "-1" && i.key === "world.simulation-distance" ? `${state.serverSimulationDistance} (em uso)` : i.value === "-1" && i.key === "world.view-distance" ? `${state.serverViewDistance} (em uso)` : i.value);
+// numbers that cost less when lower / higher: a suggestion the server already beats is not shown
+const LOWER = new Set(["world.simulation-distance", "world.view-distance", "paper-world.collisions.max-entity-collisions", "paper-world.chunks.max-auto-save-chunks-per-tick"]);
+const HIGHER = new Set(["world.ticks-per-spawn.monsters", "paper-world.tick-rates.mob-spawner"]);
+const beaten = (i, value) => { const now = parseInt(effective(i), 10); return now >= 0 && ((LOWER.has(i.key) && now < value) || (HIGHER.has(i.key) && now > value)); };
 const show = (v) => (v === "true" ? "ligado" : v === "false" ? "desligado" : v);
 
 /** Buttons for the changes a finding suggests; leaves out what is already set. */
@@ -53,7 +57,7 @@ export function suggestions(list) {
   if (!state || !list?.length) return "";
   return list.map(([key, value]) => {
     const i = item(key);
-    if (!i) return "";
+    if (!i || beaten(i, value)) return "";
     if (String(i.value).toLowerCase() === String(value).toLowerCase()) return `<div class="tune done">${pill("já aplicado", "good")} ${esc(SETTINGS[key][0])}: <b>${esc(show(i.value))}</b></div>`;
     return `<div class="tune" data-key="${esc(key)}" data-value="${esc(value)}"><div><b>${esc(SETTINGS[key][0])}</b>: ${esc(show(effective(i)))} → <b>${esc(show(String(value)))}</b>
       <div class="muted small">${esc(SETTINGS[key][1])}${SETTINGS[key][2] ? ` <span class="catch">Cuidado: ${esc(SETTINGS[key][2])}</span>` : ""}</div></div>
