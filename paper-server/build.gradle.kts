@@ -192,6 +192,41 @@ tasks.jar {
     }
 }
 
+// DreamServer start - swap java.util collections for FastUtil in the server jar (see tools/fastutil-converter)
+val fastUtilConverter = configurations.register("fastUtilConverter")
+dependencies {
+    fastUtilConverter("org.ow2.asm:asm-analysis:9.11.1")
+}
+interface ExecService {
+    @get:Inject
+    val exec: ExecOperations
+}
+if (providers.gradleProperty("dream.fastutil").getOrElse("true").toBoolean()) {
+    tasks.jar {
+        val converter = rootProject.layout.projectDirectory.file("tools/fastutil-converter/FastUtilConverter.java").asFile
+        val asm: FileCollection = files(fastUtilConverter)
+        val libraries: FileCollection = files(configurations.runtimeClasspath)
+        val launcher = javaToolchains.launcherFor(java.toolchain)
+        val report = layout.buildDirectory.file("reports/fastutil-converter.txt")
+        val execService = objects.newInstance<ExecService>()
+        inputs.files(converter, asm, libraries)
+        outputs.file(report)
+        doLast {
+            val jar = outputs.files.files.single { it.extension == "jar" }
+            val converted = temporaryDir.resolve("converted.jar")
+            val arguments = temporaryDir.resolve("java-args.txt")
+            val words = listOf("-cp", asm.files.joinToString(File.pathSeparator), converter.path, jar.path, converted.path,
+                report.get().asFile.path, "list,hash,identity") + libraries.files.filter { it.extension == "jar" }.map { it.path }
+            report.get().asFile.parentFile.mkdirs()
+            arguments.writeText(words.joinToString("\n") { "\"" + it.replace("\\", "/") + "\"" })
+            execService.exec.exec { commandLine(launcher.get().executablePath.asFile.path, "@$arguments") }
+            converted.copyTo(jar, overwrite = true)
+            converted.delete()
+        }
+    }
+}
+// DreamServer end - swap java.util collections for FastUtil
+
 // Compile tests with -parameters for better junit parameterized test names
 tasks.compileTestJava {
     options.compilerArgs.add("-parameters")
