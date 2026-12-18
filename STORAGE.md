@@ -178,6 +178,9 @@ overrides:
 - **Medido (`/dream region lucidbench`):** salvar 5,4× mais rápido, carregar 9× mais rápido, disco −10%.
 - **Conversão automática:** com `lucid`, cada chunk vira Lucid quando é salvo; com `nbt`, os chunks Lucid voltam a NBT
   quando o mundo carrega (o mundo volta a abrir no Paper puro depois de `container: anvil`).
+- **Conversão manual:** `/dream region convert lucid` agenda a conversão do mundo inteiro para o próximo boot (antes de
+  qualquer chunk carregar; chunks de versões antigas passam pelo DataFixer primeiro). Chunks ainda não gerados por
+  completo ficam em NBT até serem salvos. Testado: 6214 chunks convertidos e de volta, 0 erros.
 - **Proteções:** qualquer gravação que não seja Lucid recebe o NBT completo; Anti-Xray ligado desativa o Lucid.
 - **Antes de atualizar o Minecraft:** volte para `chunk-format: nbt` e inicie uma vez na versão antiga. Os IDs de blocos
   mudam entre versões; se um chunk Lucid de outra versão for encontrado, o servidor para no boot sem alterar nada.

@@ -242,6 +242,9 @@ public final class DreamCommand extends Command {
         if (args.length == 2 && args[0].equalsIgnoreCase("region")) {
             return RegionSubcommand.ACTIONS;
         }
+        if (args.length == 3 && args[0].equalsIgnoreCase("region") && args[1].equalsIgnoreCase("convert")) {
+            return java.util.List.of("lucid", "nbt");
+        }
         if (args.length >= 2 && args[0].equalsIgnoreCase("template")) {
             return TemplateSubcommand.complete(args);
         }

@@ -25,15 +25,27 @@ public final class LucidConversion {
         final boolean lucid = GlobalSettings.INSTANCE.chunkFormat.trim().equalsIgnoreCase("lucid");
         final Path region = level.getWorld().getWorldFolder().toPath().resolve("region");
         if (!Files.isDirectory(region)) return;
+        final Path flag = level.getWorld().getWorldFolder().toPath().resolve(FLAG);
+        final boolean full = lucid && Files.exists(flag);
         int converted = 0;
+        int skipped = 0;
         try (Stream<Path> files = Files.list(region)) {
             for (final Path file : files.filter(p -> p.getFileName().toString().endsWith(DreamRegionContainer.EXTENSION)).toList()) {
                 try (DreamRegionContainer container = new DreamRegionContainer(file, false)) {
                     for (int i = 0; i < 1024; i++) {
                         final byte[] payload = container.read(i);
-                        if (payload == null || payload[0] != LucidChunks.PAYLOAD_TYPE) continue;
+                        if (payload == null) continue;
+                        if (payload[0] != LucidChunks.PAYLOAD_TYPE) {
+                            if (!full) continue;
+                            final byte[] lucidPayload = LucidChunks.fromNbtPayload(payload, level.getChunkSource().chunkMap::upgradeChunkTag); // null: not a full chunk or an older data version
+                            if (lucidPayload == null) { skipped++; continue; }
+                            container.write(i, lucidPayload);
+                            converted++;
+                            continue;
+                        }
                         if (lucid) {
                             LucidChunks.decode(payload, true); // throws on a data version mismatch: stop before anything is overwritten
+                            if (full) continue;
                             break; // one chunk per file is enough for the version check
                         }
                         container.write(i, LucidChunks.toNbtPayload(payload));
@@ -44,6 +56,21 @@ public final class LucidConversion {
         } catch (final Exception ex) {
             throw new IllegalStateException("[lucid] " + ex.getMessage() + " (world " + level.getWorld().getName() + ")", ex);
         }
-        if (converted > 0) LOGGER.info("[lucid] {}: {} chunks converted back to NBT", level.getWorld().getName(), converted);
+        if (full) {
+            try { Files.deleteIfExists(flag); } catch (final java.io.IOException ignored) { }
+            LOGGER.info("[lucid] {}: {} chunks converted to Lucid, {} left as NBT (not fully generated, they convert when saved)", level.getWorld().getName(), converted, skipped);
+        } else if (converted > 0) LOGGER.info("[lucid] {}: {} chunks converted back to NBT", level.getWorld().getName(), converted);
+    }
+
+    private static final String FLAG = "dream-lucid-convert";
+
+    /** Marks a world for a full NBT -> Lucid conversion on the next start. */
+    public static boolean schedule(final Path worldFolder) {
+        try {
+            Files.writeString(worldFolder.resolve(FLAG), "lucid\n");
+            return true;
+        } catch (final java.io.IOException ex) {
+            return false;
+        }
     }
 }

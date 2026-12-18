@@ -251,12 +251,12 @@ public final class LucidChunks {
     }
 
     /** NBT payload (any compression) -> Lucid payload. */
-    public static byte @Nullable [] fromNbtPayload(final byte[] payload) throws IOException {
+    public static byte @Nullable [] fromNbtPayload(final byte[] payload, final java.util.function.UnaryOperator<CompoundTag> upgrade) throws IOException {
         final PalettedContainerFactory f = factory;
         final byte[] raw = RegionCodecs.decompressAny(payload[0] & 0x7F, java.util.Arrays.copyOfRange(payload, 1, payload.length));
         if (raw == null || f == null) return null;
-        final CompoundTag chunk = NbtIo.read(new DataInputStream(new ByteArrayInputStream(raw)), NbtAccounter.unlimitedHeap());
-        if (chunk.getIntOr("DataVersion", -1) != SharedConstants.getCurrentVersion().dataVersion().version()) return null; // let the game upgrade it first
+        final CompoundTag chunk = upgrade.apply(NbtIo.read(new DataInputStream(new ByteArrayInputStream(raw)), NbtAccounter.unlimitedHeap())); // DataFixer, as on a normal load
+        if (chunk.getIntOr("DataVersion", -1) != SharedConstants.getCurrentVersion().dataVersion().version()) return null;
         if (!chunk.getStringOr("status", chunk.getStringOr("Status", "")).endsWith("full")) return null;
         final ListTag sections = chunk.getListOrEmpty("sections");
         for (int i = 0; i < sections.size(); i++) {
