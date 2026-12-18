@@ -44,7 +44,7 @@ public final class ProfilerWeb {
         try {
             token = loadToken();
             final HttpServer http = HttpServer.create(new InetSocketAddress(s.profilerWebBind, s.profilerWebPort), 32);
-            http.setExecutor(Executors.newFixedThreadPool(2, r -> Thread.ofPlatform().name("DreamProfiler-web").daemon(true).unstarted(r)));
+            http.setExecutor(Executors.newFixedThreadPool(4, r -> Thread.ofPlatform().name("DreamProfiler-web").daemon(true).unstarted(r)));
             http.createContext("/", ProfilerWeb::handle);
             http.start();
             server = http;
@@ -104,6 +104,10 @@ public final class ProfilerWeb {
 
     private static void handle(final HttpExchange exchange) throws IOException {
         try (exchange) {
+            if (exchange.getRequestMethod().equals("POST") && exchange.getRequestURI().getPath().startsWith("/api/control/")) {
+                control(exchange, exchange.getRequestURI().getPath().substring("/api/control/".length()));
+                return;
+            }
             if (!exchange.getRequestMethod().equals("GET")) {
                 send(exchange, 405, "text/plain", "method not allowed".getBytes(StandardCharsets.UTF_8), false);
                 return;
@@ -138,7 +142,135 @@ public final class ProfilerWeb {
         }
     }
 
+    private static void json(final HttpExchange exchange, final int code, final JsonObject body) throws IOException {
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        send(exchange, code, "application/json", body.toString().getBytes(StandardCharsets.UTF_8), false);
+    }
+
+    /** Starts or stops a recording. The token must come in the header: a link or a form on another site cannot send it. */
+    private static void control(final HttpExchange exchange, final String action) throws IOException {
+        final JsonObject body = new JsonObject();
+        if (exchange.getRequestHeaders().getFirst("X-Dream-Token") == null || !authorized(exchange)) {
+            body.addProperty("error", "invalid token");
+            json(exchange, 401, body);
+            return;
+        }
+        if (!GlobalSettings.INSTANCE.profilerWebControls) {
+            body.addProperty("error", "controls are off (profiler.web.controls)");
+            json(exchange, 403, body);
+            return;
+        }
+        if (!action.equals("start") && !action.equals("stop")) {
+            body.addProperty("error", "not found");
+            json(exchange, 404, body);
+            return;
+        }
+        final java.util.concurrent.CompletableFuture<String> result = new java.util.concurrent.CompletableFuture<>();
+        net.minecraft.server.MinecraftServer.getServer().execute(() -> { // sessions start and stop on the server thread
+            try {
+                result.complete(action.equals("start") ? (DreamProfiler.start("site", 0, null) ? "" : null) : DreamProfiler.stop());
+            } catch (final RuntimeException ex) {
+                result.completeExceptionally(ex);
+            }
+        });
+        try {
+            final String id = result.get(15, java.util.concurrent.TimeUnit.SECONDS);
+            body.addProperty("ok", id != null);
+            if (id != null && !id.isEmpty()) body.addProperty("id", id);
+            json(exchange, id != null ? 200 : 409, body);
+        } catch (final java.util.concurrent.TimeoutException ex) {
+            body.addProperty("error", "the server is busy; it will run when the current tick ends");
+            json(exchange, 503, body);
+        } catch (final InterruptedException | java.util.concurrent.ExecutionException ex) {
+            LOGGER.warn("Profiler viewer: could not {} a recording", action, ex);
+            body.addProperty("error", "failed, see the server log");
+            json(exchange, 500, body);
+        }
+    }
+
+    private static long query(final HttpExchange exchange, final String name, final long fallback) {
+        final String query = exchange.getRequestURI().getRawQuery();
+        if (query != null) for (final String part : query.split("&")) {
+            if (!part.startsWith(name + "=")) continue;
+            try {
+                return Long.parseLong(part.substring(name.length() + 1));
+            } catch (final NumberFormatException ex) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private static void live(final HttpExchange exchange) throws IOException {
+        final JsonObject body = new JsonObject();
+        final JsonArray columns = new JsonArray();
+        for (final String column : LiveStats.COLUMNS) columns.add(column);
+        body.add("columns", columns);
+        final JsonArray rows = new JsonArray();
+        final LiveStats live = DreamProfiler.live();
+        long seq = query(exchange, "after", 0);
+        if (live != null) {
+            for (final LiveStats.Row row : live.since(seq)) {
+                final JsonArray values = new JsonArray();
+                for (final double value : row.values()) values.add(Math.round(value * 1000) / 1000.0);
+                rows.add(values);
+                seq = row.seq();
+            }
+            body.addProperty("sinceTickMs", live.millisSinceTick());
+        }
+        body.add("rows", rows);
+        body.addProperty("seq", seq);
+        body.addProperty("loop", net.minecraft.server.MinecraftServer.currentTick);
+        body.addProperty("maxHeap", Runtime.getRuntime().maxMemory());
+        body.addProperty("controls", GlobalSettings.INSTANCE.profilerWebControls);
+        body.addProperty("history", GlobalSettings.INSTANCE.profilerHistoryEnabled);
+        final JsonObject running = running();
+        if (running != null) body.add("running", running);
+        final DreamProfiler.BlackBoxStatus box = DreamProfiler.blackBoxStatus();
+        if (box != null) {
+            final JsonObject state = new JsonObject();
+            state.addProperty("recordingLag", box.recordingLag());
+            state.addProperty("reports", box.reports());
+            state.addProperty("cooldownSeconds", box.cooldownSeconds());
+            body.add("blackBox", state);
+        }
+        json(exchange, 200, body);
+    }
+
+    private static @Nullable JsonObject running() {
+        final DreamProfiler.Status status = DreamProfiler.status();
+        if (status == null) return null;
+        final JsonObject live = new JsonObject();
+        live.addProperty("startedBy", status.startedBy());
+        live.addProperty("elapsedSeconds", status.elapsedSeconds());
+        live.addProperty("maxSeconds", status.maxSeconds());
+        live.addProperty("ticks", status.ticks());
+        live.addProperty("samples", status.samples());
+        return live;
+    }
+
+    private static void text(final HttpExchange exchange, final String text) throws IOException {
+        final java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.GZIPOutputStream gzip = new java.util.zip.GZIPOutputStream(bytes)) {
+            gzip.write(text.getBytes(StandardCharsets.UTF_8));
+        }
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        send(exchange, 200, "text/plain", bytes.toByteArray(), true);
+    }
+
     private static void api(final HttpExchange exchange, final String route) throws IOException {
+        if (route.equals("live")) {
+            live(exchange);
+            return;
+        }
+        if (route.equals("history/minutes")) {
+            text(exchange, History.minutes((int) Math.clamp(query(exchange, "days", 1), 1, 400)));
+            return;
+        }
+        if (route.equals("history/events")) {
+            text(exchange, History.events());
+            return;
+        }
         if (route.equals("reports")) {
             final JsonArray list = new JsonArray();
             for (final String id : DreamProfiler.reports()) {
@@ -149,16 +281,8 @@ public final class ProfilerWeb {
             }
             final JsonObject body = new JsonObject();
             body.add("reports", list);
-            final DreamProfiler.Status status = DreamProfiler.status();
-            if (status != null) {
-                final JsonObject live = new JsonObject();
-                live.addProperty("startedBy", status.startedBy());
-                live.addProperty("elapsedSeconds", status.elapsedSeconds());
-                live.addProperty("maxSeconds", status.maxSeconds());
-                live.addProperty("ticks", status.ticks());
-                live.addProperty("samples", status.samples());
-                body.add("running", live);
-            }
+            final JsonObject running = running();
+            if (running != null) body.add("running", running);
             send(exchange, 200, "application/json", body.toString().getBytes(StandardCharsets.UTF_8), false);
             return;
         }

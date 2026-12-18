@@ -376,6 +376,7 @@ final class BlackBox {
             final Path file = ReportWriter.write(s, DreamProfiler.FOLDER, id);
             LOGGER.info("Lag black box: {}; report {} written ({} KB)", describe(cause), file, Files.size(file) / 1024);
             DreamProfiler.prune();
+            DreamProfiler.lagReported(id, cause);
             if (GlobalSettings.INSTANCE.profilerBoxNotify) announce(id, cause);
         } catch (final InterruptedException ex) {
             Thread.currentThread().interrupt();

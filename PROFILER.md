@@ -1,7 +1,7 @@
 # Dream Profiler
 
-Profiler próprio do DreamServer (o Spark continua disponível). Fase 1: coleta, relatório e visualizador web
-servido pelo próprio servidor.
+Profiler próprio do DreamServer (o Spark continua disponível): coleta, relatórios, caixa-preta de lag, painel ao vivo e
+histórico, num site servido pelo próprio servidor.
 
 ## Uso
 ```yaml
@@ -84,6 +84,36 @@ overrides:
 - Leve: ticks, dados por segundo, GC, travas acima de 20 ms e amostras de CPU a cada 20 ms. Não mede alocação.
 - Durante uma gravação manual a caixa-preta não dispara por pico nem por TPS.
 - **Testado:** pico de 2,6 s, TPS em 1,3 e servidor congelado 11 s (relatório gravado com ele ainda preso).
+
+## Painel ao vivo, histórico e tendências (fase 5)
+```yaml
+overrides:
+  profiler:
+    web:
+      enabled: true
+      controls: true     # padrão false: botões de iniciar/parar gravação no site (quem tem o link pode usar)
+    history:
+      enabled: true      # padrão false
+      days: 30
+```
+- **Ao vivo** (`#/live`): TPS, MSPT, heap, CPU, jogadores, entidades e chunks a cada segundo (gráficos dos últimos
+  5 min), estado da gravação e da caixa-preta, últimos lags gravados. Mostra também servidor pausado, preso num tick
+  ou fora do ar. Só consulta o servidor com a página aberta e visível.
+- **Controles:** `POST /api/control/start|stop`, só com o token no cabeçalho `X-Dream-Token` (um link ou formulário de
+  outro site não consegue enviar) e com `controls: true`.
+- **Histórico** (`#/history/1|7|30`): uma linha por minuto em `profiler/history/<dia UTC>.csv` (cerca de 3 MB em 30
+  dias) e eventos em `events.jsonl`: início, desligamento, queda, plugins, configurações, template, versão, Java e lags
+  da caixa-preta, marcados nos gráficos. Uma linha cortada por uma queda não estraga as seguintes.
+- **Queda** = o servidor voltou sem ter sido desligado pelo `stop` (inclui fechar a janela ou faltar luz).
+- **Tendências** (`profiler-web/trends.js`):
+  - memória que só cresce dentro da mesma execução (mínimo de cada hora, 7 h ou mais);
+  - semana atual contra a anterior;
+  - lag no mesmo horário (3 dias ou mais);
+  - antes e depois de mudanças de plugin, configuração ou versão;
+  - quedas nos últimos 7 dias.
+  MSPT só é comparado entre momentos com o mesmo número de jogadores.
+- O custo no servidor não foi medido à parte: são somas por tick e uma contagem de entidades por segundo, com os
+  arquivos gravados por outra thread.
 
 ## Custo medido
 Fase 4, 2000 mobs + 50 cadeias de hoppers, seis rodadas alternando os três modos no mesmo servidor:

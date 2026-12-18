@@ -153,11 +153,27 @@ canvas.flame { width: 100%; display: block; cursor: pointer; border-radius: 6px;
 .ticks i.this { background: var(--danger); opacity: 1; }
 .ticks .limit { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--danger); opacity: .7; }
 
+/* pages, history */
+.main-nav { display: flex; gap: 4px; }
+.main-nav a { color: var(--muted); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+.main-nav a:hover { background: var(--raised); text-decoration: none; }
+.main-nav a[aria-current] { background: var(--raised); color: var(--text); font-weight: 600; }
+.toc a[aria-current] { border-color: var(--local-ink); font-weight: 600; }
+.hours { display: flex; align-items: stretch; gap: 3px; height: 190px; }
+.hours > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.hours i { display: block; background: var(--c2); border-radius: 3px 3px 0 0; }
+.hours span { height: 16px; font-size: 11px; color: var(--muted); text-align: center; border-top: 1px solid var(--line); }
+.hours > div { padding-bottom: 0; }
+#live-message { min-height: 18px; margin: 8px 0 0; }
+
 /* phones and small tablets */
 @media (max-width: 760px) {
   main { padding: 12px; }
   .top { padding: 8px 12px; gap: 10px; }
   .crumbs { display: none; }
+  .brand span:last-child { display: none; }
+  .main-nav { flex: 1; overflow-x: auto; }
+  .main-nav a { padding: 6px 8px; }
   .g2, .g4 { grid-template-columns: 1fr; }
   .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat .value { font-size: 19px; }

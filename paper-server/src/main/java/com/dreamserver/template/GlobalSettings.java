@@ -66,6 +66,12 @@ public final class GlobalSettings {
     public boolean profilerBoxNotify = true;
     @Setting(value = "profiler.web.enabled", description = "Dream Profiler: serve the report viewer from this server (needs a restart)", restart = true)
     public boolean profilerWebEnabled = false;
+    @Setting(value = "profiler.web.controls", description = "Dream Profiler: let the viewer start and stop recordings (anyone with the link can do it)")
+    public boolean profilerWebControls = false;
+    @Setting(value = "profiler.history.enabled", description = "Dream Profiler history: one summary per minute and a list of what changed (restarts, plugins, settings, lag) in profiler/history")
+    public boolean profilerHistoryEnabled = false;
+    @Setting(value = "profiler.history.days", description = "Dream Profiler history: days kept (older ones are deleted when the server starts)")
+    public int profilerHistoryDays = 30;
     @Setting(value = "profiler.web.bind", description = "Dream Profiler: address of the viewer; 127.0.0.1 = only this machine, 0.0.0.0 = everyone (links need the access token)", restart = true)
     public String profilerWebBind = "127.0.0.1";
     @Setting(value = "profiler.web.port", description = "Dream Profiler: port of the viewer", restart = true)

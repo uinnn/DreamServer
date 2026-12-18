@@ -2,6 +2,8 @@
 import { mountFlame, timeByOwner, childrenOf, dominantPath, LIBRARIES, ownerResolver } from "./flame.js";
 import { diagnose } from "./diagnose.js";
 import { renderTimings, bindTimings, hasTimings } from "./timings.js";
+import { mountLive } from "./live.js";
+import { renderHistory } from "./history.js";
 
 const $app = document.getElementById("app");
 const $crumbs = document.getElementById("crumbs");
@@ -29,12 +31,18 @@ function readToken() {
 }
 readToken();
 
-async function api(path) {
-  const res = await fetch("api/" + path, { headers: { "X-Dream-Token": readToken() } });
+async function request(path, method = "GET") {
+  const res = await fetch("api/" + path, { method, headers: { "X-Dream-Token": readToken() } });
   if (res.status === 401) throw new Error("Token inválido ou ausente. Abra o link gerado por /dream profiler open.");
-  if (!res.ok) throw new Error("Erro " + res.status + " ao carregar " + path);
-  return res.json();
+  if (!res.ok) {
+    const reason = { 403: "Os botões estão desligados: ligue profiler.web.controls no dream.yml.", 409: "Nada a fazer: a gravação já estava nesse estado.", 503: "O servidor está ocupado; o pedido roda quando o tick atual acabar." };
+    throw new Error((method === "POST" && reason[res.status]) || "Erro " + res.status + " ao carregar " + path);
+  }
+  return res;
 }
+const api = async (path) => (await request(path)).json();
+const apiText = async (path) => (await request(path)).text();
+const post = async (path) => (await request(path, "POST")).json();
 
 async function report(id) {
   if (!cache.has(id)) cache.set(id, api("reports/" + id));
@@ -42,18 +50,41 @@ async function report(id) {
 }
 
 let lastView = "";
+let livePage = null;
+let visit = 0; // changes on every navigation: a slow answer must not paint over the page opened after it
 window.addEventListener("hashchange", () => { readToken(); route(); });
 
 async function route() {
   const hash = location.hash.replace(/^#/, "").replace(/\?.*$/, "");
   const parts = hash.split("/").filter(Boolean);
+  const mine = ++visit;
+  const page = parts[0] === "live" ? "live" : parts[0] === "history" ? "history" : "reports";
+  document.querySelectorAll("#main-nav a").forEach((a) => (a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  if (page === "live" && livePage) { livePage.redraw(); return; }
+  if (livePage) { livePage.stop(); livePage = null; }
+  $tip.hidden = true;
   try {
+    if (page === "live") {
+      lastView = "live";
+      $crumbs.textContent = "";
+      livePage = mountLive($app, ui);
+      return;
+    }
+    if (page === "history") {
+      const days = [1, 7, 30].includes(+parts[1]) ? +parts[1] : 1;
+      $crumbs.textContent = "";
+      if (lastView !== "history") $app.innerHTML = `<p class="muted pad">Carregando histórico…</p>`;
+      lastView = "history";
+      await renderHistory($app, days, ui, () => mine === visit);
+      return;
+    }
     if (parts[0] === "r" && /^\d{8}-\d{6}(-auto)?$/.test(parts[1] || "")) {
       const id = parts[1];
       const view = parts[2] === "spike" ? "spike:" + id + ":" + parts[3] : "report:" + id;
       $crumbs.innerHTML = `<a href="#/">Relatórios</a> / <a href="#/r/${id}">${id}</a>${parts[2] === "spike" ? ` / pico do tick #${esc(parts[3])}` : ""}`;
       if (view !== lastView) $app.innerHTML = `<p class="muted pad">Carregando relatório ${id}…</p>`;
       const r = await report(id);
+      if (mine !== visit) return;
       if (parts[2] === "spike") renderSpike(r, +parts[3]);
       else if (view !== lastView || !document.getElementById("summary")) renderReport(r);
       lastView = view;
@@ -64,14 +95,15 @@ async function route() {
       $crumbs.innerHTML = `<a href="#/">Relatórios</a> / comparar`;
       $app.innerHTML = `<p class="muted pad">Carregando os dois relatórios…</p>`;
       const [a, b] = await Promise.all([report(parts[1]), report(parts[2])]);
-      renderCompare(a, b);
+      if (mine === visit) renderCompare(a, b);
     } else {
       lastView = "list";
-      $crumbs.textContent = "Relatórios";
-      renderList(await api("reports"));
+      $crumbs.textContent = "";
+      const data = await api("reports");
+      if (mine === visit) renderList(data);
     }
   } catch (e) {
-    $app.innerHTML = `<div class="card error">${esc(e.message)}</div>`;
+    if (mine === visit) $app.innerHTML = `<div class="card error">${esc(e.message)}</div>`;
   }
 }
 
@@ -515,6 +547,7 @@ function drawChart(svg, { x, series, opt }) {
   if (!x.length) { svg.outerHTML = `<p class="muted">Sem dados neste intervalo.</p>`; return; }
   const W = svg.clientWidth || 600, H = svg.clientHeight || 220, L = 52, R = 10, T = 10, B = 22;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const xfmt = opt.xfmt || ((v) => dur(v * 1000));
   const all = series.flatMap((s) => s.values).filter((v) => v != null);
   const min = opt.min ?? Math.min(0, ...all), max = opt.max ?? Math.max(1e-9, ...all, opt.threshold ?? 0) * 1.08;
   const x0 = x[0] ?? 0, x1 = x[x.length - 1] ?? 1;
@@ -526,7 +559,7 @@ function drawChart(svg, { x, series, opt }) {
     const v = min + ((max - min) * k) / 4, y = sy(v);
     out += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${esc(f(v))}</text>`;
   }
-  out += `</g><text x="${L}" y="${H - 4}">${esc(dur(x0 * 1000))}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${esc(dur(x1 * 1000))}</text>`;
+  out += `</g><text x="${L}" y="${H - 4}">${esc(xfmt(x0))}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${esc(xfmt(x1))}</text>`;
   if (opt.threshold != null) out += `<line x1="${L}" x2="${W - R}" y1="${sy(opt.threshold)}" y2="${sy(opt.threshold)}" stroke="${css("--danger")}" stroke-dasharray="4 4" opacity=".7"/>`;
   for (const m of opt.marks || []) {
     if (m.x < x0 || m.x > x1) continue;
@@ -534,13 +567,16 @@ function drawChart(svg, { x, series, opt }) {
   }
   for (const s of series) {
     const step = Math.max(1, Math.floor(x.length / (W - L - R)));
-    let d = "";
+    let d = "", pen = false;
     for (let k = 0; k < x.length; k += step) {
-      let v = s.values[k];
-      for (let j = k + 1; j < Math.min(x.length, k + step); j++) v = Math.max(v, s.values[j]);
-      d += (d ? "L" : "M") + sx(x[k]).toFixed(1) + " " + sy(v).toFixed(1);
+      let v = null; // keep the extreme of each pixel: the highest, or the lowest for TPS; null = gap in the line
+      for (let j = k; j < Math.min(x.length, k + step); j++) if (s.values[j] != null) v = v == null ? s.values[j] : opt.low ? Math.min(v, s.values[j]) : Math.max(v, s.values[j]);
+      if (v == null) { pen = false; continue; }
+      const p = sx(x[k]).toFixed(1) + " " + sy(Math.min(v, max)).toFixed(1);
+      d += pen ? "L" + p : `M${p}L${p}`; // a lone point still shows as a dot
+      pen = true;
     }
-    out += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.6" stroke-linejoin="round"/>`;
+    out += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
   out += `<line class="cursor" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="${css("--muted")}" opacity="0"/>`;
   svg.innerHTML = out;
@@ -553,7 +589,7 @@ function drawChart(svg, { x, series, opt }) {
     cursor.setAttribute("x1", sx(x[k])); cursor.setAttribute("x2", sx(x[k])); cursor.setAttribute("opacity", ".6");
     const marks = nearMark(k);
     svg.style.cursor = marks.some((m) => m.href) ? "pointer" : "";
-    $tip.innerHTML = `<b>${dur(x[k] * 1000)}</b>` + series.map((s) => `<div><span style="color:${s.color}">●</span> ${esc(s.name)}: <b>${esc(f(s.values[k]))}</b></div>`).join("")
+    $tip.innerHTML = `<b>${esc(xfmt(x[k]))}</b>` + series.map((s) => `<div><span style="color:${s.color}">●</span> ${esc(s.name)}: <b>${s.values[k] == null ? "sem dados" : esc(f(s.values[k]))}</b></div>`).join("")
       + marks.slice(0, 4).map((m) => `<div class="muted">${esc(m.label)}${m.href ? " · clique para abrir" : ""}</div>`).join("");
     $tip.hidden = false;
     $tip.style.left = Math.min(innerWidth - $tip.offsetWidth - 8, e.clientX + 14) + "px";
@@ -575,6 +611,14 @@ function histogram(micros) {
   }).join("")}</table>`;
 }
 
-let resizeTimer;
-window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { lastView = ""; route(); }, 250); });
+// what the live and history pages need from here
+const ui = { esc, fmt, pct, bytes, dur, css, level, card, stat, chart, bindCharts, drawChart, api, apiText, post, isAuto, idDate };
+
+let resizeTimer, lastWidth = innerWidth;
+window.addEventListener("resize", () => {
+  if (innerWidth === lastWidth) return; // phones resize the height when the address bar hides
+  lastWidth = innerWidth;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { lastView = ""; route(); }, 250);
+});
 route();

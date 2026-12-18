@@ -32,6 +32,47 @@ public final class DreamProfiler {
     private static volatile @Nullable BlackBox blackBox;
     /** Server stopping, or the black box failed: do not create another one. */
     private static volatile boolean blackBoxBlocked;
+    /** Per-second data for the live page and the history; only runs while one of them is on. */
+    private static volatile @Nullable LiveStats live;
+    private static volatile @Nullable History history;
+    private static @Nullable SecondSeries series;
+    private static boolean statsBlocked;
+
+    static @Nullable LiveStats live() {
+        return live;
+    }
+
+    static void lagReported(final String id, final BlackBox.Trigger cause) {
+        final net.minecraft.server.MinecraftServer server = net.minecraft.server.MinecraftServer.getServer();
+        server.execute(() -> { // the history may be closing: only the server thread touches it
+            final History current = history;
+            if (current != null) current.lag(id, cause);
+        });
+    }
+
+    private static void stats(final long tickStart, final long tickEnd) {
+        History current = history;
+        final boolean wanted = GlobalSettings.INSTANCE.profilerHistoryEnabled;
+        if (wanted != (current != null)) { // first tick, or dream.yml changed
+            if (current != null) current.close(false);
+            history = current = wanted ? new History() : null;
+        }
+        if (current == null && !ProfilerWeb.enabled()) {
+            series = null;
+            live = null;
+            return;
+        }
+        if (series == null) {
+            series = new SecondSeries(tickStart);
+            live = new LiveStats();
+        }
+        live.ticked(tickEnd);
+        if (current != null) current.tick(tickEnd - tickStart);
+        final double[] row = series.tick(tickStart, tickEnd);
+        if (row == null) return;
+        live.add(row);
+        if (current != null) current.second(row);
+    }
 
     /** The black box measures exactly for the rest of its window (server thread). */
     static void attach(final ServerTimings exact) {
@@ -114,6 +155,14 @@ public final class DreamProfiler {
             final String id = stop();
             final Consumer<String> listener = onAutoStop;
             if (listener != null && id != null) listener.accept(id);
+        }
+        if (!statsBlocked) {
+            try {
+                stats(tickStart, tickEnd);
+            } catch (final RuntimeException ex) { // never reaches the game
+                statsBlocked = true;
+                LOGGER.error("Live data and history turned off after an error", ex);
+            }
         }
         final boolean wanted = GlobalSettings.INSTANCE.profilerBoxEnabled && !blackBoxBlocked;
         BlackBox box = blackBox;
@@ -199,6 +248,10 @@ public final class DreamProfiler {
         final BlackBox box = blackBox;
         blackBox = null;
         if (box != null) box.close(true);
+        statsBlocked = true;
+        final History past = history;
+        history = null;
+        if (past != null) past.close(true);
         ProfilerWeb.stop();
     }
 
