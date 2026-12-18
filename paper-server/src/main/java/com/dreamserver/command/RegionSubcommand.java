@@ -19,7 +19,7 @@ import com.dreamserver.ui.Card;
 /** /dream region info|bench [chunks]|train [chunks] */
 final class RegionSubcommand {
 
-    static final List<String> ACTIONS = List.of("info", "bench", "iobench", "train");
+    static final List<String> ACTIONS = List.of("info", "bench", "iobench", "lucidbench", "train");
 
     private RegionSubcommand() {
     }
@@ -51,6 +51,7 @@ final class RegionSubcommand {
             }
             case "bench" -> bench(sender, amount);
             case "iobench" -> ioBench(sender, args.length > 2 ? parse(args[2], 3000) : 3000);
+            case "lucidbench" -> lucidBench(sender, args.length > 2 ? parse(args[2], 2000) : 2000);
             case "train" -> {
                 final List<Path> worlds = new ArrayList<>();
                 for (final World world : Bukkit.getWorlds()) worlds.add(world.getWorldFolder().toPath());
@@ -98,6 +99,41 @@ final class RegionSubcommand {
                 Card.error(sender, "Save/load benchmark failed: " + ex);
             }
         }, "DreamServer region IO benchmark");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void lucidBench(final CommandSender sender, final int amount) {
+        final List<Path> worlds = new ArrayList<>();
+        for (final World world : Bukkit.getWorlds()) worlds.add(world.getWorldFolder().toPath());
+        final net.minecraft.server.level.ServerLevel level = ((org.bukkit.craftbukkit.CraftWorld) Bukkit.getWorlds().get(0)).getHandle();
+        Card.line(sender, Card.DIM, "item/clock_00", "Lucid prototype: " + amount + " real chunks, NBT vs Lucid...");
+        final Thread thread = new Thread(() -> {
+            try {
+                final var tags = com.dreamserver.storage.RegionIoBenchmark.loadTags(worlds, amount).stream()
+                    .filter(t -> t.getStringOr("Status", t.getStringOr("status", "")).endsWith("full")).toList();
+                final var results = com.dreamserver.storage.LucidBenchmark.run(level, tags);
+                final var nbt = results.get(0);
+                final var lucid = results.get(1);
+                final Card card = Card.of(Card.STORAGE, "item/emerald", "Lucid prototype", tags.size() + " real chunks");
+                for (final var r : results) {
+                    card.section(r.name())
+                        .stat("Save (encode)", String.format(Locale.ROOT, "%.0f us/chunk", r.encodeUs()))
+                        .stat("Load (decode)", String.format(Locale.ROOT, "%.0f us/chunk", r.decodeUs()))
+                        .stat("Size raw", Card.bytes(r.rawBytes()))
+                        .stat("Size zstd 3", Card.bytes(r.zstdBytes()));
+                }
+                card.section("Lucid vs NBT")
+                    .stat("Save", String.format(Locale.ROOT, "%.1fx faster", nbt.encodeUs() / lucid.encodeUs()), Card.GOOD)
+                    .stat("Load", String.format(Locale.ROOT, "%.1fx faster", nbt.decodeUs() / lucid.decodeUs()), Card.GOOD)
+                    .statRaw("Disk (zstd)", delta(nbt.zstdBytes(), lucid.zstdBytes()));
+                card.note("Round trip verified: Lucid gives back the same chunk.");
+                card.send(sender);
+                Files.writeString(Path.of("lucid-bench.txt"), results.toString());
+            } catch (final Throwable ex) {
+                Card.error(sender, "Lucid benchmark failed: " + ex);
+            }
+        }, "DreamServer Lucid benchmark");
         thread.setDaemon(true);
         thread.start();
     }
