@@ -146,7 +146,7 @@ final class ModelSubcommand {
 
     private static void save(final CommandSender sender, final String name, final ServerLevel level, final BlockPos from, final BlockPos to, final boolean entities) {
         Card.line(sender, Card.DIM, "item/clock_00", "Saving " + name + "...");
-        Areas.save(name, level, from, to, entities, (model, error) -> {
+        Areas.save(name, level, from, to, entities, true, (model, error) -> {
             if (model == null) {
                 Card.error(sender, "Could not save " + name + ": " + error);
                 return;

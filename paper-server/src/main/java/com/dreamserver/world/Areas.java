@@ -22,8 +22,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -197,8 +199,8 @@ public final class Areas {
 
     // ------------------------------------------------------------------ making a model
 
-    /** Copies the box into a model called {@code name} and makes it an area with the same name; gives the model, or why not. */
-    public static void save(final String name, final ServerLevel level, final BlockPos from, final BlockPos to, final boolean entities, final BiConsumer<@Nullable AreaModel, @Nullable String> done) {
+    /** Copies the box into a model called {@code name} and, with {@code follow}, makes it an area with the same name; gives the model, or why not. */
+    public static void save(final String name, final ServerLevel level, final BlockPos from, final BlockPos to, final boolean entities, final boolean follow, final BiConsumer<@Nullable AreaModel, @Nullable String> done) {
         final BlockPos min = BlockPos.min(from, to), max = BlockPos.max(from, to);
         if (min.getY() < level.getMinY() || max.getY() > level.getMaxY()) {
             done.accept(null, "the height must be between " + level.getMinY() + " and " + level.getMaxY());
@@ -211,12 +213,12 @@ public final class Areas {
         final List<ChunkPos> chunks = chunks(min, max);
         CompletableFuture.allOf(chunks.stream().map(pos -> level.getWorld().getChunkAtAsync(pos.x(), pos.z())).toArray(CompletableFuture[]::new)).whenCompleteAsync((ignored, failure) -> {
             if (failure != null) done.accept(null, "a chunk could not be loaded");
-            else copy(name, level, min, max, chunks, entities, done);
+            else copy(name, level, min, max, chunks, entities, follow, done);
         }, level.getServer());
     }
 
     /** Copies everything in one tick, so that it all belongs together; the rest is done on another thread. */
-    private static void copy(final String name, final ServerLevel level, final BlockPos min, final BlockPos max, final List<ChunkPos> chunks, final boolean entities, final BiConsumer<@Nullable AreaModel, @Nullable String> done) {
+    private static void copy(final String name, final ServerLevel level, final BlockPos min, final BlockPos max, final List<ChunkPos> chunks, final boolean entities, final boolean follow, final BiConsumer<@Nullable AreaModel, @Nullable String> done) {
         final int sizeX = max.getX() - min.getX() + 1, sizeY = max.getY() - min.getY() + 1, sizeZ = max.getZ() - min.getZ() + 1, minY = level.getMinY();
         final Map<ChunkPos, LevelChunkSection[]> copies = new HashMap<>();
         final List<CompoundTag> blockEntities = new ArrayList<>(), saved = new ArrayList<>();
@@ -249,13 +251,19 @@ public final class Areas {
                     }
                 }
             }
+            model.origin = new AreaModel.Origin(min.getX(), min.getY(), min.getZ(), level.getWorld().getEnvironment().name(), minY);
+            copies.forEach((at, sections) -> {
+                for (int s = 0; s < sections.length; s++) {
+                    if (sections[s] != null) model.biomes.put(SectionPos.asLong(at.x(), s + (minY >> 4), at.z()), level.palettedContainerFactory().biomeContainerCodec().encodeStart(NbtOps.INSTANCE, sections[s].getBiomes()).getOrThrow());
+                }
+            });
             model.write(level.palettedContainerFactory(), file(name));
             return model;
         }, (model, error) -> {
             if (model != null) {
                 MODELS.put(name, model);
                 all().values().stream().filter(area -> area.model.equals(name)).forEach(area -> area.clean.clear());
-                put(name, name, level, min);
+                if (follow) put(name, name, level, min);
             }
             done.accept(model, error);
         });
@@ -301,9 +309,14 @@ public final class Areas {
     /** {@code now}: everything in one tick. {@code full}: also looks at chunks that seem unchanged. */
     public static void reset(final String name, final boolean now, final boolean full, final Consumer<Result> done, final Consumer<String> failed) {
         final Area area = all().get(name);
-        final ServerLevel level = area == null ? null : area.level();
+        if (area == null) failed.accept("there is no area called " + name);
+        else reset(area, name, now, full, done, failed);
+    }
+
+    public static void reset(final Area area, final String name, final boolean now, final boolean full, final Consumer<Result> done, final Consumer<String> failed) {
+        final ServerLevel level = area.level();
         if (level == null) {
-            failed.accept(area == null ? "there is no area called " + name : "the world " + area.world + " is not loaded");
+            failed.accept("the world " + area.world + " is not loaded");
             return;
         }
         if (QUEUE.stream().anyMatch(job -> job.area == area)) {
@@ -322,6 +335,10 @@ public final class Areas {
         final long deadline = System.nanoTime() + Math.max(1, GlobalSettings.INSTANCE.areasMsPerTick) * 1_000_000L;
         for (final var jobs = QUEUE.iterator(); jobs.hasNext(); ) {
             final Job job = jobs.next();
+            if (job.area.level() != job.level) { // the world is gone
+                jobs.remove();
+                continue;
+            }
             boolean finished = true;
             try {
                 finished = job.run(deadline);

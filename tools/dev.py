@@ -27,6 +27,11 @@ def classpath():
     return [str(ROOT / "run/libraries" / name) for name in names]
 
 
+def annotations():
+    """Only needed to compile, so not among the libraries of the server."""
+    return [str(p) for p in (Path.home() / ".gradle/caches/modules-2/files-2.1/org.jetbrains/annotations").rglob("annotations-*.jar") if "sources" not in p.name][:1]
+
+
 def compile_changed():
     since = BASE.stat().st_mtime
     changed = [str(p) for s in SOURCES for p in s.rglob("*.java") if p.stat().st_mtime > since]
@@ -35,7 +40,7 @@ def compile_changed():
     if changed:
         args = OUT.parent / "dev-args.txt"
         quote = lambda s: '"' + s.replace("\\", "/") + '"'
-        lines = ["-proc:none", "-nowarn", "-parameters", "-encoding", "UTF-8", "-implicit:none", "-d", quote(str(OUT)), "-cp", quote(os.pathsep.join([str(BASE), *classpath()])), *map(quote, changed)]
+        lines = ["-proc:none", "-nowarn", "-parameters", "-encoding", "UTF-8", "-implicit:none", "-d", quote(str(OUT)), "-cp", quote(os.pathsep.join([str(BASE), *classpath(), *annotations()])), *map(quote, changed)]
         args.write_text("\n".join(lines), encoding="utf-8")
         if subprocess.run([java("javac"), "@" + str(args)]).returncode:
             raise SystemExit("does not compile")

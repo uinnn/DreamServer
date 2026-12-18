@@ -38,3 +38,38 @@ Os arquivos ficam em `dream-models/`. Um modelo só abre na versão do Minecraft
 | Tudo apagado, `now` | 495 mil | 211 ms em 1 tick |
 
 O arquivo ficou com 94 KB. Depois do reset, cada jogador por perto ainda precisa receber os chunks alterados.
+
+# Cópias em memória
+
+Um mundo novo feito a partir de um modelo, que não grava chunks no disco. Cada cópia é independente: o que muda em uma não aparece nas outras
+nem no original. Serve para partidas, dungeons por grupo e para testar construções.
+
+```
+/dream instance create partida1 arena    # mundo novo a partir do modelo "arena"
+/dream instance visit partida1           # ir para lá; "leave" volta para onde você estava
+/dream instance reset partida1           # volta ao modelo (acrescente "now" para um tick só)
+/dream instance save partida1 arena2     # guarda como um modelo novo, no disco
+/dream instance remove partida1          # joga fora; quem estiver dentro volta
+/dream instance list                     # mundos, jogadores e memória
+```
+
+- **Some quando o servidor para ou cai.** Só `save` guarda no disco.
+- As coordenadas são as mesmas do original, com os mesmos biomas. Em volta do modelo não há nada (vazio).
+- O mundo se chama `dream_instance:<nome>`. O jogo cria uma pasta com um pequeno arquivo de configuração; ela é apagada ao remover o mundo
+  e, depois de uma queda, no início seguinte.
+- `reset` age só na área do modelo. O que foi construído em volta, no vazio, fica; para isso, remova e crie de novo.
+- Modelos salvos antes desta versão precisam de `/dream model update` uma vez.
+- Plugins que guardam dados por mundo (proteções, hologramas) não são copiados.
+
+## Medido
+Modelo de 122 × 121 × 128 (64 chunks), servidor de teste sem jogadores:
+
+| | |
+|---|---|
+| Criar uma cópia | 7 a 36 ms, no tick |
+| Remover uma cópia | 45 a 90 ms, no tick |
+| Cópia vazia | cerca de 1 MB |
+| Cópia com os 64 chunks carregados | cerca de 11 MB |
+| Cópia com os chunks já descarregados | 6 MB |
+
+Por enquanto, todo chunk visitado é guardado na memória da cópia, mesmo sem mudanças (com a luz já calculada).

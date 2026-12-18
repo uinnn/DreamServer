@@ -71,6 +71,7 @@ public final class ChunkJobs {
             Pregen.tick(server);
             if (!QUEUE.isEmpty()) run();
             Areas.tick();
+            Instances.tick();
         } catch (final RuntimeException ex) { // never stops the server
             broken = true;
             LOGGER.error("Chunk jobs (pre-generation, regeneration) turned off after an error", ex);

@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -28,6 +30,12 @@ public final class AreaModel {
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
     public final int sizeX, sizeY, sizeZ;
+    /** Where it was saved; null in files of the first version. */
+    public record Origin(int x, int y, int z, String environment, int minY) {
+    }
+
+    @Nullable Origin origin;
+    final Map<Long, Tag> biomes = new HashMap<>(); // by the section of the world they came from
     private final int sectionsX, sectionsZ;
     private final @Nullable PalettedContainer<BlockState>[] sections; // null: only air
     final List<CompoundTag> blockEntities;
@@ -140,6 +148,18 @@ public final class AreaModel {
         root.put("Sections", list);
         root.put("BlockEntities", list(this.blockEntities));
         if (this.entities != null) root.put("Entities", list(this.entities));
+        if (this.origin != null) {
+            root.putIntArray("Origin", new int[] {this.origin.x, this.origin.y, this.origin.z, this.origin.minY});
+            root.putString("Environment", this.origin.environment);
+        }
+        final ListTag biomes = new ListTag();
+        this.biomes.forEach((at, data) -> {
+            final CompoundTag biome = new CompoundTag();
+            biome.putLong("At", at);
+            biome.put("Data", data);
+            biomes.add(biome);
+        });
+        root.put("Biomes", biomes);
         Files.createDirectories(file.getParent());
         final Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
         NbtIo.writeCompressed(root, temporary);
@@ -155,6 +175,9 @@ public final class AreaModel {
         for (final CompoundTag section : compounds(root.getListOrEmpty("Sections"))) {
             model.sections[section.getIntOr("I", 0)] = factory.blockStatesContainerCodec().parse(NbtOps.INSTANCE, section.get("Blocks")).getOrThrow(IOException::new);
         }
+        final int[] origin = root.getIntArray("Origin").orElse(null);
+        if (origin != null) model.origin = new Origin(origin[0], origin[1], origin[2], root.getStringOr("Environment", "NORMAL"), origin[3]);
+        for (final CompoundTag biome : compounds(root.getListOrEmpty("Biomes"))) model.biomes.put(biome.getLongOr("At", 0), biome.get("Data"));
         return model;
     }
 
