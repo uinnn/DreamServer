@@ -1,11 +1,13 @@
 package com.dreamserver.template;
 
+import io.papermc.paper.configuration.type.number.IntOr;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 
 /**
  * Lets templates set any Paper configuration value:
@@ -142,7 +144,12 @@ public final class ConfigBridge {
 
     private static boolean isSupported(final Class<?> type) {
         return type.isPrimitive() || type == Boolean.class || type == Integer.class || type == Long.class || type == Double.class
-            || type == Float.class || type == String.class || type.isEnum();
+            || type == Float.class || type == String.class || type.isEnum()
+            || type == IntOr.Default.class || type == IntOr.Disabled.class;
+    }
+
+    private static int integer(final String text) {
+        return Integer.parseInt(text); // NumberFormatException is an IllegalArgumentException: reported as a wrong value
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -157,6 +164,9 @@ public final class ConfigBridge {
         if (type == double.class || type == Double.class) return value instanceof Number n ? n.doubleValue() : Double.parseDouble(text);
         if (type == float.class || type == Float.class) return value instanceof Number n ? n.floatValue() : Float.parseFloat(text);
         if (type == String.class) return text;
+        // "a number, or the word default / disabled"; a negative number means the word, as in Paper's files
+        if (type == IntOr.Default.class) return text.equalsIgnoreCase("default") || integer(text) < 0 ? IntOr.Default.USE_DEFAULT : new IntOr.Default(OptionalInt.of(integer(text)));
+        if (type == IntOr.Disabled.class) return text.equalsIgnoreCase("disabled") || integer(text) < 0 ? IntOr.Disabled.DISABLED : new IntOr.Disabled(OptionalInt.of(integer(text)));
         if (type.isEnum()) {
             for (final Object constant : type.getEnumConstants()) {
                 if (((Enum) constant).name().equalsIgnoreCase(text.replace('-', '_'))) return constant;
