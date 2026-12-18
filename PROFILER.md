@@ -14,6 +14,7 @@ overrides:
       port: 8770
 ```
 - `/dream profiler start [minutos]`, `stop`, `status`, `open` (link clicável para o relatório).
+- `/dream profiler memory [minutos]`: análise de memória (padrão 3 min), com uma pausa curta no começo e outra no fim.
 - Relatórios em `profiler/<id>.json.gz` (os 30 mais novos ficam; `profiler.keep-reports`).
 - O token de acesso fica em `profiler/.token`; apague o arquivo para gerar outro.
 
@@ -49,7 +50,7 @@ Ligada por padrão durante uma sessão (`profiler.instrument: true`); custo zero
   comandos...) até `profiler.stage-depth` níveis (padrão 7).
 - **Entidades e block entities:** tempo por tipo e por objeto, com coordenadas (top 150 por mundo) e botão que copia
   o `/tp`.
-- **Mapa de calor:** custo de tick por chunk (entidades + block entities), clique copia o `/tp`.
+- **Mapa:** custo por chunk pintado sobre o terreno real (fase 6).
 - **Plugins:** tempo exato de cada listener síncrono (plugin, evento, classe, prioridade, chamadas, pior chamada) e
   de cada tarefa síncrona do scheduler.
 - **Chunks:** ler do disco, interpretar o NBT, montar, copiar para salvar, gerar NBT, comprimir e gravar (média, pior e
@@ -115,7 +116,40 @@ overrides:
 - O custo no servidor não foi medido à parte: são somas por tick e uma contagem de entidades por segundo, com os
   arquivos gravados por outra thread.
 
+## Rede, IA, geração, memória e ajustes (fase 6)
+**O que passou a ser medido durante uma gravação:**
+- **Rede por jogador:** pacotes e bytes nos dois sentidos, por tipo de pacote, e ping médio e pior. Os tamanhos são os
+  do pacote antes da compressão. Conexões sem jogador (lista de servidores, login) aparecem juntas.
+- **IA dos mobs:** tempo de cada objetivo, comportamento e sensor por tipo de mob, separando "decidir" (verificar se
+  deve rodar) de "agir", e o cálculo de caminhos. Medida em metade dos ticks amostrados, por ser a medição mais cara. O
+  cálculo de caminhos acontece dentro das tarefas, então não é somado de novo.
+- **Geração de chunks:** cada etapa (estruturas, biomas, terreno, decoração, luz...) e quais chunks nasceram. O tempo
+  inclui esperar uma thread livre.
+- **Plugins fora da thread principal:** eventos e tarefas assíncronas (Bukkit e `AsyncScheduler`), com o tempo de CPU
+  separado do tempo de espera. Tarefas dos agendadores global e de entidade também contam.
+- **Terreno:** o servidor desenha os chunks carregados com as cores do item mapa, poucos por vez entre os ticks, depois
+  que a gravação acaba (até 4096 por mundo e 20 s). Um chunk descarregado antes do fim fica sem terreno.
+
+**Análise de memória** (`/dream profiler memory` ou o botão em Ao vivo): conta os objetos vivos de cada classe duas
+vezes e usa o `OldObjectSample` do JFR para achar quem segura os criados no intervalo, com o caminho de referências.
+Nunca roda sozinha: cada contagem pausa o servidor (0,9 e 1,8 s num heap de 3 GB com 1 GB vivo). O tamanho por plugin só
+conta as classes do próprio plugin. Vazamentos lentos pedem mais minutos.
+
+**Ajustes pelo site** (`profiler.web.edit: true`, padrão false): o diagnóstico sugere configurações com botão de
+aplicar, e a página Ajustes mostra todas com o valor atual. Regras do servidor (`SiteTuning.java`):
+- só as 32 configurações de desempenho listadas, só com valores válidos; nada de armazenamento nem do próprio site;
+- vão para `overrides` no dream.yml e valem na hora; se o servidor não aceitar o valor, o anterior volta;
+- toda mudança fica em `profiler/tuning.json` e pode ser desfeita, a não ser que alguém tenha mexido nela depois.
+
+**Site:** cada assunto tem sua aba (menu lateral no computador, faixa no celular). Busca em todo o relatório com `/`,
+cursor sincronizado entre os gráficos, nota de saúde (100 menos 18 por problema grave e 7 por aviso), "marcar como
+visto" (guardado no navegador) e resumo para colar no chat. Arquivos: `report.js` (abas), `map.js`, `charts.js`,
+`memory.js`, `compare.js`, `tuning.js`, `net.js`, `util.js`.
+
 ## Custo medido
+**Fase 6**, com todas as medições novas, 2000 mobs + 50 cadeias de hoppers, carga estável, oito rodadas alternadas:
+desligado 7,00 ms, gravando 7,16 ms: **+2,3% ± 1,2** (cerca de 0,16 ms por tick). Nada quando não grava.
+
 Fase 4, 2000 mobs + 50 cadeias de hoppers, seis rodadas alternando os três modos no mesmo servidor:
 desligado 9,6 ms, caixa-preta 9,0 ms (−5% ± 3,5), gravação manual 9,7 ms (0% ± 2,6). **O custo ficou abaixo do ruído
 do teste (cerca de 3%)**; não dá para afirmar um número menor. A carga caiu quase pela metade no meio do teste (itens

@@ -53,6 +53,8 @@ class CraftAsyncTask extends CraftTask {
                 });
         }
         Throwable thrown = null;
+        final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
+        final long dreamCpu = dreamStart == 0L ? 0L : com.dreamserver.profiler.DreamProfiler.threadCpu(); // DreamServer - profiler
         try {
             super.run();
         } catch (final Throwable t) {
@@ -65,6 +67,7 @@ class CraftAsyncTask extends CraftTask {
                         this.getTaskId()),
                     thrown);
         } finally {
+            com.dreamserver.profiler.DreamProfiler.asyncTaskEnd(this.getOwner(), this.getTaskClass(), dreamStart, dreamCpu); // DreamServer - profiler
             // Cleanup is important for any async task, otherwise ghost tasks are everywhere
             synchronized (this.workers) {
                 try {

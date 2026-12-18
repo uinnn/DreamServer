@@ -57,6 +57,7 @@ final class ProfilerSession {
     volatile String stopReason;
     /** Exact server timings (null when profiler.instrument is off). */
     @Nullable ServerTimings timings;
+    @Nullable TerrainRenderer terrain;
     /** Why the black box wrote this report (null for sessions started by hand). */
     BlackBox.@Nullable Trigger trigger;
 
@@ -239,6 +240,7 @@ final class ProfilerSession {
                 this.gcPauseThisSecond = 0;
             }
             this.seconds.add(row);
+            if (this.timings != null) this.timings.network.second();
         }
         return tickEnd - this.startNanos >= this.maxNanos;
     }

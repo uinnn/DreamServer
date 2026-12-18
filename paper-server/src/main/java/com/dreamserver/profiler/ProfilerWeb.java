@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
 public final class ProfilerWeb {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("DreamProfiler");
-    private static final Pattern REPORT_ID = Pattern.compile("[0-9]{8}-[0-9]{6}(-auto)?");
+    private static final Pattern REPORT_ID = Pattern.compile("[0-9]{8}-[0-9]{6}(-auto|-mem)?");
     private static final Pattern STATIC = Pattern.compile("[a-zA-Z0-9_\\-]+(/[a-zA-Z0-9_\\-]+)*\\.(html|js|css|svg|png|woff2|json)");
     private static @Nullable HttpServer server;
     private static String token = "";
@@ -155,12 +155,17 @@ public final class ProfilerWeb {
             json(exchange, 401, body);
             return;
         }
-        if (!GlobalSettings.INSTANCE.profilerWebControls) {
-            body.addProperty("error", "controls are off (profiler.web.controls)");
+        final boolean edit = action.equals("set") || action.equals("undo");
+        if (edit ? !GlobalSettings.INSTANCE.profilerWebEdit : !GlobalSettings.INSTANCE.profilerWebControls) {
+            body.addProperty("error", edit ? "editing is off (profiler.web.edit)" : "controls are off (profiler.web.controls)");
             json(exchange, 403, body);
             return;
         }
-        if (!action.equals("start") && !action.equals("stop")) {
+        if (edit) {
+            tune(exchange, action);
+            return;
+        }
+        if (!action.equals("start") && !action.equals("stop") && !action.equals("memory")) {
             body.addProperty("error", "not found");
             json(exchange, 404, body);
             return;
@@ -168,7 +173,11 @@ public final class ProfilerWeb {
         final java.util.concurrent.CompletableFuture<String> result = new java.util.concurrent.CompletableFuture<>();
         net.minecraft.server.MinecraftServer.getServer().execute(() -> { // sessions start and stop on the server thread
             try {
-                result.complete(action.equals("start") ? (DreamProfiler.start("site", 0, null) ? "" : null) : DreamProfiler.stop());
+                result.complete(switch (action) {
+                    case "start" -> DreamProfiler.start("site", 0, null) ? "" : null;
+                    case "memory" -> MemoryAnalyzer.start("site", 3, id -> { }) ? "" : null;
+                    default -> DreamProfiler.stop();
+                });
             } catch (final RuntimeException ex) {
                 result.completeExceptionally(ex);
             }
@@ -186,6 +195,56 @@ public final class ProfilerWeb {
             body.addProperty("error", "failed, see the server log");
             json(exchange, 500, body);
         }
+    }
+
+    private interface ServerJob {
+        JsonObject run() throws SiteTuning.Refused, IOException;
+    }
+
+    /** Runs a job on the server thread and sends its answer; a refused change is a normal answer (422). */
+    private static void onServer(final HttpExchange exchange, final ServerJob job) throws IOException {
+        final java.util.concurrent.CompletableFuture<JsonObject> result = new java.util.concurrent.CompletableFuture<>();
+        net.minecraft.server.MinecraftServer.getServer().execute(() -> {
+            try {
+                result.complete(job.run());
+            } catch (final SiteTuning.Refused | IOException | RuntimeException ex) {
+                result.completeExceptionally(ex);
+            }
+        });
+        final JsonObject error = new JsonObject();
+        try {
+            json(exchange, 200, result.get(20, java.util.concurrent.TimeUnit.SECONDS));
+            return;
+        } catch (final java.util.concurrent.TimeoutException | InterruptedException ex) {
+            error.addProperty("error", "O servidor está ocupado. O pedido ainda pode ser aplicado quando o tick atual acabar.");
+            json(exchange, 503, error);
+        } catch (final java.util.concurrent.ExecutionException ex) {
+            if (ex.getCause() instanceof SiteTuning.Refused) {
+                error.addProperty("error", ex.getCause().getMessage());
+                json(exchange, 422, error);
+                return;
+            }
+            LOGGER.warn("Profiler viewer: request failed", ex.getCause());
+            error.addProperty("error", "Falhou; veja o log do servidor");
+            json(exchange, 500, error);
+        }
+    }
+
+    private static void tune(final HttpExchange exchange, final String action) throws IOException {
+        final byte[] raw = exchange.getRequestBody().readNBytes(4096);
+        final String first;
+        final String value;
+        try {
+            final JsonObject request = com.google.gson.JsonParser.parseString(new String(raw, StandardCharsets.UTF_8)).getAsJsonObject();
+            first = request.get(action.equals("set") ? "key" : "id").getAsString();
+            value = !request.has("value") || request.get("value").isJsonNull() ? null : request.get("value").getAsString();
+        } catch (final RuntimeException ex) {
+            final JsonObject error = new JsonObject();
+            error.addProperty("error", "pedido inválido");
+            json(exchange, 400, error);
+            return;
+        }
+        onServer(exchange, () -> action.equals("set") ? SiteTuning.set(first, value) : SiteTuning.undo(first));
     }
 
     private static long query(final HttpExchange exchange, final String name, final long fallback) {
@@ -226,6 +285,13 @@ public final class ProfilerWeb {
         body.addProperty("history", GlobalSettings.INSTANCE.profilerHistoryEnabled);
         final JsonObject running = running();
         if (running != null) body.add("running", running);
+        final MemoryAnalyzer.Status memory = MemoryAnalyzer.status();
+        if (memory != null) {
+            final JsonObject state = new JsonObject();
+            state.addProperty("elapsedSeconds", memory.elapsedSeconds());
+            state.addProperty("totalSeconds", memory.totalSeconds());
+            body.add("memory", state);
+        }
         final DreamProfiler.BlackBoxStatus box = DreamProfiler.blackBoxStatus();
         if (box != null) {
             final JsonObject state = new JsonObject();
@@ -261,6 +327,14 @@ public final class ProfilerWeb {
     private static void api(final HttpExchange exchange, final String route) throws IOException {
         if (route.equals("live")) {
             live(exchange);
+            return;
+        }
+        if (route.equals("tuning")) {
+            onServer(exchange, () -> {
+                final JsonObject body = SiteTuning.describe();
+                body.addProperty("edit", GlobalSettings.INSTANCE.profilerWebEdit);
+                return body;
+            });
             return;
         }
         if (route.equals("history/minutes")) {

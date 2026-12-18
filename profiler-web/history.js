@@ -1,4 +1,7 @@
 // History page: minutes and events kept by the server (profiler.history), with trend diagnostics.
+import { esc, fmt, pct, css, card, stat, level } from "./util.js";
+import { line, columns } from "./charts.js";
+import { api, apiText } from "./net.js";
 import { parseMinutes, parseEvents, trends, describeEvent, isLag } from "./trends.js";
 
 const RANGES = [["1", "24 horas"], ["7", "7 dias"], ["30", "30 dias"]];
@@ -21,8 +24,8 @@ export function buckets(minutes, from, to) {
   return { points: out, size };
 }
 
-export async function renderHistory($app, days, ui, alive) {
-  const { esc, fmt, pct, css, card, stat, level, chart, bindCharts, apiText, api } = ui;
+export async function renderHistory($app, days, alive) {
+  const later = [], chart = (x, series, opt) => { const id = "h" + later.length; later.push(() => line(document.getElementById(id), x, series, { ...opt, group: "history", legend: true })); return `<div id="${id}"></div>`; };
   // trends need two weeks even when the charts show one day
   const [minutesText, eventsText, live] = await Promise.all([apiText("history/minutes?days=" + Math.max(14, days)), apiText("history/events"), api("live?after=999999999999")]);
   if (!alive()) return;
@@ -55,8 +58,7 @@ export async function renderHistory($app, days, ui, alive) {
   const hours = Array.from({ length: 24 }, () => [0, 0]);
   for (const m of shown) { const h = hours[new Date(m.t).getHours()]; h[0]++; if (isLag(m)) h[1]++; }
   const top = Math.max(0.0001, ...hours.map(([n, l]) => (n ? l / n : 0)));
-  const byHour = lagMinutes ? `<div class="hours">${hours.map(([n, l], h) => `<div title="${h}h: ${n ? `${pct(l / n)} dos minutos com lag (${l} de ${n})` : "sem dados"}"><i style="height:${n ? Math.max(l ? 3 : 0, (l / n / top) * 100) : 0}%"></i><span>${h % 3 ? "" : h}</span></div>`).join("")}</div>
-    <p class="muted small">Parte dos minutos com lag em cada hora do dia, no horário deste computador. Maior barra: ${pct(top)}.</p>` : "<p class='muted'>Nenhum minuto com lag neste período.</p>";
+  const byHour = lagMinutes ? `<div id="h-hours"></div><p class="muted small">Parte dos minutos com lag em cada hora do dia, no horário deste computador. Maior barra: ${pct(top)}.</p>` : "<p class='muted none'>Nenhum minuto com lag neste período.</p>";
 
   $app.innerHTML = head + off + `
     <section class="block"><h1>Tendências</h1>${found.length ? `<div class="findings">${found.map((f) => `<div class="finding ${f.level}"><span class="dot" aria-hidden="true">${icon[f.level]}</span><div>
@@ -78,5 +80,6 @@ export async function renderHistory($app, days, ui, alive) {
     </div><p class="muted small">Linhas verticais: reinícios (cinza), mudanças de plugin ou configuração (azul), lags e quedas (vermelho). Clique num lag para abrir o relatório.</p></section>
     <section class="block"><h1>O que aconteceu</h1>${card("Eventos", visible.length ? `<div class="scroll"><table><tr><th>Quando</th><th>Evento</th></tr>${[...visible].reverse().slice(0, 300).map((e) =>
       `<tr><td style="white-space:nowrap">${new Date(e.t).toLocaleString("pt-BR")}</td><td class="name">${e.kind === "lag" ? `<a href="#/r/${esc(e.report)}">${esc(describeEvent(e))}</a>` : e.kind === "crash" ? `<span class="pill bad">queda</span> ${esc(describeEvent(e))}` : esc(describeEvent(e))}</td></tr>`).join("")}</table></div>` : "<p class='muted'>Nenhum evento neste período.</p>", `${visible.length} eventos`)}</section>`;
-  bindCharts();
+  later.forEach((f) => f());
+  if (lagMinutes) columns(document.getElementById("h-hours"), hours.map(([n, l], h) => ({ label: h % 3 ? "" : h + "h", name: h + "h", value: n ? l / n : 0, tip: n ? `${l} de ${n} minutos` : "sem dados", color: css("--c2") })), { format: pct });
 }

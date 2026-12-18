@@ -242,6 +242,7 @@ final class BlackBox {
             }
         }
 
+        if (row != null && this.timings != null) this.timings.network.second();
         final GlobalSettings s = GlobalSettings.INSTANCE;
         final Trigger current = this.trigger;
         if (current != null) {
@@ -373,6 +374,7 @@ final class BlackBox {
                 row[0] = (row[0] - start) / 1e9;
                 s.seconds.add(row);
             }
+            if (exact != null && !DreamProfiler.stopping) s.terrain = TerrainRenderer.render(exact);
             final Path file = ReportWriter.write(s, DreamProfiler.FOLDER, id);
             LOGGER.info("Lag black box: {}; report {} written ({} KB)", describe(cause), file, Files.size(file) / 1024);
             DreamProfiler.prune();

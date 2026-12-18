@@ -58,6 +58,30 @@ final class ServerTimings {
 
     static final class ChunkStat {
         long entityNanos, blockNanos, entityTicks, blockTicks;
+        /** EntityType or BlockEntityType -> {nanos, calls}: what makes the chunk expensive. */
+        final Map<Object, long[]> types = new IdentityHashMap<>(4);
+
+        long total() {
+            return this.entityNanos + this.blockNanos;
+        }
+
+        private void type(final Object type, final Stat stat) {
+            final long[] sum = this.types.computeIfAbsent(type, k -> new long[2]);
+            sum[0] += stat.nanos;
+            sum[1] += stat.calls;
+        }
+    }
+
+    /** One AI task of one kind of mob: deciding whether to run (check) and running. */
+    static final class AiStat {
+        final String kind;
+        final Class<?> type;
+        long checkNanos, checks, runNanos, runs, max;
+
+        AiStat(final String kind, final Class<?> type) {
+            this.kind = kind;
+            this.type = type;
+        }
     }
 
     static final class WorldTimings {
@@ -80,6 +104,7 @@ final class ServerTimings {
 
     static final class TaskStat extends Stat {
         final String plugin, task;
+        long cpuNanos; // async tasks: time actually computing, not waiting
 
         TaskStat(final String plugin, final String task) {
             this.plugin = plugin;
@@ -89,7 +114,15 @@ final class ServerTimings {
 
     // keyed by (listener object, event class): one listener object can handle several events
     final Map<Object, Map<Class<?>, ListenerStat>> listeners = new IdentityHashMap<>();
-    final Map<Object, TaskStat> tasks = new IdentityHashMap<>();
+    // by plugin and class: one-shot tasks are a new object every time
+    final Map<Object, Map<Object, TaskStat>> tasks = new IdentityHashMap<>();
+    final Map<Object, Map<Class<?>, ListenerStat>> asyncListeners = new IdentityHashMap<>(); // guarded by itself
+    final Map<Object, Map<Object, TaskStat>> asyncTasks = new IdentityHashMap<>(); // guarded by itself
+    /** Mob type -> AI task class -> time; measured on every second sampled tick, because it costs the most. */
+    final Map<Object, Map<Class<?>, AiStat>> ai = new IdentityHashMap<>();
+    final Map<String, Stat> generation = new java.util.LinkedHashMap<>(); // guarded by itself, like newChunks
+    final Map<ServerLevel, it.unimi.dsi.fastutil.longs.LongOpenHashSet> newChunks = new IdentityHashMap<>();
+    final NetworkStats network = new NetworkStats();
     final Map<String, Stat> chunkIo = new java.util.LinkedHashMap<>();
 
     /** Exact timings are taken on one tick in {@link #every}; chunk IO (other threads) is always timed. */
@@ -97,7 +130,11 @@ final class ServerTimings {
     final Thread mainThread = Thread.currentThread();
     boolean sampleThisTick;
     long sampledTicks;
+    long aiTicks;
     private long tickCounter;
+    private boolean aiThisTick;
+    /** AI tasks of the mob being ticked right now; null when AI is not measured. */
+    @org.jspecify.annotations.Nullable Map<Class<?>, AiStat> currentAi;
 
     ServerTimings(final int stageDepth, final int every) {
         this.stages = new StageProfiler(stageDepth);
@@ -125,8 +162,11 @@ final class ServerTimings {
             if (this.stagesOpen) this.stages.close();
             this.stagesOpen = false;
             this.sampledTicks++;
+            if (this.aiThisTick) this.aiTicks++;
         }
+        this.currentAi = null;
         this.sampleThisTick = ++this.tickCounter % this.every == 0;
+        this.aiThisTick = this.sampleThisTick && (this.sampledTicks & 1) == 0;
     }
 
     private @org.jspecify.annotations.Nullable ServerLevel lastLevel;
@@ -146,6 +186,35 @@ final class ServerTimings {
 
     private static long chunkKey(final int blockX, final int blockZ) {
         return ((long) (blockZ >> 4) << 32) | ((blockX >> 4) & 0xFFFFFFFFL);
+    }
+
+    void beginEntity(final Entity entity) {
+        this.currentAi = this.aiThisTick && entity instanceof net.minecraft.world.entity.Mob
+            ? this.ai.computeIfAbsent(entity.getType(), k -> new IdentityHashMap<>()) : null;
+    }
+
+    void ai(final Map<Class<?>, AiStat> tasks, final String kind, final Class<?> type, final boolean check, final long dt) {
+        AiStat stat = tasks.get(type);
+        if (stat == null) tasks.put(type, stat = new AiStat(kind, type));
+        if (check) {
+            stat.checkNanos += dt;
+            stat.checks++;
+        } else {
+            stat.runNanos += dt;
+            stat.runs++;
+        }
+        if (dt > stat.max) stat.max = dt;
+    }
+
+    void chunkStep(final ServerLevel level, final net.minecraft.world.level.ChunkPos pos, final String name, final long dt) {
+        final String step = name.startsWith("minecraft:") ? name.substring("minecraft:".length()) : name;
+        synchronized (this.generation) {
+            this.generation.computeIfAbsent(step, k -> new Stat()).add(dt);
+            if (step.equals("terrain")) { // the step that creates the terrain
+                final var set = this.newChunks.computeIfAbsent(level, k -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet());
+                if (set.size() < MAX_TRACKED) set.add(((long) pos.z() << 32) | (pos.x() & 0xFFFFFFFFL));
+            }
+        }
     }
 
     /** Hot path: one hash lookup per entity tick (type stat and chunk come from the entity's own record). */
@@ -196,18 +265,30 @@ final class ServerTimings {
             final ChunkStat c = out.computeIfAbsent(chunkKey((int) Math.floor(e.x), (int) Math.floor(e.z)), k -> new ChunkStat());
             c.entityNanos += e.nanos;
             c.entityTicks += e.calls;
+            c.type(e.type, e);
         }
         for (final Long2ObjectMap.Entry<BlockStat> e : w.blocks.long2ObjectEntrySet()) {
             final net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.of(e.getLongKey());
             final ChunkStat c = out.computeIfAbsent(chunkKey(pos.getX(), pos.getZ()), k -> new ChunkStat());
             c.blockNanos += e.getValue().nanos;
             c.blockTicks += e.getValue().calls;
+            c.type(e.getValue().type, e.getValue());
         }
         return out;
     }
 
     void listener(final org.bukkit.plugin.RegisteredListener registration, final org.bukkit.event.Event event, final long dt) {
-        final Map<Class<?>, ListenerStat> byEvent = this.listeners.computeIfAbsent(registration, k -> new IdentityHashMap<>(4));
+        if (!event.isAsynchronous()) {
+            listener(this.listeners, registration, event, dt);
+            return;
+        }
+        synchronized (this.asyncListeners) {
+            listener(this.asyncListeners, registration, event, dt);
+        }
+    }
+
+    private static void listener(final Map<Object, Map<Class<?>, ListenerStat>> map, final org.bukkit.plugin.RegisteredListener registration, final org.bukkit.event.Event event, final long dt) {
+        final Map<Class<?>, ListenerStat> byEvent = map.computeIfAbsent(registration, k -> new IdentityHashMap<>(4));
         ListenerStat stat = byEvent.get(event.getClass());
         if (stat == null) {
             byEvent.put(event.getClass(), stat = new ListenerStat(registration.getPlugin().getName(), event.getEventName(),
@@ -216,10 +297,21 @@ final class ServerTimings {
         stat.add(dt);
     }
 
-    void task(final org.bukkit.plugin.Plugin owner, final Object task, final String taskClass, final long dt) {
-        TaskStat stat = this.tasks.get(task);
-        if (stat == null) this.tasks.put(task, stat = new TaskStat(owner == null ? "?" : owner.getName(), taskClass));
-        stat.add(dt);
+    void task(final org.bukkit.plugin.Plugin owner, final Object taskClass, final long dt) {
+        task(this.tasks, owner, taskClass).add(dt);
+    }
+
+    void asyncTask(final org.bukkit.plugin.Plugin owner, final Object taskClass, final long dt, final long cpu) {
+        synchronized (this.asyncTasks) {
+            final TaskStat stat = task(this.asyncTasks, owner, taskClass);
+            stat.add(dt);
+            stat.cpuNanos += cpu;
+        }
+    }
+
+    private static TaskStat task(final Map<Object, Map<Object, TaskStat>> map, final org.bukkit.plugin.Plugin owner, final Object taskClass) {
+        return map.computeIfAbsent(owner, k -> new IdentityHashMap<>()).computeIfAbsent(taskClass,
+            k -> new TaskStat(owner.getName(), k instanceof Class<?> type ? type.getName().replaceAll("/0x[0-9a-f]+$", "") : "?"));
     }
 
     synchronized void chunkIo(final String kind, final long dt) {

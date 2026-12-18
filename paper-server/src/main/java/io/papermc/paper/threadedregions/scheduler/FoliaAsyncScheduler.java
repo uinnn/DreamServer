@@ -213,7 +213,11 @@ public final class FoliaAsyncScheduler implements AsyncScheduler {
             }
 
             try {
+                final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
+                final long dreamCpu = dreamStart == 0L ? 0L : com.dreamserver.profiler.DreamProfiler.threadCpu(); // DreamServer - profiler
+                try { // DreamServer - profiler
                 this.run.accept(this);
+                } finally { com.dreamserver.profiler.DreamProfiler.asyncTaskEnd(this.plugin, this.run.getClass(), dreamStart, dreamCpu); } // DreamServer - profiler
             } catch (final Throwable throwable) {
                 this.plugin.getLogger().log(Level.WARNING, "Async task for " + this.plugin.getDescription().getFullName() + " generated an exception", throwable);
             } finally {

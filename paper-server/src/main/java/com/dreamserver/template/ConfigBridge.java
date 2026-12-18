@@ -67,6 +67,16 @@ public final class ConfigBridge {
         }
     }
 
+    /** Current value of an option, or null when this version of Paper does not have it. */
+    public static synchronized Object read(final Object root, final String path) {
+        final Target target = resolve(root, path, null);
+        try {
+            return target == null ? null : target.field().get(target.holder());
+        } catch (final ReflectiveOperationException ex) {
+            return null;
+        }
+    }
+
     private interface Reporter {
         void report(String message);
     }

@@ -92,10 +92,59 @@ public final class DreamProfiler {
         return System.nanoTime();
     }
 
+    /** {@link #start()} for an entity: also remembers whose AI runs next. */
+    public static long entityStart(final net.minecraft.world.entity.Entity entity) {
+        final ServerTimings t = timings;
+        if (t == null || !t.sampleThisTick) return 0L;
+        t.beginEntity(entity);
+        return System.nanoTime();
+    }
+
+    /** Start of an AI task of the mob being ticked; 0 when AI is not measured. */
+    public static long aiStart() {
+        final ServerTimings t = timings;
+        return t == null || t.currentAi == null ? 0L : System.nanoTime();
+    }
+
+    /** {@code check}: the task was only deciding whether to run. */
+    public static void aiEnd(final String kind, final Class<?> type, final boolean check, final long start) {
+        if (start == 0L) return;
+        final ServerTimings t = timings;
+        if (t == null) return;
+        final var tasks = t.currentAi;
+        if (tasks != null) try { t.ai(tasks, kind, type, check, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
+    /** A generation step of a chunk finished (any thread); the time includes waiting for a free worker. */
+    public static void chunkStepEnd(final net.minecraft.server.level.ServerLevel level, final net.minecraft.world.level.ChunkPos pos, final String step, final long start) {
+        if (start == 0L) return;
+        final ServerTimings t = timings;
+        if (t != null) try { t.chunkStep(level, pos, step, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
+    /** Network threads: a packet was encoded or decoded. */
+    public static void packet(final io.netty.channel.Channel channel, final net.minecraft.network.protocol.PacketType<?> type, final int size, final boolean sent) {
+        final ServerTimings t = timings;
+        if (t != null) try { t.network.packet(channel, type, size, sent); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
+    private static final java.lang.management.ThreadMXBean THREADS = java.lang.management.ManagementFactory.getThreadMXBean();
+
+    /** CPU time of the current thread; 0 when the JVM cannot tell. */
+    public static long threadCpu() {
+        return THREADS.isCurrentThreadCpuTimeSupported() ? Math.max(0, THREADS.getCurrentThreadCpuTime()) : 0L;
+    }
+
+    public static void asyncTaskEnd(final org.bukkit.plugin.Plugin owner, final @Nullable Class<?> taskClass, final long start, final long cpuStart) {
+        if (start == 0L) return;
+        final ServerTimings t = timings;
+        if (t != null) try { t.asyncTask(owner, taskClass == null ? "?" : taskClass, System.nanoTime() - start, Math.max(0, threadCpu() - cpuStart)); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
     public static void entityEnd(final net.minecraft.world.entity.Entity entity, final long start) {
         if (start == 0L) return;
         final ServerTimings t = timings;
-        if (t != null) try { t.entity(entity, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+        if (t != null) try { t.currentAi = null; t.entity(entity, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
     }
 
     public static void blockEntityEnd(final net.minecraft.world.level.block.entity.BlockEntity blockEntity, final long start) {
@@ -105,15 +154,15 @@ public final class DreamProfiler {
     }
 
     public static void listenerEnd(final org.bukkit.plugin.RegisteredListener listener, final org.bukkit.event.Event event, final long start) {
-        if (start == 0L || event.isAsynchronous()) return; // async events run on other threads: the main thread is what matters
+        if (start == 0L) return;
         final ServerTimings t = timings;
         if (t != null) try { t.listener(listener, event, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
     }
 
-    public static void taskEnd(final org.bukkit.plugin.Plugin owner, final Object task, final @Nullable Class<?> taskClass, final long start) {
+    public static void taskEnd(final org.bukkit.plugin.Plugin owner, final @Nullable Class<?> taskClass, final long start) {
         if (start == 0L) return;
         final ServerTimings t = timings;
-        if (t != null) try { t.task(owner, task, taskClass == null ? "?" : taskClass.getName(), System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+        if (t != null) try { t.task(owner, taskClass == null ? "?" : taskClass, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
     }
 
     /** Chunk IO from any thread: kind is read, write, parse or serialize. */
@@ -172,7 +221,7 @@ public final class DreamProfiler {
         }
         if (box != null) {
             try {
-                box.tick(tickStart, tickEnd, session != null);
+                box.tick(tickStart, tickEnd, session != null || MemoryAnalyzer.status() != null);
             } catch (final RuntimeException ex) { // never reaches the game
                 blackBoxBlocked = true;
                 LOGGER.error("Lag black box turned off after an error", ex);
@@ -191,7 +240,7 @@ public final class DreamProfiler {
 
     /** Starts a session; false if one is already running. */
     public static synchronized boolean start(final String startedBy, final int minutes, final @Nullable Consumer<String> autoStopListener) {
-        if (session != null) return false;
+        if (session != null || MemoryAnalyzer.status() != null) return false;
         final BlackBox box = blackBox;
         if (box != null) box.finish(); // its exact timings must not mix with this session's
         final int max = minutes > 0 ? minutes : Math.max(1, GlobalSettings.INSTANCE.profilerMaxMinutes);
@@ -219,6 +268,7 @@ public final class DreamProfiler {
             final long t0 = System.nanoTime();
             try {
                 current.close();
+                if (current.timings != null && !stopping) current.terrain = TerrainRenderer.render(current.timings);
                 final Path file = ReportWriter.write(current, FOLDER, id);
                 LOGGER.info("Profiler report {} written ({} KB, {} ms)", file, Files.size(file) / 1024, (System.nanoTime() - t0) / 1_000_000L);
                 prune();
@@ -229,8 +279,12 @@ public final class DreamProfiler {
         return id;
     }
 
+    /** The server thread waits for the writers while it stops, so they must not ask it for anything. */
+    static volatile boolean stopping;
+
     /** Server stopping: write the running session and wait for it, then close the viewer. */
     public static void shutdown() {
+        stopping = true;
         final ProfilerSession current = session;
         if (current != null) {
             current.stopReason = "server stopping";
@@ -279,9 +333,10 @@ public final class DreamProfiler {
     static synchronized void prune() throws IOException {
         int manual = 0;
         int automatic = 0;
+        int memory = 0;
         for (final String id : reports()) {
             final boolean auto = id.endsWith(BlackBox.SUFFIX);
-            final int kept = auto ? ++automatic : ++manual;
+            final int kept = auto ? ++automatic : id.endsWith(MemoryAnalyzer.SUFFIX) ? ++memory : ++manual;
             final int limit = auto ? GlobalSettings.INSTANCE.profilerBoxKeepReports : GlobalSettings.INSTANCE.profilerKeepReports;
             if (kept > Math.max(1, limit)) Files.deleteIfExists(FOLDER.resolve(id + ".json.gz"));
         }

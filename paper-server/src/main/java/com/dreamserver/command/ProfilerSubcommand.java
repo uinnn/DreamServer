@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 /** /dream profiler start [minutes] | stop | status | open */
 final class ProfilerSubcommand {
 
-    static final List<String> ACTIONS = List.of("start", "stop", "status", "open");
+    static final List<String> ACTIONS = List.of("start", "stop", "status", "open", "memory");
     private static final String ACCENT = "#C8F031"; // the Dream Profiler lime (same as the viewer)
     private static final String ICON = "item/spyglass";
 
@@ -24,9 +24,10 @@ final class ProfilerSubcommand {
         switch (action) {
             case "start" -> start(sender, args.length > 2 ? parse(args[2]) : 0);
             case "stop" -> stop(sender);
+            case "memory" -> memory(sender, args.length > 2 ? parse(args[2]) : 0);
             case "open" -> open(sender, DreamProfiler.reports().stream().findFirst().orElse(null));
             case "status" -> status(sender);
-            default -> Card.error(sender, "Usage: /dream profiler <start [minutes]|stop|status|open>");
+            default -> Card.error(sender, "Usage: /dream profiler <start [minutes]|stop|status|open|memory [minutes]>");
         }
     }
 
@@ -52,6 +53,25 @@ final class ProfilerSubcommand {
             .controls(
                 "/dream profiler stop", "Stop and build the report", "/dream profiler stop",
                 "/dream profiler status", "See what was recorded", "/dream profiler status")
+            .send(sender);
+    }
+
+    private static void memory(final CommandSender sender, final int minutes) {
+        final int length = minutes > 0 ? Math.min(60, minutes) : 3;
+        final boolean started = com.dreamserver.profiler.MemoryAnalyzer.start(sender.getName(), length, id ->
+            net.minecraft.server.MinecraftServer.getServer().execute(() -> {
+                if (id == null) Card.error(sender, "The memory analysis failed. See the server log.");
+                else finished(sender, id);
+            }));
+        if (!started) {
+            Card.error(sender, "A recording or a memory analysis is already running.");
+            return;
+        }
+        Card.of(ACCENT, ICON, "Dream Profiler", "memory analysis")
+            .description("Counts every object now and again at the end, and finds out who holds the new ones.")
+            .section("Analysis")
+            .stat("Ready", "in " + length + " min", Card.WHITE)
+            .stat("Pauses", "short freeze now and at the end", Card.WARN)
             .send(sender);
     }
 

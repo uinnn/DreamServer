@@ -1,8 +1,11 @@
 // Live page: polls /api/live once per second and redraws in place.
+import { esc, fmt, pct, bytes, dur, css, level, card, stat, isAuto, idDate } from "./util.js";
+import { drawLine } from "./charts.js";
+import { api, post } from "./net.js";
+
 const WINDOW = 300; // seconds shown
 
-export function mountLive($app, ui) {
-  const { esc, fmt, pct, bytes, dur, css, level, card, stat, drawChart, api, post, isAuto, idDate } = ui;
+export function mountLive($app) {
   let seq = 0, rows = [], columns = [], loop = null, loopMoved = Date.now(), timer = 0, stopped = false, reportsAt = 0, info = null;
   const chartCard = (id, title) => card(title, `<svg class="chart" id="${id}" preserveAspectRatio="none"></svg><div class="legend" id="${id}-legend"></div>`, "últimos 5 min");
   $app.innerHTML = `
@@ -16,7 +19,7 @@ export function mountLive($app, ui) {
 
   const draw = (id, x, series, opt) => {
     el(id + "-legend").innerHTML = series.map((s) => `<span style="--c:${s.color}">${esc(s.name)}</span>`).join("");
-    drawChart(el(id), { x, series, opt: { ...opt, xfmt: (s) => (s >= -0.5 ? "agora" : `há ${dur(-s * 1000)}`) } });
+    drawLine(el(id), x, series, { ...opt, group: "live", xfmt: (s) => (s >= -0.5 ? "agora" : `há ${dur(-s * 1000)}`) });
   };
   const column = (name) => { const i = columns.indexOf(name); return rows.map((r) => r[i]); };
 
@@ -24,7 +27,7 @@ export function mountLive($app, ui) {
     button.disabled = true;
     try {
       const r = await post("control/" + action);
-      message(action === "start" ? "Gravação iniciada." : "Gravação parada. O relatório aparece na lista em alguns segundos.");
+      message(action === "start" ? "Gravação iniciada." : action === "memory" ? "Análise de memória iniciada: o servidor para por um instante agora e de novo em 3 minutos, quando o relatório fica pronto." : "Gravação parada. O relatório aparece na lista em alguns segundos.");
       if (r.id) el("live-message").insertAdjacentHTML("beforeend", ` <a href="#/r/${esc(r.id)}">Abrir relatório ›</a>`);
       reportsAt = 0;
     } catch (e) { message(e.message); }
@@ -33,16 +36,17 @@ export function mountLive($app, ui) {
 
   function paintControls(d) {
     const running = d.running;
-    const state = `${d.controls}|${!!running}`;
+    const state = `${d.controls}|${!!running}|${!!d.memory}`;
     const box = el("live-controls");
     if (box.dataset.state !== state) {
       box.dataset.state = state;
-      box.innerHTML = d.controls ? `<button class="btn ${running ? "" : "primary"}" type="button">${running ? "Parar e gerar relatório" : "Iniciar gravação"}</button>` : "";
-      box.querySelector("button")?.addEventListener("click", (e) => command(running ? "stop" : "start", e.currentTarget));
+      box.innerHTML = d.controls ? `<button class="btn" data-a="memory" type="button" ${running || d.memory ? "disabled" : ""} title="Conta os objetos agora e daqui a 3 minutos. O servidor para por um instante nas duas vezes.">Analisar memória</button> <button class="btn ${running ? "" : "primary"}" data-a="${running ? "stop" : "start"}" type="button" ${d.memory ? "disabled" : ""}>${running ? "Parar e gerar relatório" : "Iniciar gravação"}</button>` : "";
+      box.querySelectorAll("button").forEach((b) => b.addEventListener("click", (e) => command(b.dataset.a, e.currentTarget)));
     }
     const b = d.blackBox;
     el("live-recording").innerHTML = `<table class="kv">
       <tr><td class="muted">Gravação manual</td><td>${running ? `<span class="pill good">gravando</span> por ${esc(running.startedBy)} · ${dur(running.elapsedSeconds * 1000)} de ${dur(running.maxSeconds * 1000)}` : "parada"}</td></tr>
+      ${d.memory ? `<tr><td class="muted">Memória</td><td><span class="pill good">analisando</span> ${dur(d.memory.elapsedSeconds * 1000)} de ${dur(d.memory.totalSeconds * 1000)}</td></tr>` : ""}
       <tr><td class="muted">Caixa-preta</td><td>${!b ? "desligada (<code>profiler.black-box.enabled</code>)" : b.recordingLag ? `<span class="pill warn">gravando um lag</span>` : `<span class="pill good">vigiando</span>${b.cooldownSeconds ? ` · próximo relatório em ${dur(b.cooldownSeconds * 1000)}` : ""}`}</td></tr>
       <tr><td class="muted">Histórico</td><td>${d.history ? `<span class="pill good">ligado</span> · <a href="#/history/1">ver</a>` : "desligado (<code>profiler.history.enabled</code>)"}</td></tr></table>
       ${d.controls ? "" : `<p class="muted small">Para iniciar e parar daqui, ligue <code>profiler.web.controls</code> no dream.yml. Pelo jogo: <code>/dream profiler start</code>.</p>`}`;

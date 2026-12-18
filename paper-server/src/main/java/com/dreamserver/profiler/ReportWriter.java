@@ -52,7 +52,8 @@ final class ReportWriter {
                 allocations(w, s);
                 locks(w, s);
                 spikeTraces(w, s);
-                if (s.timings != null) timings(w, s.timings);
+                if (s.timings != null) timings(w, s.timings, s.startNanos);
+                if (s.terrain != null) s.terrain.write(w);
             }
             w.endObject();
         }
@@ -85,7 +86,7 @@ final class ReportWriter {
         w.endObject();
     }
 
-    private static void system(final JsonWriter w) throws IOException {
+    static void system(final JsonWriter w) throws IOException {
         final RuntimeMXBean runtime = ManagementFactory.getRuntimeMXBean();
         final Runtime rt = Runtime.getRuntime();
         w.name("system").beginObject();
@@ -109,7 +110,7 @@ final class ReportWriter {
         w.endObject();
     }
 
-    private static void plugins(final JsonWriter w) throws IOException {
+    static void plugins(final JsonWriter w) throws IOException {
         w.name("plugins").beginArray();
         for (final Plugin plugin : Bukkit.getPluginManager().getPlugins()) {
             w.beginObject();
@@ -122,7 +123,7 @@ final class ReportWriter {
         w.endArray();
     }
 
-    private static void worlds(final JsonWriter w) throws IOException {
+    static void worlds(final JsonWriter w) throws IOException {
         w.name("worlds").beginArray();
         for (final World world : Bukkit.getWorlds()) {
             w.beginObject();
@@ -251,7 +252,7 @@ final class ReportWriter {
 
     // ------------------------------------------------------------------ exact server timings (phase 3)
 
-    private static void timings(final JsonWriter w, final ServerTimings t) throws IOException {
+    private static void timings(final JsonWriter w, final ServerTimings t, final long startNanos) throws IOException {
         w.name("timings").beginObject();
         w.name("every").value(t.every);
         w.name("sampledTicks").value(t.sampledTicks);
@@ -307,30 +308,55 @@ final class ReportWriter {
             for (int i = 0; i < Math.min(4000, chunks.size()); i++) {
                 final long key = chunks.get(i).getKey();
                 final ServerTimings.ChunkStat c = chunks.get(i).getValue();
-                w.beginArray().value((int) key).value((int) (key >> 32)).value(c.entityNanos).value(c.blockNanos).value(c.entityTicks).value(c.blockTicks).endArray();
+                w.beginArray().value((int) key).value((int) (key >> 32)).value(c.entityNanos).value(c.blockNanos).value(c.entityTicks).value(c.blockTicks);
+                w.beginArray();
+                final List<Map.Entry<Object, long[]>> inside = new ArrayList<>(c.types.entrySet());
+                inside.sort((a, b) -> Long.compare(b.getValue()[0], a.getValue()[0]));
+                for (int k = 0; k < Math.min(8, inside.size()); k++) {
+                    w.beginArray().value(ServerTimings.typeName(inside.get(k).getKey())).value(inside.get(k).getValue()[0]).value(inside.get(k).getValue()[1]).endArray();
+                }
+                w.endArray();
+                w.endArray();
+            }
+            w.endArray();
+            w.name("newChunks").beginArray();
+            synchronized (t.generation) {
+                final var created = t.newChunks.get(entry.getKey());
+                if (created != null) {
+                    int left = 8000;
+                    for (final long key : created) {
+                        if (left-- == 0) break;
+                        w.beginArray().value((int) key).value((int) (key >> 32)).endArray();
+                    }
+                }
             }
             w.endArray();
             w.endObject();
         }
         w.endArray();
 
-        final List<ServerTimings.ListenerStat> listeners = new ArrayList<>();
-        t.listeners.values().forEach(m -> listeners.addAll(m.values()));
-        listeners.sort((a, b) -> Long.compare(b.nanos, a.nanos));
-        w.name("listeners").beginArray();
-        for (int i = 0; i < Math.min(400, listeners.size()); i++) {
-            final ServerTimings.ListenerStat l = listeners.get(i);
-            w.beginArray().value(l.plugin).value(l.event).value(l.listener).value(l.priority).value(l.nanos).value(l.calls).value(l.max).endArray();
+        w.name("newChunkCount").beginObject();
+        synchronized (t.generation) {
+            for (final var e : t.newChunks.entrySet()) w.name(e.getKey().getWorld().getName()).value(e.getValue().size());
         }
-        w.endArray();
-        final List<ServerTimings.TaskStat> tasks = new ArrayList<>(t.tasks.values());
-        tasks.sort((a, b) -> Long.compare(b.nanos, a.nanos));
-        w.name("tasks").beginArray();
-        for (int i = 0; i < Math.min(300, tasks.size()); i++) {
-            final ServerTimings.TaskStat task = tasks.get(i);
-            w.beginArray().value(task.plugin).value(task.task).value(task.nanos).value(task.calls).value(task.max).endArray();
+        w.endObject();
+        listeners(w, "listeners", t.listeners);
+        synchronized (t.asyncListeners) {
+            listeners(w, "asyncListeners", t.asyncListeners);
         }
-        w.endArray();
+        tasks(w, "tasks", t.tasks);
+        synchronized (t.asyncTasks) {
+            tasks(w, "asyncTasks", t.asyncTasks);
+        }
+        ai(w, t);
+        w.name("generation").beginObject();
+        synchronized (t.generation) {
+            for (final Map.Entry<String, ServerTimings.Stat> e : t.generation.entrySet()) {
+                w.name(e.getKey()).beginArray().value(e.getValue().nanos).value(e.getValue().calls).value(e.getValue().max).endArray();
+            }
+        }
+        w.endObject();
+        t.network.write(w, startNanos);
         w.name("chunkIo").beginObject();
         synchronized (t) {
             for (final Map.Entry<String, ServerTimings.Stat> e : t.chunkIo.entrySet()) {
@@ -339,6 +365,46 @@ final class ReportWriter {
         }
         w.endObject();
         w.endObject();
+    }
+
+    private static void ai(final JsonWriter w, final ServerTimings t) throws IOException {
+        record Row(String mob, ServerTimings.AiStat stat) {
+        }
+        final List<Row> rows = new ArrayList<>();
+        t.ai.forEach((mob, tasks) -> tasks.values().forEach(stat -> rows.add(new Row(ServerTimings.typeName(mob), stat))));
+        rows.sort((a, b) -> Long.compare(b.stat.checkNanos + b.stat.runNanos, a.stat.checkNanos + a.stat.runNanos));
+        w.name("aiTicks").value(t.aiTicks);
+        w.name("ai").beginArray();
+        for (int i = 0; i < Math.min(600, rows.size()); i++) {
+            final ServerTimings.AiStat s = rows.get(i).stat;
+            w.beginArray().value(rows.get(i).mob).value(s.kind).value(s.type.getName().replaceAll("/0x[0-9a-f]+$", ""))
+                .value(s.checkNanos).value(s.checks).value(s.runNanos).value(s.runs).value(s.max).endArray();
+        }
+        w.endArray();
+    }
+
+    private static void listeners(final JsonWriter w, final String name, final Map<Object, Map<Class<?>, ServerTimings.ListenerStat>> map) throws IOException {
+        final List<ServerTimings.ListenerStat> listeners = new ArrayList<>();
+        map.values().forEach(m -> listeners.addAll(m.values()));
+        listeners.sort((a, b) -> Long.compare(b.nanos, a.nanos));
+        w.name(name).beginArray();
+        for (int i = 0; i < Math.min(400, listeners.size()); i++) {
+            final ServerTimings.ListenerStat l = listeners.get(i);
+            w.beginArray().value(l.plugin).value(l.event).value(l.listener).value(l.priority).value(l.nanos).value(l.calls).value(l.max).endArray();
+        }
+        w.endArray();
+    }
+
+    private static void tasks(final JsonWriter w, final String name, final Map<Object, Map<Object, ServerTimings.TaskStat>> map) throws IOException {
+        final List<ServerTimings.TaskStat> tasks = new ArrayList<>();
+        map.values().forEach(m -> tasks.addAll(m.values()));
+        tasks.sort((a, b) -> Long.compare(b.nanos, a.nanos));
+        w.name(name).beginArray();
+        for (int i = 0; i < Math.min(300, tasks.size()); i++) {
+            final ServerTimings.TaskStat task = tasks.get(i);
+            w.beginArray().value(task.plugin).value(task.task).value(task.nanos).value(task.calls).value(task.max).value(task.cpuNanos).endArray();
+        }
+        w.endArray();
     }
 
     private static void types(final JsonWriter w, final String name, final Map<Object, ServerTimings.Stat> map) throws IOException {

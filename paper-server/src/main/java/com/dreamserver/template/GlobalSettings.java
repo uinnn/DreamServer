@@ -68,6 +68,8 @@ public final class GlobalSettings {
     public boolean profilerWebEnabled = false;
     @Setting(value = "profiler.web.controls", description = "Dream Profiler: let the viewer start and stop recordings (anyone with the link can do it)")
     public boolean profilerWebControls = false;
+    @Setting(value = "profiler.web.edit", description = "Dream Profiler: let the viewer change performance settings in dream.yml, with undo (anyone with the link can do it)")
+    public boolean profilerWebEdit = false;
     @Setting(value = "profiler.history.enabled", description = "Dream Profiler history: one summary per minute and a list of what changed (restarts, plugins, settings, lag) in profiler/history")
     public boolean profilerHistoryEnabled = false;
     @Setting(value = "profiler.history.days", description = "Dream Profiler history: days kept (older ones are deleted when the server starts)")
