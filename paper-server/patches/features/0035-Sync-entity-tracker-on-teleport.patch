@@ -57,10 +57,10 @@ index db0f4c2bb30a057c22dae1c6155781812bb27d4b..204fc632f0759864564a3c8515f9a923
          broadcast.accept(packet);
          if (this.trackedDataValues != null) {
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 041d99c326a19f6a7155792083e076f60f06cb4c..6f4c5ca70d01be226f9eb47d86ec688f008dbc31 100644
+index 55b100b172f4860755197f3d3f0ebc5227c301fc..192728d5ea3bfbfdb372805890971eb1439d6d9a 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -1972,6 +1972,13 @@ public class ServerGamePacketListenerImpl
+@@ -1977,6 +1977,13 @@ public class ServerGamePacketListenerImpl
          }
  
          this.player.teleportSetPosition(destination, relatives);
@@ -75,7 +75,7 @@ index 041d99c326a19f6a7155792083e076f60f06cb4c..6f4c5ca70d01be226f9eb47d86ec688f
          // CraftBukkit start - update last location
          this.lastPosX = this.awaitingPositionFromClient.x;
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 780b98434cd62cd155f64b2319f8f3f211ff3ddd..c1c8e41df017ee9cc3f61d8957f2e423d81392f5 100644
+index 68646207cd53d09afa975bf170988a566015b9c3..4ad0198db6ad5665a3df77357c99334c23eee95d 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -4399,6 +4399,13 @@ public abstract class Entity

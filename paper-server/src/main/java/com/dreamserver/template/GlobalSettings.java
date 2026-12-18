@@ -28,6 +28,20 @@ public final class GlobalSettings {
     public boolean zstdAutoTrain = true;
     @Setting(value = "storage.container", description = "anvil (vanilla .mca, 4 KiB sectors) or dream (.dreg, no sectors, ~40% smaller); converted at startup", restart = true)
     public String regionContainer = "anvil";
+    @Setting(value = "profiler.sample-interval-ms", description = "Dream Profiler: CPU sample period in ms (lower = more detail, more overhead)")
+    public int profilerIntervalMs = 10;
+    @Setting(value = "profiler.max-minutes", description = "Dream Profiler: a session stops by itself after this many minutes")
+    public int profilerMaxMinutes = 30;
+    @Setting(value = "profiler.keep-reports", description = "Dream Profiler: reports kept in profiler/ (oldest are deleted)")
+    public int profilerKeepReports = 30;
+    @Setting(value = "profiler.web.enabled", description = "Dream Profiler: serve the report viewer from this server (needs a restart)", restart = true)
+    public boolean profilerWebEnabled = false;
+    @Setting(value = "profiler.web.bind", description = "Dream Profiler: address of the viewer; 127.0.0.1 = only this machine, 0.0.0.0 = everyone (links need the access token)", restart = true)
+    public String profilerWebBind = "127.0.0.1";
+    @Setting(value = "profiler.web.port", description = "Dream Profiler: port of the viewer", restart = true)
+    public int profilerWebPort = 8770;
+    @Setting(value = "profiler.web.public-url", description = "Dream Profiler: address shown in links, e.g. http://my.host:8770 (default: http://<bind>:<port>)")
+    public String profilerWebPublicUrl = "default";
     @Setting(value = "storage.chunk-format", description = "nbt (vanilla) or lucid (binary sections: ~5x faster save, ~9x faster load, -10% disk; needs container: dream)", restart = true)
     public String chunkFormat = "nbt";
     @Setting(value = "storage.save.drop-light", description = "Do not save block/sky light; chunks are relit when they load (smaller files, more CPU on load)")

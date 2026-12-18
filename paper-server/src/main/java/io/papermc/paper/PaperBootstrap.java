@@ -23,6 +23,7 @@ public final class PaperBootstrap {
         getStartupVersionMessages().forEach(LOGGER::info);
         com.dreamserver.JvmFlagsCheck.run(LOGGER); // DreamServer - warn about untuned JVM flags
         com.dreamserver.config.DreamConfig.load(); // DreamServer - load dream.yml
+        com.dreamserver.profiler.ProfilerWeb.start(); // DreamServer - profiler viewer
 
         Main.main(options);
     }

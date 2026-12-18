@@ -548,7 +548,7 @@
      }
  
      protected GlobalPos selectLevelLoadFocusPos() {
-@@ -630,19 +_,49 @@
+@@ -630,19 +_,50 @@
          this.stopServer();
      }
  
@@ -564,6 +564,7 @@
 +    // CraftBukkit end
 +
      protected void stopServer() {
++        com.dreamserver.profiler.DreamProfiler.shutdown(); // DreamServer - profiler: write the running session
 +        if (Thread.currentThread() == this.serverThread) this.executeAllRecentInternalTasks(); // Paper - execute tasks on stop
 +        // CraftBukkit start - prevent double stopping on multiple threads
 +        synchronized (this.stopLock) {
@@ -1012,7 +1013,7 @@
          this.tickCount++;
          this.tickRateManager.tick();
          this.tickChildren(haveTime);
-@@ -983,11 +_,18 @@
+@@ -983,11 +_,19 @@
          }
  
          this.ticksUntilAutosave--;
@@ -1029,6 +1030,7 @@
 +        new com.destroystokyo.paper.event.server.ServerTickEndEvent(this.tickCount, ((double)(endTime - this.currentTickStart) / 1000000D), remaining).callEvent();
 +        // Paper end - Server Tick Events
 +        this.server.spark.tickEnd(((double)(endTime - this.currentTickStart) / 1000000D)); // Paper - spark
++        com.dreamserver.profiler.DreamProfiler.tickEnd(this.currentTickStart, endTime); // DreamServer - profiler
          profiler.push("tallying");
          long tickTime = Util.getNanos() - nano;
          int tickIndex = this.tickCount % 100;

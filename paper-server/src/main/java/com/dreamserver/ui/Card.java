@@ -142,6 +142,13 @@ public final class Card {
         return this;
     }
 
+    /** Final action line that opens a web page. */
+    public Card link(final String text, final String url, final String hover) {
+        this.lines.add("");
+        this.lines.add(" <hover:show_text:'<" + VALUE + ">" + esc(hover).replace("'", "\\'") + "'><click:open_url:'" + url.replace("'", "\\'") + "'><" + this.accent + "><u>" + esc(text) + "</u></click>");
+        return this;
+    }
+
     /** Controls section: "| <click> ➞ <result>" entries that suggest the command. */
     public Card controls(final String... pairs) {
         this.section("Controls");

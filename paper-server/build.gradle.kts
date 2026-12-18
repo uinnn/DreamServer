@@ -153,6 +153,14 @@ dependencies {
     implementation("me.lucko:spark-paper:1.10.191")
 }
 
+// DreamServer start - Dream Profiler viewer, served by the server from the jar
+tasks.processResources {
+    from(rootProject.file("profiler-web")) {
+        into("profiler-web")
+    }
+}
+// DreamServer end - Dream Profiler viewer
+
 tasks.jar {
     manifest {
         val git = Git(rootProject.layout.projectDirectory.path)

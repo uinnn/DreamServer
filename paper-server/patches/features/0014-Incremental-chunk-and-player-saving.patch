@@ -5,7 +5,7 @@ Subject: [PATCH] Incremental chunk and player saving
 
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 84afb1c633bfbd1389165bf42205bda16dc11f1d..305da082d31174f072e647e19760e16a03fb0cfe 100644
+index 5e12c8ca3b76ae132d8e5465986dbf82d7eb5dc3..6d32410bb4da2e5d1b949a19b5e96971a9dfd60d 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -935,7 +935,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -48,7 +48,7 @@ index 84afb1c633bfbd1389165bf42205bda16dc11f1d..305da082d31174f072e647e19760e16a
              boolean result = this.saveAllChunks(silent, flush, force);
              this.warnOnLowDiskSpace();
              return result;
-@@ -1607,9 +1613,31 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1608,9 +1614,31 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          }
  
          this.ticksUntilAutosave--;
@@ -83,7 +83,7 @@ index 84afb1c633bfbd1389165bf42205bda16dc11f1d..305da082d31174f072e647e19760e16a
          ProfilerFiller profiler = Profiler.get();
          this.server.spark.executeMainThreadTasks(); // Paper - spark
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 556ad5af591b3a619a68343569c35053d22aebc5..df9567bdf0102bd0e8b5497f184b7be77e3f19df 100644
+index 3c7a44f0bdd8ebd0e22be2106c6448ebac53739b..73b9cb7eb81d7a05ed168d2a41d3a1e83b4e3467 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1493,6 +1493,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -103,7 +103,7 @@ index 556ad5af591b3a619a68343569c35053d22aebc5..df9567bdf0102bd0e8b5497f184b7be7
      public void save(final @Nullable ProgressListener progressListener, final boolean flush, final boolean noSave) {
          // Paper start - add close param
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index fd7b3e6ecec09f9dea0e26c59f896b209420c068..8bb8c55fad39819df199479264b713745ce0d0e4 100644
+index 1a00deef00f65c95b0d909624fb53bdbfc804634..2830fcc26dc1ee5d5670209e6d8904f559bc0a6c 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -216,6 +216,7 @@ import org.slf4j.Logger;

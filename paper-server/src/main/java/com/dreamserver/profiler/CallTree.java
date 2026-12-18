@@ -1,0 +1,104 @@
+package com.dreamserver.profiler;
+
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Aggregated stack samples of one thread group: a prefix tree of frames stored in flat int arrays (no object per
+ * node), so millions of samples cost a few MB at most.
+ */
+final class CallTree {
+
+    static final int MAX_NODES = 400_000;
+
+    private final List<String> frames;
+    private final Object2IntOpenHashMap<String> frameIds;
+    // node arrays: frame id, parent node, total samples, self samples
+    private int[] frame = new int[1024];
+    private int[] parent = new int[1024];
+    private int[] total = new int[1024];
+    private int[] self = new int[1024];
+    private int size = 1; // node 0 is the root
+    private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap edges = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+    long samples;
+    long truncated;
+
+    CallTree(final List<String> frames, final Object2IntOpenHashMap<String> frameIds) {
+        this.frames = frames;
+        this.frameIds = frameIds;
+        this.frame[0] = -1;
+        this.parent[0] = -1;
+        this.edges.defaultReturnValue(-1);
+    }
+
+    int frameId(final String name) {
+        int id = this.frameIds.getInt(name);
+        if (id == -1) {
+            id = this.frames.size();
+            this.frames.add(name);
+            this.frameIds.put(name, id);
+        }
+        return id;
+    }
+
+    /** Adds one sample; {@code stack} goes from the root (index 0) to the leaf. */
+    void add(final int[] stack, final int length) {
+        this.samples++;
+        int node = 0;
+        this.total[0]++;
+        for (int i = 0; i < length; i++) {
+            final long key = ((long) node << 32) | (stack[i] & 0xFFFFFFFFL);
+            int child = this.edges.get(key);
+            if (child == -1) {
+                if (this.size >= MAX_NODES) {
+                    this.truncated++;
+                    break;
+                }
+                child = this.size++;
+                if (child >= this.frame.length) this.grow();
+                this.frame[child] = stack[i];
+                this.parent[child] = node;
+                this.edges.put(key, child);
+            }
+            node = child;
+            this.total[node]++;
+        }
+        this.self[node]++;
+    }
+
+    private void grow() {
+        final int n = this.frame.length * 2;
+        this.frame = java.util.Arrays.copyOf(this.frame, n);
+        this.parent = java.util.Arrays.copyOf(this.parent, n);
+        this.total = java.util.Arrays.copyOf(this.total, n);
+        this.self = java.util.Arrays.copyOf(this.self, n);
+    }
+
+    int size() {
+        return this.size;
+    }
+
+    /** Flat arrays for the report: [frame, parent, total, self] per node, node 0 = root. */
+    int[][] export() {
+        return new int[][] {
+            java.util.Arrays.copyOf(this.frame, this.size),
+            java.util.Arrays.copyOf(this.parent, this.size),
+            java.util.Arrays.copyOf(this.total, this.size),
+            java.util.Arrays.copyOf(this.self, this.size)
+        };
+    }
+
+    /** Samples per frame where it is the leaf (self time), for the hot-method table. */
+    List<int[]> selfByFrame() {
+        final Int2IntOpenHashMap sum = new Int2IntOpenHashMap();
+        for (int i = 1; i < this.size; i++) {
+            if (this.self[i] > 0) sum.addTo(this.frame[i], this.self[i]);
+        }
+        final List<int[]> out = new ArrayList<>(sum.size());
+        sum.int2IntEntrySet().forEach(e -> out.add(new int[] {e.getIntKey(), e.getIntValue()}));
+        out.sort((a, b) -> Integer.compare(b[1], a[1]));
+        return out;
+    }
+}

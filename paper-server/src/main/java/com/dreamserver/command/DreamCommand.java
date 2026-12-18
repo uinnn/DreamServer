@@ -62,6 +62,7 @@ public final class DreamCommand extends Command {
             case "template" -> TemplateSubcommand.execute(sender, args);
             case "region" -> RegionSubcommand.execute(sender, args);
             case "disk" -> DiskSubcommand.execute(sender, args);
+            case "profiler" -> ProfilerSubcommand.execute(sender, args);
             case "debug" -> DebugSubcommand.execute(sender, args);
             default -> help(sender);
         }
@@ -234,10 +235,13 @@ public final class DreamCommand extends Command {
     @Override
     public List<String> tabComplete(final CommandSender sender, final String alias, final String[] args) {
         if (args.length == 1) {
-            return List.of("decorate", "undecorate", "check", "give", "template", "region", "disk").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            return List.of("decorate", "undecorate", "check", "give", "template", "region", "disk", "profiler").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length >= 2 && args[0].equalsIgnoreCase("disk")) {
             return DiskSubcommand.complete(args);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("profiler")) {
+            return ProfilerSubcommand.ACTIONS;
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("region")) {
             return RegionSubcommand.ACTIONS;
