@@ -21,7 +21,8 @@ export function closeExplain() {
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeExplain(); });
 
-function show(title, kind, body) {
+/** Opens the panel with any content. */
+export function show(title, kind, body) {
   if (panel.hidden) back = document.activeElement;
   panel.innerHTML = `<header><div><div class="muted small">${esc(kind)}</div><h2>${esc(title)}</h2></div><button class="btn tiny" type="button" data-close>Fechar</button></header>${body}`;
   panel.hidden = false;

@@ -211,6 +211,16 @@ final class ReportWriter {
                 for (final int v : nodes[k]) w.value(v);
                 w.endArray();
             }
+            // moments as differences: small numbers compress to almost nothing
+            w.name("at").beginArray();
+            for (int i = 0, last = 0; i < tree.at.size(); i++) {
+                w.value(tree.at.getInt(i) - last);
+                last = tree.at.getInt(i);
+            }
+            w.endArray();
+            w.name("leaf").beginArray();
+            for (int i = 0; i < tree.leaf.size(); i++) w.value(tree.leaf.getInt(i));
+            w.endArray();
             w.endObject();
         }
         w.endArray();

@@ -56,6 +56,10 @@ export function ownerResolver(report) {
       return [pkg, p.name];
     })
     .sort((a, b) => b[0].length - a[0].length);
+  // plugins spread over several packages: the first three segments when only one plugin has them, or its own name
+  const roots = new Map(), named = report.plugins.map((p) => [`.${p.name.toLowerCase()}.`, p.name]).filter(([key]) => key.length > 6);
+  for (const [pkg, name] of plugins) { const root = pkg.split(".").slice(0, 3).join(".") + "."; if (pkg.split(".").length > 3) roots.set(root, roots.has(root) && roots.get(root) !== name ? null : name); }
+  const loose = (name) => { const parts = name.split("."); return (parts.length > 4 && roots.get(parts.slice(0, 3).join(".") + ".")) || named.find(([key]) => name.slice(0, name.lastIndexOf(".", name.lastIndexOf(".") - 1) + 1).includes(key))?.[1]; };
   const cache = new Map();
   return (report.owners = (frameIndex) => {
     let owner = cache.get(frameIndex);
@@ -65,7 +69,8 @@ export function ownerResolver(report) {
     if (owner) owner = { name: owner, plugin: true };
     else {
       const hit = BUILTIN.find(([pkg]) => name.startsWith(pkg));
-      owner = { name: hit ? hit[1] : "Outros (bibliotecas)", plugin: false };
+      const guess = hit ? null : loose(name);
+      owner = guess ? { name: guess, plugin: true } : { name: hit ? hit[1] : "Outros (bibliotecas)", plugin: false };
     }
     cache.set(frameIndex, owner);
     return owner;
@@ -124,29 +129,40 @@ export function pluginsOf(report, thread) {
   return [...found].sort((a, b) => b[1] - a[1]);
 }
 
+/** A copy of the thread with other self counts (by node); nodes left without samples are dropped. Parents come before children. */
+function withSelf(thread, self, extra) {
+  const n = thread.frame.length, total = self.slice(), index = new Int32Array(n), out = { name: thread.name, frame: [], parent: [], total: [], self: [], ...extra };
+  for (let i = n - 1; i > 0; i--) total[thread.parent[i]] += total[i];
+  for (let i = 0; i < n; i++) {
+    if (i && !total[i]) continue;
+    index[i] = out.frame.length;
+    out.frame.push(thread.frame[i]); out.parent.push(i ? index[thread.parent[i]] : -1); out.total.push(total[i]); out.self.push(self[i]);
+  }
+  out.samples = total[0];
+  return out;
+}
+
 /**
- * The same thread with only the stacks that pass through one plugin: what it did and, above it, who called it.
- * base keeps the samples of the whole thread, so percentages still mean "of the thread".
+ * Only the stacks that pass through one plugin: what it did and, above it, who called it. base keeps the samples of
+ * the whole thread, so percentages still mean "of the thread".
  */
 export function onlyPlugin(report, thread, plugin) {
-  const owner = ownerResolver(report), kids = childrenOf(thread), order = [], inside = [], keep = [], stack = [[0, false]];
-  while (stack.length) {
-    const [node, parentInside] = stack.pop();
-    inside[node] = parentInside || (node > 0 && owner(thread.frame[node]).name === plugin);
-    order.push(node);
-    for (const k of kids[node]) stack.push([k, inside[node]]);
+  const owner = ownerResolver(report), inside = [false], self = [0];
+  for (let i = 1; i < thread.frame.length; i++) {
+    inside[i] = inside[thread.parent[i]] || owner(thread.frame[i]).name === plugin;
+    self[i] = inside[i] ? thread.self[i] : 0;
   }
-  for (let i = order.length - 1; i >= 0; i--) { // children come after their parent, so backwards adds them up
-    const node = order[i];
-    keep[node] = (keep[node] || 0) + (inside[node] ? thread.self[node] : 0);
-    if (node) keep[thread.parent[node]] = (keep[thread.parent[node]] || 0) + keep[node];
+  return withSelf(thread, self, { base: thread.total[0], plugin });
+}
+
+/** Reports since the one that started to keep it know when each sample was taken. */
+export const hasMoments = (thread) => !!thread?.at?.length;
+/** The samples taken between two moments, in seconds since the start. */
+export function between(thread, from, to) {
+  const self = new Array(thread.frame.length).fill(0);
+  for (let i = 0, at = 0; i < thread.at.length; i++) {
+    at += thread.at[i];
+    if (at >= from * 10 && at < to * 10) self[thread.leaf[i]]++;
   }
-  const out = { name: thread.name, samples: keep[0], base: thread.total[0], plugin, frame: [], parent: [], total: [], self: [] }, index = new Map();
-  for (const node of order) {
-    if (node && !keep[node]) continue;
-    index.set(node, out.frame.length);
-    out.frame.push(thread.frame[node]); out.parent.push(node ? index.get(thread.parent[node]) : -1);
-    out.total.push(keep[node]); out.self.push(inside[node] ? thread.self[node] : 0);
-  }
-  return out;
+  return withSelf(thread, self, {});
 }

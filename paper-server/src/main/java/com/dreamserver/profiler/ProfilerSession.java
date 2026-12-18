@@ -136,7 +136,7 @@ final class ProfilerSession {
         final CallTree tree = this.trees.computeIfAbsent(group, g -> new CallTree(this.frames, this.frameIds));
         final int n = Math.min(stack.length, this.stackBuffer.length);
         for (int i = 0; i < n; i++) this.stackBuffer[i] = tree.frameId(names.get(stack[i]));
-        tree.add(this.stackBuffer, n);
+        tree.add(this.stackBuffer, n, this.tenths(at));
         if (group.equals(SERVER_THREAD)) this.traceSpikes(at, n);
     }
 
@@ -162,11 +162,14 @@ final class ProfilerSession {
             if (!frame.isJavaFrame()) continue;
             this.stackBuffer[n++] = tree.frameId(frameName(frame));
         }
-        tree.add(this.stackBuffer, n);
-        if (serverThread) {
-            final java.time.Instant time = event.getStartTime();
-            this.traceSpikes(time.getEpochSecond() * 1_000_000_000L + time.getNano(), n);
-        }
+        final java.time.Instant time = event.getStartTime();
+        final long at = time.getEpochSecond() * 1_000_000_000L + time.getNano();
+        tree.add(this.stackBuffer, n, this.tenths(at));
+        if (serverThread) this.traceSpikes(at, n);
+    }
+
+    private long tenths(final long epochNanos) {
+        return (epochNanos - this.startMillis * 1_000_000L) / 100_000_000L;
     }
 
     private void traceSpikes(final long at, final int length) {

@@ -24,6 +24,10 @@ final class CallTree {
     private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap edges = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
     long samples;
     long truncated;
+    /** When each sample was taken (tenths of a second since the start) and the node it ended in. */
+    static final int MAX_TIMED = 1_000_000; // 8 MB; about 5 hours of one busy thread
+    final it.unimi.dsi.fastutil.ints.IntArrayList at = new it.unimi.dsi.fastutil.ints.IntArrayList();
+    final it.unimi.dsi.fastutil.ints.IntArrayList leaf = new it.unimi.dsi.fastutil.ints.IntArrayList();
 
     CallTree(final List<String> frames, final Object2IntOpenHashMap<String> frameIds) {
         this(frames, frameIds, 1024);
@@ -51,8 +55,16 @@ final class CallTree {
         return id;
     }
 
-    /** Adds one sample; {@code stack} goes from the root (index 0) to the leaf. */
-    void add(final int[] stack, final int length) {
+    /** Adds one sample taken {@code tenths} of a second after the start, see {@link #add(int[], int)}. */
+    void add(final int[] stack, final int length, final long tenths) {
+        final int node = this.add(stack, length);
+        if (this.at.size() >= MAX_TIMED) return;
+        this.at.add((int) Math.max(0, tenths));
+        this.leaf.add(node);
+    }
+
+    /** Adds one sample; {@code stack} goes from the root (index 0) to the leaf. Returns the node of the leaf. */
+    int add(final int[] stack, final int length) {
         this.samples++;
         int node = 0;
         this.total[0]++;
@@ -74,6 +86,7 @@ final class CallTree {
             this.total[node]++;
         }
         this.self[node]++;
+        return node;
     }
 
     private void grow() {

@@ -36,6 +36,13 @@ overrides:
   método, quem chama, como reduzir e o ajuste que ajuda. Filtro por thread e por plugin (só as pilhas que passam por
   ele; as porcentagens continuam sendo da thread inteira). O assunto vem da chamada conhecida mais profunda da pilha e
   fica em `profiler-web/explain.js`; código sem explicação própria é descrito de forma geral
+- **Trecho de tempo** na aba CPU: arraste no gráfico, digite os segundos ou use "Pior momento". Cada thread guarda
+  `at` (décimos de segundo desde o início, em diferenças) e `leaf` (nó da árvore) de cada amostra; em um teste de 53 s
+  isso aumentou o arquivo em 3%. Relatórios antigos não têm esses campos e mostram só a gravação inteira
+- **Comparar com** outra gravação na aba CPU: por assunto e por método, em ms por tick estimados (parte das amostras ×
+  tempo médio do tick). Diferença menor que duas vezes o erro da amostragem aparece como "ruído"
+- **Copiar para o autor**: com um plugin escolhido, um texto em inglês ou português com custo, eventos e tarefas medidos,
+  caminho mais pesado e métodos. Não leva nomes de jogadores, mundos nem coordenadas
 - **Tempo por plugin e componente:** cada amostra vai para o plugin mais fundo na pilha; sem plugin, para o dono do
   código (biblioteca como fastutil conta para quem a chamou).
 - **Picos de lag:** cada tick acima de 50 ms abre uma página com os ticks em volta, GC por perto, entidades/heap no
@@ -146,7 +153,7 @@ aplicar, e a página Ajustes mostra todas com o valor atual. Regras do servidor 
 **Site:** cada assunto tem sua aba (menu lateral no computador, faixa no celular). Busca em todo o relatório com `/`,
 cursor sincronizado entre os gráficos, nota de saúde (100 menos 18 por problema grave e 7 por aviso), "marcar como
 visto" (guardado no navegador) e resumo para colar no chat. Arquivos: `report.js` (abas), `map.js`, `charts.js`,
-`bars.js` (barras que se abrem), `stacks.js` (amostras de CPU), `explain.js`, `explain-panel.js`,
+`bars.js` (barras que se abrem), `stacks.js` (amostras de CPU), `explain.js`, `explain-panel.js`, `cpu.js`, `author.js`,
 `memory.js`, `compare.js`, `tuning.js`, `net.js`, `util.js`.
 
 ## Custo medido

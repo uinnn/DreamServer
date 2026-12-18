@@ -24,6 +24,8 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
+#u-note:empty { display: none; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-size: var(--fs-body); }
 a { color: var(--remote); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -311,3 +313,8 @@ aside h3 { font-size: 12px; color: var(--muted); margin: 14px 0 6px; font-weight
 }
 
 @media (min-width: 1200px) { body:has(#explain:not([hidden])) main { padding-right: 450px; } }
+/* stretch of time, comparison, text for the author */
+.brush { position: relative; cursor: crosshair; touch-action: pan-y; user-select: none; } .brush > i { position: absolute; top: 10px; bottom: 22px; background: var(--local); opacity: .25; border-radius: 3px; pointer-events: none; }
+.tools input[type=number] { width: 78px; }
+.vs { display: flex; height: 14px; } .vs span { flex: 1; display: flex; } .vs span:first-child { justify-content: flex-end; border-right: 1px solid var(--muted); } .vs i { display: block; height: 100%; min-width: 2px; border-radius: 2px; }
+#explain textarea { width: 100%; height: 46vh; resize: vertical; background: var(--well); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12px/1.45 var(--mono); }
