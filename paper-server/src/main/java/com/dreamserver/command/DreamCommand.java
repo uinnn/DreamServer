@@ -62,6 +62,7 @@ public final class DreamCommand extends Command {
             case "template" -> TemplateSubcommand.execute(sender, args);
             case "region" -> RegionSubcommand.execute(sender, args);
             case "disk" -> DiskSubcommand.execute(sender, args);
+            case "debug" -> DebugSubcommand.execute(sender, args);
             default -> help(sender);
         }
         return true;

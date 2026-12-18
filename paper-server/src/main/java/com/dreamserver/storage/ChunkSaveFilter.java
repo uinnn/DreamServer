@@ -19,6 +19,9 @@ public final class ChunkSaveFilter {
 
     public static CompoundTag filter(final RegionStorageInfo info, final CompoundTag chunk) {
         final GlobalSettings s = GlobalSettings.INSTANCE;
+        if (s.leanEntities && info.type().equals("entities")) {
+            return EntitySaveFilter.filterChunk(chunk);
+        }
         if ((!s.dropLight && !s.dropHeightmaps) || !info.type().equals("chunk")) {
             return chunk;
         }

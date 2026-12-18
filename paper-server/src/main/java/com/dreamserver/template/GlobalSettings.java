@@ -30,6 +30,8 @@ public final class GlobalSettings {
     public String regionContainer = "anvil";
     @Setting(value = "storage.save.drop-light", description = "Do not save block/sky light; chunks are relit when they load (smaller files, more CPU on load)")
     public boolean dropLight = false;
+    @Setting(value = "storage.save.lean-entities", description = "Do not save entity fields that equal what loading assumes when they are missing (default attributes, zero motion, false flags)")
+    public boolean leanEntities = false;
     @Setting(value = "storage.save.drop-heightmaps", description = "Do not save heightmaps; they are recomputed when chunks load")
     public boolean dropHeightmaps = false;
     @Setting(value = "storage.prune-virgin.enabled", description = "At startup, delete never-visited chunks (all 8 neighbours too) so they regenerate from the seed; saves disk, costs worldgen CPU", restart = true)

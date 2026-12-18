@@ -148,3 +148,19 @@ encosta num regenerado (sem emendas de árvores/estruturas); entidades saem junt
 - **Atenção:** a regeneração usa a seed e a versão atual do jogo. Depois de atualizar a versão do Minecraft, áreas
   podadas podem voltar diferentes (novo terreno/biomas). Desligue a poda antes de atualizar ou aceite isso.
 - Alterações feitas sem jogador por perto (WorldEdit, plugins, explosões em áreas vazias) se perdem nos chunks podados.
+
+## Entidades enxutas (opcional)
+```yaml
+overrides:
+  storage:
+    save:
+      lean-entities: true   # padrão false
+```
+Não grava campos de entidade cujo valor é exatamente o que o jogo assume quando o campo falta (conferido no código de
+leitura desta versão): `Motion` zerado, `fall_distance`/`Fire`/`PortalCooldown`/`TicksFrozen`/`HurtTime`/`DeathTime`/
+`AbsorptionAmount` = 0, flags falsas (`OnGround`, `Invulnerable`, `Silent`, `NoGravity`, `NoAI`, `PersistenceRequired`...),
+e atributos com o valor padrão do tipo e sem modificadores. Campos do Paper (`Paper.Origin`, `SpawnReason`) são mantidos.
+
+- **Correção:** `/dream debug lean-entities` salva cada entidade carregada, aplica o filtro, recria a entidade a partir dele e
+  compara: 94 entidades, 0 com estado diferente.
+- **Ganho:** NBT −27%, mas comprimido só **−4%** (os campos removidos já comprimiam quase a zero). Entidades são ~3% do mundo.
