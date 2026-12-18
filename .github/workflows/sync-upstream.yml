@@ -26,5 +26,13 @@ jobs:
             echo "Already up to date with Paper."
             exit 0
           fi
+          # DreamServer is pinned to one Minecraft version (mcVersion in gradle.properties): an upstream on
+          # another version is not merged until the pin is changed by hand.
+          ours=$(grep '^mcVersion=' gradle.properties | cut -d= -f2)
+          theirs=$(git show upstream/main:gradle.properties | grep '^mcVersion=' | cut -d= -f2)
+          if [ "$ours" != "$theirs" ]; then
+            echo "::warning::Paper is on Minecraft $theirs, DreamServer is pinned to $ours. Not merging."
+            exit 0
+          fi
           git merge --no-edit upstream/main -m "Merge upstream Paper changes"
           git push origin HEAD:main

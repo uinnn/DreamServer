@@ -5,6 +5,10 @@ DreamServer é um fork do [Paper](https://github.com/PaperMC/Paper) com melhoria
 ## Regra 1 — Acompanhar sempre o upstream (Paper)
 - Todo commit novo do Paper (`upstream/main`) deve entrar no DreamServer. O DreamServer nunca pode ficar atrás do Paper.
 - Antes de qualquer trabalho: `git fetch upstream` e `git merge upstream/main`. Resolva conflitos preservando a mudança do Paper e reaplicando a do DreamServer por cima.
+- **Versão fixa: Minecraft 26.4** (pedido do dono, por enquanto). Não mesclar commits do Paper que mudem `mcVersion`
+  (ex.: o 26.4.1, revertido em `13c6284`); traga só correções que funcionem na 26.4, com `git cherry-pick -x`.
+  O workflow de sincronização não mescla quando o Paper está em outra versão. Para sair da 26.4 no futuro:
+  `git revert 13c6284` (desfaz a reversão) e depois `git merge upstream/main`.
 - Remotes: `origin` = github.com/uinnn/DreamServer, `upstream` = github.com/PaperMC/Paper.
 - O workflow `.github/workflows/sync-upstream.yml` faz esse merge todo dia; se houver conflito ele falha e precisa ser resolvido manualmente.
 
