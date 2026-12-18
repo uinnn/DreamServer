@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Fri, 18 Dec 2026 19:22:32 -0400
+Subject: [PATCH] DreamServer data of blocks
+
+
+diff --git a/net/minecraft/world/entity/item/FallingBlockEntity.java b/net/minecraft/world/entity/item/FallingBlockEntity.java
+index a281f4fd7cc0c3710f9a1b5faf4fc3fd2faa539b..3290d2ed0e1ad5ca6bd44cf52afbab9e5c394989 100644
+--- a/net/minecraft/world/entity/item/FallingBlockEntity.java
++++ b/net/minecraft/world/entity/item/FallingBlockEntity.java
+@@ -97,6 +97,7 @@ public class FallingBlockEntity extends Entity {
+             level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, state.trySetValue(BlockStateProperties.WATERLOGGED, false)
+         );
+         if (!org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(entity, pos, state.getFluidState().createLegacyBlock())) return entity; // CraftBukkit
++        com.dreamserver.world.BlockStore.fall(level, pos, entity); // DreamServer - data of blocks
+         level.setBlockAndUpdate(pos, state.getFluidState().createLegacyBlock());
+         level.addFreshEntity(entity);
+         return entity;
+@@ -213,6 +214,7 @@ public class FallingBlockEntity extends Entity {
+                                 }
+                                 // CraftBukkit end
+                                 if (this.level().setBlockAndUpdate(pos, this.blockState)) {
++                                    com.dreamserver.world.BlockStore.land(this.level(), pos, this); // DreamServer - data of blocks
+                                     serverLevel.getChunkSource()
+                                         .chunkMap
+                                         .sendToTrackingPlayers(this, new ClientboundBlockUpdatePacket(pos, this.level().getBlockState(pos)));
+diff --git a/net/minecraft/world/level/block/piston/PistonBaseBlock.java b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+index 5c950a49804639f40dd5f544be3b79d9e9f42625..dc6d4973cdea630c0c69641ff75fa62e9eda8a8c 100644
+--- a/net/minecraft/world/level/block/piston/PistonBaseBlock.java
++++ b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+@@ -355,6 +355,7 @@ public class PistonBaseBlock extends DirectionalBlock {
+             return false;
+         }
+         // CraftBukkit end
++        final var dreamData = com.dreamserver.world.BlockStore.lift(level, toPush); // DreamServer - data of blocks
+ 
+         for (int i = toDestroy.size() - 1; i >= 0; i--) {
+             BlockPos pos = toDestroy.get(i);
+@@ -413,6 +414,7 @@ public class PistonBaseBlock extends DirectionalBlock {
+         for (BlockPos pos : deleteAfterMove.keySet()) {
+             level.setBlock(pos, air, Block.UPDATE_MOVE_BY_PISTON | Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+         }
++        com.dreamserver.world.BlockStore.drop(level, dreamData, pushDirection); // DreamServer - data of blocks
+ 
+         for (Entry<BlockPos, BlockState> entry : deleteAfterMove.entrySet()) {
+             BlockPos pos = entry.getKey();
+diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
+index ef3993a54e9b5e2ac8e9b328d4cd02aa794efc93..01e00fef38b69378f831425b2c1c6f499dc43f89 100644
+--- a/net/minecraft/world/level/chunk/LevelChunk.java
++++ b/net/minecraft/world/level/chunk/LevelChunk.java
+@@ -65,6 +65,7 @@ import org.slf4j.Logger;
+ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemLevelChunk, ca.spottedleaf.moonrise.patches.starlight.chunk.StarlightChunk, ca.spottedleaf.moonrise.patches.getblock.GetBlockChunk { // Paper - rewrite chunk system // Paper - get block chunk optimisation
+     private static final Logger LOGGER = LogUtils.getLogger();
+     public int dreamVersion; // DreamServer - counts changes players can see
++    public com.dreamserver.world.@Nullable BlockStore dreamData; // DreamServer - data of blocks
+     public com.dreamserver.network.ChunkPacketCache.@Nullable Entry dreamPacket; // DreamServer - packet shared between players
+     private static final TickingBlockEntity NULL_TICKER = new TickingBlockEntity() {
+         @Override
+@@ -374,6 +375,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+         }
+         this.dreamVersion++; // DreamServer - share chunk packets between players
+         com.dreamserver.world.AreaClock.changed(this, pos, oldState, state); // DreamServer - how much of an area is broken
++        if (this.dreamData != null) this.dreamData.changed(this, pos, oldState, state); // DreamServer - data of blocks
+ 
+         Block newBlock = state.getBlock();
+         this.heightmaps.get(Heightmap.Types.MOTION_BLOCKING).update(localX, y, localZ, state);
+diff --git a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
+index de28897bfcfdedbfb96434b1a88f1b2a2697c496..8098aff23eef192290ca60230c13f6a6bd669b6b 100644
+--- a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
++++ b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
+@@ -424,6 +424,7 @@ public record SerializableChunkData(
+         // CraftBukkit start - load chunk persistent data from nbt - SPIGOT-6814: Already load PDC here to account for 1.17 to 1.18 chunk upgrading.
+         if (this.persistentDataContainer instanceof CompoundTag compoundTag) {
+             chunk.persistentDataContainer.putAll(compoundTag);
++            com.dreamserver.world.BlockStore.load(chunk); // DreamServer - data of blocks
+         }
+         // CraftBukkit end
+ 
+@@ -556,6 +557,7 @@ public record SerializableChunkData(
+         NoiseBiomeChunk noiseBiomeChunk = chunk instanceof ProtoChunk protoChunk ? protoChunk.getNoiseBiomeChunk() : null;
+         // CraftBukkit start - store chunk persistent data in nbt
+         CompoundTag persistentDataContainer = null;
++        com.dreamserver.world.BlockStore.save(chunk); // DreamServer - data of blocks
+         if (!chunk.persistentDataContainer.isEmpty()) { // SPIGOT-6814: Always save PDC to account for 1.17 to 1.18 chunk upgrading.
+             persistentDataContainer = chunk.persistentDataContainer.toTagCompound();
+         }

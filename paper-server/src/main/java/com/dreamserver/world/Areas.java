@@ -345,12 +345,13 @@ public final class Areas {
     private static void copy(final String name, final ServerLevel level, final BlockPos min, final BlockPos max, final List<ChunkPos> chunks, final boolean entities, final boolean follow, final BiConsumer<@Nullable AreaModel, @Nullable String> done) {
         final int sizeX = max.getX() - min.getX() + 1, sizeY = max.getY() - min.getY() + 1, sizeZ = max.getZ() - min.getZ() + 1, minY = level.getMinY();
         final Map<ChunkPos, LevelChunkSection[]> copies = new HashMap<>();
-        final List<CompoundTag> blockEntities = new ArrayList<>(), saved = new ArrayList<>();
+        final List<CompoundTag> blockEntities = new ArrayList<>(), saved = new ArrayList<>(), data = new ArrayList<>();
         for (final ChunkPos at : chunks) {
             final LevelChunk chunk = level.getChunk(at.x(), at.z());
             final LevelChunkSection[] sections = new LevelChunkSection[chunk.getSections().length];
             for (int s = min.getY() - minY >> 4; s <= max.getY() - minY >> 4; s++) sections[s] = chunk.getSections()[s].copy();
             copies.put(at, sections);
+            data.addAll(BlockStore.copy(chunk, min, max));
             for (final BlockPos pos : chunk.getBlockEntitiesPos()) {
                 final CompoundTag tag = inside(pos, min, max) ? chunk.getBlockEntityNbtForSaving(pos, level.registryAccess()) : null;
                 if (tag != null) blockEntities.add(AreaModel.movedBlockEntity(tag, -min.getX(), -min.getY(), -min.getZ()));
@@ -367,6 +368,7 @@ public final class Areas {
         }
         work("save", level, () -> {
             final AreaModel model = new AreaModel(sizeX, sizeY, sizeZ, blockEntities, entities ? saved : null);
+            model.data.addAll(data);
             for (int z = min.getZ(); z <= max.getZ(); z++) {
                 for (int x = min.getX(); x <= max.getX(); x++) {
                     final LevelChunkSection[] sections = copies.get(new ChunkPos(x >> 4, z >> 4));
@@ -417,7 +419,7 @@ public final class Areas {
         return new AABB(min.getX(), min.getY(), min.getZ(), max.getX() + 1, max.getY() + 1, max.getZ() + 1);
     }
 
-    private static boolean inside(final BlockPos pos, final BlockPos min, final BlockPos max) {
+    static boolean inside(final BlockPos pos, final BlockPos min, final BlockPos max) {
         return pos.getX() >= min.getX() && pos.getX() <= max.getX() && pos.getY() >= min.getY() && pos.getY() <= max.getY() && pos.getZ() >= min.getZ() && pos.getZ() <= max.getZ();
     }
 
@@ -684,6 +686,7 @@ public final class Areas {
             this.slices++;
             if (!this.blocks(chunk, deadline)) return false;
             this.blockEntities(chunk);
+            this.data(chunk);
             this.stopScheduled(chunk);
             if (this.changed.size() > WHOLE_CHUNK) {
                 this.level.getWorld().refreshChunk(chunk.getPos().x(), chunk.getPos().z());
@@ -737,6 +740,20 @@ public final class Areas {
             final BoundingBox part = new BoundingBox(Math.max(x, this.min.getX()), this.min.getY(), Math.max(z, this.min.getZ()), Math.min(x + 15, this.max.getX()), this.max.getY(), Math.min(z + 15, this.max.getZ()));
             this.level.getBlockTicks().clearArea(part);
             this.level.getFluidTicks().clearArea(part);
+        }
+
+        private boolean kept(final BlockPos pos) { // not a part of what the model says
+            return this.look.at(pos.getX() - this.min.getX(), pos.getY() - this.min.getY(), pos.getZ() - this.min.getZ()) == null;
+        }
+
+        /** The data that plugins keep on blocks. */
+        private void data(final LevelChunk chunk) {
+            final Map<BlockPos, CompoundTag> wanted = new HashMap<>();
+            for (final CompoundTag tag : this.model.data) {
+                final BlockPos pos = AreaModel.position(tag).offset(this.min);
+                if (pos.getX() >> 4 == chunk.getPos().x() && pos.getZ() >> 4 == chunk.getPos().z() && !this.kept(pos) && !this.look.filled(this.model.get(pos.getX() - this.min.getX(), pos.getY() - this.min.getY(), pos.getZ() - this.min.getZ()))) wanted.put(pos, tag);
+            }
+            BlockStore.restore(chunk, BlockStore.positions(chunk, this.min, this.max).stream().filter(pos -> !this.kept(pos)).toList(), wanted);
         }
 
         private void blockEntities(final LevelChunk chunk) {

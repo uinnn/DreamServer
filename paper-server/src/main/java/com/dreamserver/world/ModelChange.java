@@ -144,6 +144,10 @@ public final class ModelChange {
             final BlockPos pos = AreaModel.position(tag);
             out.blockEntities.add(at(tag, newX.of(pos.getX(), pos.getZ()), pos.getY(), newZ.of(pos.getX(), pos.getZ())));
         }
+        for (final CompoundTag tag : m.data) {
+            final BlockPos pos = AreaModel.position(tag);
+            out.data.add(at(tag, newX.of(pos.getX(), pos.getZ()), pos.getY(), newZ.of(pos.getX(), pos.getZ())));
+        }
         if (m.entities != null) for (final CompoundTag tag : m.entities) out.entities.add(turnedEntity(tag, newX, newZ, pointX, pointZ, yaw, direction));
         return out;
     }
@@ -188,6 +192,7 @@ public final class ModelChange {
             final BlockPos pos = AreaModel.position(tag);
             out.blockEntities.add(at(tag, pos.getX(), m.sizeY - 1 - pos.getY(), pos.getZ()));
         }
+        for (final CompoundTag tag : m.data) out.data.add(at(tag, AreaModel.position(tag).getX(), m.sizeY - 1 - AreaModel.position(tag).getY(), AreaModel.position(tag).getZ()));
         return out;
     }
 
@@ -261,6 +266,7 @@ public final class ModelChange {
     private static AreaModel swap(final AreaModel m, final PalettedContainerFactory f, final Map<Block, Block> swaps) {
         final AreaModel out = sized(m, m.sizeX, m.sizeY, m.sizeZ, true);
         out.biomes.putAll(m.biomes); // nothing moved
+        out.data.addAll(m.data);
         blocks(m, (x, y, z, old) -> {
             final Block other = swaps.get(old.getBlock());
             out.set(f, x, y, z, other == null ? old : other.withPropertiesOf(old));
@@ -287,6 +293,7 @@ public final class ModelChange {
                     final int dx = ix * m.sizeX, dy = iy * m.sizeY, dz = iz * m.sizeZ;
                     blocks(m, (x, y, z, state) -> out.set(f, x + dx, y + dy, z + dz, state));
                     for (final CompoundTag tag : m.blockEntities) out.blockEntities.add(AreaModel.movedBlockEntity(tag, dx, dy, dz));
+                    for (final CompoundTag tag : m.data) out.data.add(AreaModel.movedBlockEntity(tag, dx, dy, dz));
                     if (m.entities != null) for (final CompoundTag tag : m.entities) out.entities.add(AreaModel.movedEntity(tag, dx, dy, dz));
                 }
             }
@@ -318,6 +325,10 @@ public final class ModelChange {
         final AreaModel out = sized(m, b[3] - b[0] + 1, b[4] - b[1] + 1, b[5] - b[2] + 1, true);
         blocks(m, (x, y, z, state) -> out.set(f, x - b[0], y - b[1], z - b[2], state));
         for (final CompoundTag tag : m.blockEntities) out.blockEntities.add(AreaModel.movedBlockEntity(tag, -b[0], -b[1], -b[2]));
+        for (final CompoundTag tag : m.data) {
+            final BlockPos pos = AreaModel.position(tag).offset(-b[0], -b[1], -b[2]);
+            if (pos.getX() >= 0 && pos.getY() >= 0 && pos.getZ() >= 0 && pos.getX() < out.sizeX && pos.getY() < out.sizeY && pos.getZ() < out.sizeZ) out.data.add(AreaModel.movedBlockEntity(tag, -b[0], -b[1], -b[2]));
+        }
         if (m.entities != null) {
             for (final CompoundTag tag : m.entities) {
                 final CompoundTag moved = AreaModel.movedEntity(tag, -b[0], -b[1], -b[2]);

@@ -173,6 +173,12 @@ public final class DreamCommand extends Command {
         }
         final ServerLevel level = ((CraftWorld) target.getWorld()).getHandle();
         final BlockEntity blockEntity = level.getBlockEntity(new BlockPos(target.getX(), target.getY(), target.getZ()));
+        final java.util.Map<String, String> data = com.dreamserver.world.BlockStore.describe(level, new BlockPos(target.getX(), target.getY(), target.getZ()));
+        if (!data.isEmpty()) {
+            final Card card = Card.of(Card.BLOCKS, "item/name_tag", target.getType().getKey().toString(), "data of plugins").section("Values");
+            data.forEach((key, value) -> card.stat(key, value.length() > 60 ? value.substring(0, 60) + "..." : value));
+            card.send(sender);
+        }
         if (blockEntity == null) {
             Card.of(Card.BLOCKS, "item/spyglass", target.getType().getKey().toString(), "block check")
                 .section("State").stat("Block entity", "none", Card.DIM)

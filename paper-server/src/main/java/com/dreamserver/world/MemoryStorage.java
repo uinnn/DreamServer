@@ -149,6 +149,12 @@ public final class MemoryStorage {
                 final BlockPos pos = AreaModel.position(saved).offset(ox, oy, oz);
                 if (pos.getX() >> 4 == x && pos.getZ() >> 4 == z) blockEntities.add(AreaModel.movedBlockEntity(saved, ox, oy, oz));
             }
+            final CompoundTag data = BlockStore.chunkTag(this.model.data, ox, oy, oz, x, z);
+            if (data != null) {
+                final CompoundTag values = new CompoundTag();
+                values.put(BlockStore.KEY, data);
+                tag.put("ChunkBukkitValues", values);
+            }
             return tag;
         }
 
@@ -162,8 +168,9 @@ public final class MemoryStorage {
         }
 
         private boolean compare(final int x, final int z, final CompoundTag tag) {
-            if (!tag.getListOrEmpty("block_ticks").isEmpty() || !tag.getListOrEmpty("fluid_ticks").isEmpty() || !tag.getCompoundOrEmpty("ChunkBukkitValues").isEmpty()) return false;
+            if (!tag.getListOrEmpty("block_ticks").isEmpty() || !tag.getListOrEmpty("fluid_ticks").isEmpty()) return false;
             final CompoundTag original = this.chunk(x, z);
+            if (!tag.getCompoundOrEmpty("ChunkBukkitValues").equals(original.getCompoundOrEmpty("ChunkBukkitValues"))) return false;
             if (!byPosition(tag).equals(byPosition(original))) return false;
             final Map<Byte, CompoundTag> now = sections(tag), before = sections(original);
             if (!now.keySet().containsAll(before.keySet())) return false;

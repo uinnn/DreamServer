@@ -21,7 +21,7 @@ Do console: `/dream model save mina x1 y1 z1 x2 y2 z2 world [entities]` e `/drea
 - **Volta:** blocos, baús com os itens do modelo, placas e outros blocos com dados. Itens, XP e flechas no chão somem. Água, lava, fogo e redstone
   agendados param. Com `entities`, todas as entidades da área são trocadas pelas do modelo; sem, ficam como estão.
 - **Jogadores** continuam na área; quem ficar dentro de um bloco vai para a superfície.
-- **Não volta:** biomas e dados que plugins guardam por fora (proteções, hologramas).
+- **Não volta:** biomas e dados que plugins guardam por fora (proteções, hologramas). Dados em blocos da [API](API.md) voltam.
 - Água de fora da área pode entrar pela borda, como em qualquer lugar do mundo.
 
 `place` troca o que havia no lugar; `/dream chunk undo` desfaz a colocação. Limite de 1024 chunks por modelo.

@@ -136,6 +136,36 @@ public final class DreamApi implements Dream {
         return out;
     }
 
+    @Override
+    public com.dreamserver.api.data.DreamBlock blockData(final org.bukkit.block.Block block) {
+        return BlockStore.view(level(block.getWorld()), new BlockPos(block.getX(), block.getY(), block.getZ()));
+    }
+
+    @Override
+    public List<com.dreamserver.api.data.DreamBlock> blocksWithData(final org.bukkit.Chunk chunk, final io.papermc.paper.persistence.PersistentDataKey<?> key) {
+        main();
+        final ServerLevel level = level(chunk.getWorld());
+        return BlockStore.find(level, level.getChunk(chunk.getX(), chunk.getZ()), key);
+    }
+
+    @Override
+    public List<com.dreamserver.api.data.DreamBlock> blocksWithData(final World world, final io.papermc.paper.persistence.PersistentDataKey<?> key) {
+        main();
+        final ServerLevel level = level(world);
+        final List<com.dreamserver.api.data.DreamBlock> out = new java.util.ArrayList<>();
+        for (final org.bukkit.Chunk loaded : world.getLoadedChunks()) {
+            final var chunk = level.getChunkSource().getChunkNow(loaded.getX(), loaded.getZ());
+            if (chunk != null && chunk.dreamData != null) out.addAll(BlockStore.find(level, chunk, key));
+        }
+        return out;
+    }
+
+    @Override
+    public List<com.dreamserver.api.data.DreamBlock> blocksWithData(final Location center, final double distance, final io.papermc.paper.persistence.PersistentDataKey<?> key) {
+        main();
+        return BlockStore.find(level(center.getWorld()), center, distance, key);
+    }
+
     private record InstanceView(Instances.Instance instance) implements DreamInstance {
         @Override
         public String name() {

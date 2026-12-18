@@ -1,10 +1,14 @@
 package com.dreamserver.api;
 
+import com.dreamserver.api.data.DreamBlock;
+import io.papermc.paper.persistence.PersistentDataKey;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.util.BoundingBox;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NullMarked;
@@ -58,6 +62,19 @@ public interface Dream {
      * @param model the name of a model, also with changes
      */
     CompletableFuture<DreamInstance> createInstance(String name, String model);
+
+    /** Use {@link DreamBlock#of(org.bukkit.block.Block)}. */
+    @ApiStatus.Internal
+    DreamBlock blockData(Block block);
+
+    @ApiStatus.Internal
+    List<DreamBlock> blocksWithData(Chunk chunk, PersistentDataKey<?> key);
+
+    @ApiStatus.Internal
+    List<DreamBlock> blocksWithData(World world, PersistentDataKey<?> key);
+
+    @ApiStatus.Internal
+    List<DreamBlock> blocksWithData(Location center, double distance, PersistentDataKey<?> key);
 
     /** Not for plugins. */
     @ApiStatus.Internal

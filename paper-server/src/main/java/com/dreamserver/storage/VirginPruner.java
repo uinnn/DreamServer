@@ -123,6 +123,7 @@ public final class VirginPruner {
         try {
             final CompoundTag tag = NbtIo.read(new DataInputStream(new ByteArrayInputStream(raw)), NbtAccounter.unlimitedHeap());
             final String status = tag.getStringOr("Status", tag.getStringOr("status", ""));
+            if (!tag.getCompoundOrEmpty("ChunkBukkitValues").isEmpty()) return false; // a plugin keeps something here
             return status.endsWith("full") && tag.getLongOr("InhabitedTime", Long.MAX_VALUE) <= maxInhabited;
         } catch (final IOException ex) {
             return false;

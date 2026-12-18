@@ -40,6 +40,8 @@ public final class AreaModel {
     private final int sectionsX, sectionsZ;
     private final @Nullable PalettedContainer<BlockState>[] sections; // null: only air
     final List<CompoundTag> blockEntities;
+    /** Data of blocks, see {@link BlockStore}: {x, y, z, b, p}. */
+    final List<CompoundTag> data = new ArrayList<>();
     /** Null when the model was made without entities. */
     final @Nullable List<CompoundTag> entities;
 
@@ -165,6 +167,7 @@ public final class AreaModel {
         }
         root.put("Sections", list);
         root.put("BlockEntities", list(this.blockEntities));
+        if (!this.data.isEmpty()) root.put("Data", list(this.data));
         if (this.entities != null) root.put("Entities", list(this.entities));
         if (this.origin != null) {
             root.putIntArray("Origin", new int[] {this.origin.x, this.origin.y, this.origin.z, this.origin.minY});
@@ -197,6 +200,7 @@ public final class AreaModel {
         final int[] origin = root.getIntArray("Origin").orElse(null);
         if (origin != null) model.origin = new Origin(origin[0], origin[1], origin[2], root.getStringOr("Environment", "NORMAL"), origin[3]);
         model.mainBiome = root.get("MainBiome");
+        model.data.addAll(compounds(root.getListOrEmpty("Data")));
         for (final CompoundTag biome : compounds(root.getListOrEmpty("Biomes"))) model.biomes.put(biome.getLongOr("At", 0), biome.get("Data"));
         return model;
     }
