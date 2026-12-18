@@ -52,6 +52,7 @@ final class ReportWriter {
                 allocations(w, s);
                 locks(w, s);
                 spikeTraces(w, s);
+                if (s.blocking() != null) s.blocking().write(w);
                 if (s.timings != null) timings(w, s.timings, s.startNanos);
                 if (s.terrain != null) s.terrain.write(w);
             }
@@ -342,6 +343,7 @@ final class ReportWriter {
             listeners(w, "asyncListeners", t.asyncListeners);
         }
         t.events.write(w);
+        t.commands.write(w);
         tasks(w, "tasks", t.tasks);
         synchronized (t.asyncTasks) {
             tasks(w, "asyncTasks", t.asyncTasks);

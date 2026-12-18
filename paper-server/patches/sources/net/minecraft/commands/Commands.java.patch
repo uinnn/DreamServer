@@ -84,7 +84,7 @@
      }
  
      public void performPrefixedCommand(final CommandSourceStack sender, String command) {
-@@ -285,6 +_,13 @@
+@@ -285,6 +_,14 @@
      }
  
      public static void performCommand(final CommandSourceStack executionContext, final ParseBox.Result command, final String commandString) {
@@ -95,6 +95,7 @@
 +    public static void performCommand(final CommandSourceStack executionContext, final ParseBox.Result command, final String commandString, final boolean throwCommandError) {
 +        org.spigotmc.AsyncCatcher.catchOp("Cannot perform command async");
 +        // Paper end
++        final long dreamStart = com.dreamserver.profiler.DreamProfiler.commandStart(); // DreamServer - profiler
          Profiler.get().push(() -> "/" + commandString);
          ContextChain<CommandSourceStack> commandChain = finishParsing(command, executionContext);
  
@@ -114,6 +115,14 @@
                  StackTraceElement[] stackTrace = e.getStackTrace();
  
                  for (int i = 0; i < Math.min(stackTrace.length, 3); i++) {
+@@ -318,6 +_,7 @@
+             }
+         } finally {
+             Profiler.get().pop();
++            com.dreamserver.profiler.DreamProfiler.commandEnd(executionContext, commandString, dreamStart); // DreamServer - profiler
+         }
+     }
+ 
 @@ -325,12 +_,16 @@
          try {
              return command.unpack();

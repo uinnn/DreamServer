@@ -9,10 +9,10 @@ export function parseMinutes(text) {
   const out = [];
   for (const line of lines.slice(1)) {
     const parts = line.split(",");
-    if (parts.length !== names.length) continue; // blank, or cut by a crash
+    if (parts.length > names.length || parts.length < 14) continue; // blank, or cut by a crash; old lines have fewer columns
     const m = {};
     let ok = true;
-    names.forEach((n, i) => { m[n] = Number(parts[i]); if (parts[i] === "" || !Number.isFinite(m[n])) ok = false; });
+    names.forEach((n, i) => { if (i >= parts.length) { m[n] = null; return; } m[n] = Number(parts[i]); if (parts[i] === "" || !Number.isFinite(m[n])) ok = false; });
     if (!ok) continue;
     m.t = m.minute * 60000;
     out.push(m);

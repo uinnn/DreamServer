@@ -2,6 +2,8 @@
 // link = tab with the details; apply = [[setting, value], ...] that the page can change (see tuning.js).
 import { timeByOwner } from "./stacks.js";
 import { simple } from "./util.js";
+import { waitsOf, KINDS } from "./blocking.js";
+import { playerCosts } from "./players.js";
 
 const hasTimings = (r) => !!(r.timings && r.timings.sampledTicks);
 /** Every chunk of every world with its cost in ms per tick, most expensive first. */
@@ -206,6 +208,19 @@ export function diagnose(r) {
     }
     const snapshot = tm.chunkIo.snapshot;
     if (snapshot && snapshot[0] / 1e6 / Math.max(1, t.count) > 2) out.push({ level: "warn", title: "Salvar chunks pesa no tick", evidence: `${num(snapshot[0] / 1e6 / t.count, 2)} ms por tick copiando chunks para salvar.`, fix: "Espalhe o salvamento por mais ticks.", link: "chunks", apply: [["paper-world.chunks.max-auto-save-chunks-per-tick", 8]] });
+  }
+
+  // ---- waits of the main thread, commands, players
+  const held = new Map();
+  for (const w of waitsOf(r)) { if (!w.plugin) continue; const key = w.plugin + "|" + w.kind, v = held.get(key) || { ...w, total: 0, count: 0, max: 0 }; v.total += w.total; v.count += w.count; v.max = Math.max(v.max, w.max); held.set(key, v); }
+  for (const w of [...held.values()].sort((a, b) => b.total - a.total).slice(0, 4)) {
+    if (w.max < 10 && w.total / dur < 0.002) continue;
+    out.push({ level: w.max > 50 || w.kind === "sleep" ? "bad" : "warn", title: `${w.plugin} faz o tick esperar: ${KINDS[w.kind][0].toLowerCase()}`, evidence: `${ms(w.total)} no total em ${w.count} ${w.count === 1 ? "vez" : "vezes"}; a mais longa segurou o servidor por ${ms(w.max)}.`, fix: KINDS[w.kind][3], link: "waits" });
+  }
+  if (hasTimings(r)) {
+    for (const [name, plugin, nanos, calls, max] of (r.timings.commands || []).filter((c) => c[4] > 50e6 && c[0] !== "dream").slice(0, 2)) out.push({ level: max > 250e6 ? "warn" : "info", title: `O comando /${name} travou um tick`, evidence: `Até ${ms(max / 1e6)} de uma vez${plugin ? `, do plugin ${plugin}` : ""}; ${calls} ${calls === 1 ? "uso" : "usos"}, ${ms(nanos / 1e6)} no total.`, fix: "Se for de uso comum, limite quem pode usar ou procure uma opção mais leve no plugin.", link: "commands" });
+    const { players } = playerCosts(r), all = players.reduce((a, p) => a + p.shared, 0), first = players[0];
+    if (players.length >= 3 && first.shared > 3 && first.shared / all > 0.5) out.push({ level: "warn", title: `Metade do custo do mundo está em volta de ${first.name}`, evidence: `${first.shared.toFixed(1).replace(".", ",")} ms por tick, com ${Math.round(first.entities)} entidades por perto.`, fix: "Quase sempre é uma farm grande. Veja na aba Jogadores o que há em volta e vá até lá.", link: "players" });
   }
 
   const order = { bad: 0, warn: 1, info: 2, good: 3 };

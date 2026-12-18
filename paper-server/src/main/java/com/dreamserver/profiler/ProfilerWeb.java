@@ -155,10 +155,15 @@ public final class ProfilerWeb {
             json(exchange, 401, body);
             return;
         }
-        final boolean edit = action.equals("set") || action.equals("undo");
+        final boolean plan = action.equals("plans") || action.equals("test") || action.equals("test-stop");
+        final boolean edit = plan || action.equals("set") || action.equals("undo");
         if (edit ? !GlobalSettings.INSTANCE.profilerWebEdit : !GlobalSettings.INSTANCE.profilerWebControls) {
             body.addProperty("error", edit ? "editing is off (profiler.web.edit)" : "controls are off (profiler.web.controls)");
             json(exchange, 403, body);
+            return;
+        }
+        if (plan) {
+            plan(exchange, action);
             return;
         }
         if (edit) {
@@ -230,6 +235,34 @@ public final class ProfilerWeb {
         }
     }
 
+    /** Goals, time profiles and setting tests. */
+    private static void plan(final HttpExchange exchange, final String action) throws IOException {
+        final JsonObject request;
+        try {
+            request = com.google.gson.JsonParser.parseString(new String(exchange.getRequestBody().readNBytes(65536), StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (final RuntimeException ex) {
+            invalid(exchange);
+            return;
+        }
+        onServer(exchange, () -> {
+            try {
+                return switch (action) {
+                    case "test" -> Plans.startTest(request.get("key").getAsString(), request.get("value").getAsString(), request.get("seconds").getAsInt());
+                    case "test-stop" -> Plans.stopTest();
+                    default -> Plans.edit(request);
+                };
+            } catch (final NullPointerException | IllegalStateException | ClassCastException | UnsupportedOperationException | NumberFormatException ex) { // missing or wrong field
+                throw new SiteTuning.Refused("pedido inválido");
+            }
+        });
+    }
+
+    private static void invalid(final HttpExchange exchange) throws IOException {
+        final JsonObject error = new JsonObject();
+        error.addProperty("error", "pedido inválido");
+        json(exchange, 400, error);
+    }
+
     private static void tune(final HttpExchange exchange, final String action) throws IOException {
         final byte[] raw = exchange.getRequestBody().readNBytes(4096);
         final String first;
@@ -239,9 +272,7 @@ public final class ProfilerWeb {
             first = request.get(action.equals("set") ? "key" : "id").getAsString();
             value = !request.has("value") || request.get("value").isJsonNull() ? null : request.get("value").getAsString();
         } catch (final RuntimeException ex) {
-            final JsonObject error = new JsonObject();
-            error.addProperty("error", "pedido inválido");
-            json(exchange, 400, error);
+            invalid(exchange);
             return;
         }
         onServer(exchange, () -> action.equals("set") ? SiteTuning.set(first, value) : SiteTuning.undo(first));
@@ -332,6 +363,14 @@ public final class ProfilerWeb {
         if (route.equals("tuning")) {
             onServer(exchange, () -> {
                 final JsonObject body = SiteTuning.describe();
+                body.addProperty("edit", GlobalSettings.INSTANCE.profilerWebEdit);
+                return body;
+            });
+            return;
+        }
+        if (route.equals("plans")) {
+            onServer(exchange, () -> {
+                final JsonObject body = Plans.state();
                 body.addProperty("edit", GlobalSettings.INSTANCE.profilerWebEdit);
                 return body;
             });

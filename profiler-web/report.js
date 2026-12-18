@@ -8,6 +8,13 @@ import { closeExplain } from "./explain-panel.js";
 import { renderEvents, eventsOf, eventName } from "./events.js";
 import { renderPlugins } from "./plugins.js";
 import { aiPanel } from "./ai-report.js";
+import { renderCommands, commandsOf } from "./commands.js";
+import { renderBlocking } from "./blocking.js";
+import { renderPlayers } from "./players.js";
+import { renderScreens } from "./screens.js";
+import { checkReport } from "./planning.js";
+import { goalRow } from "./plan.js";
+import { api } from "./net.js";
 import { diagnose, health } from "./diagnose.js";
 import { renderMap } from "./map.js";
 import { tuning, suggestions, bindSuggestions } from "./tuning.js";
@@ -88,8 +95,9 @@ const TABS = {
           ${stat("Pausas do GC", fmt(gc, 0) + " ms", `${r.gc.length} coletas`, level(gc / Math.max(1, r.meta.durationMs), 0.01, 0.05))}
           ${stat("Jogadores", fmt(peak(column(r, "players")), 0), "no pico")}${stat("Entidades", fmt(avg(column(r, "entities")), 0), `${fmt(avg(column(r, "chunks")), 0)} chunks carregados`)}</div></div>
       <div class="grid g2"><div class="card"><h2>O que fazer primeiro<small><a href="#/r/${r.id}/diagnosis">ver tudo (${f.findings.length})</a></small></h2><div class="findings" id="o-top">${open.slice(0, 3).map((x) => findingHtml(r, x)).join("") || empty("Nenhum problema em aberto.")}</div></div>
-        <div class="stack">${card("Para onde vai cada tick", `<div id="o-donut"></div>`, f.t ? "clique numa parte para abrir" : "")}${card("Tempo por tick", `<div id="o-mspt"></div>`, "linha tracejada: limite de 50 ms")}</div></div>`;
+        <div class="stack"><div id="o-goals" hidden></div>${card("Para onde vai cada tick", `<div id="o-donut"></div>`, f.t ? "clique numa parte para abrir" : "")}${card("Tempo por tick", `<div id="o-mspt"></div>`, "linha tracejada: limite de 50 ms")}</div></div>`;
     bindFindings($("o-top"), () => TABS.overview[1](el, r));
+    api("plans").then((p) => { const goals = checkReport(p.goals, r), box = $("o-goals"); if (!goals.length || !box?.isConnected) return; box.hidden = false; box.innerHTML = card("Suas metas", `<div class="goals">${goals.map(goalRow).join("")}</div>`, "nesta gravação"); }).catch(() => {});
     if (f.t) donut($("o-donut"), tickParts(r), { format: ms, center: fmt(f.mspt, 1), note: "ms por tick", max: 8 });
     else if (f.server) donut($("o-donut"), timeByOwner(r, f.server).map((o) => ({ label: o.name, value: o.samples })), { format: (v) => fmt(v, 0) + " amostras", center: "CPU", note: "por componente" });
     line($("o-mspt"), column(r, "t"), [{ name: "pior do segundo", values: column(r, "msptMax"), color: css("--c2") }, { name: "média", values: column(r, "msptAvg"), color: css("--local-ink") }], { unit: " ms", threshold: 50, height: 170, marks: spikeMarks(r) });
@@ -165,6 +173,10 @@ const TABS = {
   }],
 
   events: ["Eventos", renderEvents],
+  commands: ["Comandos", renderCommands],
+  waits: ["Esperas no tick", renderBlocking],
+  screens: ["Textos e menus", renderScreens],
+  players: ["Jogadores", renderPlayers],
   plugins: ["Plugins", renderPlugins],
 
   chunks: ["Chunks", (el, r) => {
@@ -241,7 +253,7 @@ const TABS = {
     table($("v-plugins"), [{ label: "Plugin", value: (p) => p.name }, { label: "Versão", value: (p) => p.version, cls: "mono" }, { label: "Estado", value: (p) => (p.enabled ? "ativo" : "desativado"), html: (p) => pill(p.enabled ? "ativo" : "desativado", p.enabled ? "good" : "bad") }], r.plugins, { sort: 0, empty: "Nenhum plugin." });
   }],
 };
-const GROUPS = [["", ["overview", "diagnosis", "timeline", "spikes"]], ["O que pesa", ["tick", "map", "entities", "blocks", "ai", "plugins", "events"]], ["Sistema", ["chunks", "network", "cpu", "memory", "server"]]];
+const GROUPS = [["", ["overview", "diagnosis", "timeline", "spikes"]], ["O que pesa", ["tick", "map", "players", "entities", "blocks", "ai", "waits"]], ["Plugins", ["plugins", "events", "commands", "screens"]], ["Sistema", ["chunks", "network", "cpu", "memory", "server"]]];
 const OLD = { diagnostico: "diagnosis", tempo: "timeline", stages: "tick", chunkio: "chunks", spike: "spikes", gc: "memory" }; // links of the previous version
 
 // ---------------------------------------------------------------- entities and block entities
@@ -314,7 +326,7 @@ export function className(c) {
   return m ? (m[2] ? simple(m[2]) : arrays["[" + m[3]].slice(0, -2)) + "[]".repeat(m[1].length) : simple(c);
 }
 function stageName(name) {
-  const map = { levels: "Mundos", entities: "Entidades", blockEntities: "Blocos com função", chunkSource: "Chunks", connection: "Rede e comandos", players: "Jogadores", tick: "Tick", "send chunks": "Envio de chunks", checkDespawn: "Sumiço de mobs", raid: "Invasões", tickPending: "Atualizações agendadas", blockTicks: "Blocos agendados", fluidTicks: "Água e lava", weather: "Clima", "world border": "Borda do mundo", commandFunctions: "Funções", clocks: "Relógios", spawner: "Spawn de mobs", chunks: "Chunks", entityTracking: "Envio de entidades aos jogadores", broadcast: "Envio de blocos mudados", blockEvents: "Pistões e blocos de ação" };
+  const map = { levels: "Mundos", entities: "Entidades", blockEntities: "Blocos com função", chunkSource: "Chunks", connection: "Rede e comandos", players: "Jogadores", tick: "Tick", "send chunks": "Envio de chunks", checkDespawn: "Sumiço de mobs", raid: "Invasões", tickPending: "Atualizações agendadas", blockTicks: "Blocos agendados", fluidTicks: "Água e lava", weather: "Clima", "world border": "Borda do mundo", commandFunctions: "Funções", command: "Comandos", clocks: "Relógios", spawner: "Spawn de mobs", chunks: "Chunks", entityTracking: "Envio de entidades aos jogadores", broadcast: "Envio de blocos mudados", blockEvents: "Pistões e blocos de ação" };
   const w = name.match(/^ServerLevel\[(.+)\] (.+)$/);
   return w ? `Mundo ${w[1]}` : map[name] || name;
 }
@@ -339,7 +351,8 @@ function searchIndex(r) {
   if (t) {
     for (const w of t.worlds) { for (const e of w.entityTypes) add("entities", short(e[0]), `entidade · ${ms(f.per(e[1]))}`); for (const b of w.blockTypes) add("blocks", short(b[0]), `bloco · ${ms(f.per(b[1]))}`); }
     for (const e of eventsOf(r)) out.push({ tab: "events", item: e.key, label: e.name, sub: `evento · ${eventName(e.name) || "de plugin"}`, filter: "", key: `${e.name} ${eventName(e.name)}`.toLowerCase() });
-    for (const p of t.network?.players || []) if (p.name) add("network", p.name, "jogador");
+    for (const p of t.network?.players || []) if (p.name) { add("players", p.name, "jogador · custo"); add("network", p.name, "jogador · rede"); }
+    for (const c of commandsOf(r)) add("commands", c.name, `comando · ${c.plugin}`);
     for (const a of (t.ai || []).slice(0, 200)) add("ai", simple(a[2]), `IA de ${short(a[0])}`);
   }
   return (r.index = out);
@@ -354,7 +367,7 @@ export async function renderReport($app, r, parts, alive) {
   if (!alive()) return;
   resetGroups();
   closeExplain();
-  const open = f.findings.filter((x) => x.level === "bad" || x.level === "warn").length, missing = (id) => !f.t && ["map", "entities", "blocks", "ai", "events", "chunks", "network"].includes(id);
+  const open = f.findings.filter((x) => x.level === "bad" || x.level === "warn").length, missing = (id) => !f.t && ["map", "entities", "blocks", "ai", "events", "commands", "players", "chunks", "network"].includes(id);
   const badge = { diagnosis: open, spikes: r.ticks.spikes.length };
   if ($app.dataset.report !== r.id || !$("tab-body")) {
     $app.dataset.report = r.id;
@@ -389,7 +402,7 @@ function bindFinder(r) {
 document.addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && $("find")) { e.preventDefault(); $("find").focus(); } });
 
 export function download(r) {
-  const clean = { ...r }; delete clean.facts; delete clean.index; delete clean.owners; delete clean.eventList; delete clean.pluginNumbers;
+  const clean = { ...r }; delete clean.facts; delete clean.index; delete clean.owners; delete clean.eventList; delete clean.pluginNumbers; delete clean.playerCosts; delete clean.ownerNamed;
   clean.threads = r.threads?.map(({ kids, ...th }) => th); // leaves out what the page calculated
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(clean)], { type: "application/json" }));

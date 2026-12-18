@@ -37,6 +37,7 @@ public final class DreamProfiler {
     private static volatile @Nullable History history;
     private static @Nullable SecondSeries series;
     private static boolean statsBlocked;
+    private static boolean plansBlocked;
 
     static @Nullable LiveStats live() {
         return live;
@@ -166,6 +167,17 @@ public final class DreamProfiler {
         if (t != null) try { t.events.event(event, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
     }
 
+    /** Commands are few: all of them are timed, not only those of the measured ticks. */
+    public static long commandStart() {
+        return timings == null ? 0L : System.nanoTime();
+    }
+
+    public static void commandEnd(final net.minecraft.commands.CommandSourceStack source, final String command, final long start) {
+        if (start == 0L) return;
+        final ServerTimings t = timings;
+        if (t != null) try { t.commands.add(source, command, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
     public static boolean eventCancelled(final org.bukkit.event.Event event) {
         try { return EventStats.cancelled(event); } catch (final RuntimeException ex) { return false; } // an event of a plugin may fail
     }
@@ -222,6 +234,14 @@ public final class DreamProfiler {
             } catch (final RuntimeException ex) { // never reaches the game
                 statsBlocked = true;
                 LOGGER.error("Live data and history turned off after an error", ex);
+            }
+        }
+        if (!plansBlocked) {
+            try {
+                Plans.tick(tickStart, tickEnd);
+            } catch (final RuntimeException ex) { // never reaches the game
+                plansBlocked = true;
+                LOGGER.error("Time profiles and setting tests turned off after an error", ex);
             }
         }
         final boolean wanted = GlobalSettings.INSTANCE.profilerBoxEnabled && !blackBoxBlocked;

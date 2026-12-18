@@ -34,6 +34,8 @@ public final class TemplateManager {
     private static Map<String, Map<String, Object>> resolvedWorlds = new LinkedHashMap<>();
     private static final List<String> WARNINGS = new ArrayList<>();
     private static boolean globalBridgeApplied;
+    /** Values that win over everything while the server runs and are never written: time profiles and setting tests. */
+    private static Map<String, Object> temporary = Map.of();
     private static boolean globalsLoaded;
 
     private TemplateManager() {
@@ -74,6 +76,7 @@ public final class TemplateManager {
             template.worlds().forEach((world, values) -> worlds.computeIfAbsent(world, w -> new LinkedHashMap<>()).putAll(values));
         }
         settings.putAll(overrides);
+        settings.putAll(temporary);
         worldOverrides.forEach((world, values) -> worlds.computeIfAbsent(world, w -> new LinkedHashMap<>()).putAll(values));
 
         validate(settings, "settings");
@@ -155,6 +158,7 @@ public final class TemplateManager {
         if (worldValues != null) {
             values.putAll(worldValues);
         }
+        values.putAll(temporary);
         final WorldSettings settings = new WorldSettings();
         final List<String> warnings = new ArrayList<>();
         SettingsRegistry.apply(settings, false, values, warnings);
@@ -232,6 +236,17 @@ public final class TemplateManager {
             applyGamerules(level);
             level.dreamRefreshAllBlockEntityTickers();
         }
+    }
+
+    /** Replaces the temporary values and applies them now (server thread). */
+    public static void temporary(final MinecraftServer server, final Map<String, Object> values) {
+        if (values.equals(temporary)) return;
+        temporary = Map.copyOf(values);
+        reload(server);
+    }
+
+    public static Map<String, Object> temporary() {
+        return temporary;
     }
 
     public static void logSummary() {

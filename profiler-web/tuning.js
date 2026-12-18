@@ -44,6 +44,8 @@ export async function tuning(fresh = false) {
   if (!state || fresh) { try { state = await api("tuning"); } catch { state = null; } }
   return state;
 }
+export const settingItem = (key) => item(key);
+export const shownValue = (v) => show(String(v));
 const item = (key) => state?.items.find((i) => i.key === key);
 const effective = (i) => (i.value === "-1" && i.key === "world.simulation-distance" ? `${state.serverSimulationDistance} (em uso)` : i.value === "-1" && i.key === "world.view-distance" ? `${state.serverViewDistance} (em uso)` : i.value);
 // numbers that cost less when lower / higher: a suggestion the server already beats is not shown
@@ -61,7 +63,7 @@ export function suggestions(list) {
     if (String(i.value).toLowerCase() === String(value).toLowerCase()) return `<div class="tune done">${pill("já aplicado", "good")} ${esc(SETTINGS[key][0])}: <b>${esc(show(i.value))}</b></div>`;
     return `<div class="tune" data-key="${esc(key)}" data-value="${esc(value)}"><div><b>${esc(SETTINGS[key][0])}</b>: ${esc(show(effective(i)))} → <b>${esc(show(String(value)))}</b>
       <div class="muted small">${esc(SETTINGS[key][1])}${SETTINGS[key][2] ? ` <span class="catch">Cuidado: ${esc(SETTINGS[key][2])}</span>` : ""}</div></div>
-      ${state.edit ? `<button class="btn primary" type="button" data-apply>Aplicar</button>` : `<button class="btn tiny" type="button" data-copy="${esc(`/dream template set ${key} ${value}`)}">copiar comando</button>`}</div>`;
+      ${state.edit ? `<span class="set-control"><a class="btn" href="#/plan/tests/${encodeURIComponent(key)}/${encodeURIComponent(value)}" title="Medir antes e depois, sem deixar mudado">Testar</a><button class="btn primary" type="button" data-apply>Aplicar</button></span>` : `<button class="btn tiny" type="button" data-copy="${esc(`/dream template set ${key} ${value}`)}">copiar comando</button>`}</div>`;
   }).join("");
 }
 
@@ -94,22 +96,23 @@ async function undo(id, button, box, after) {
 
 // ---------------------------------------------------------------- settings page
 const GROUPS = [["IA e entidades", /^(ai|entities)\./], ["Distâncias e spawn", /^world\./], ["Blocos", /^block-entities\./], ["Paper", /^paper-world\./]];
+/** Field to choose the value of a setting. */
+export const control = (i, edit) => i.type === "bool"
+  ? `<select aria-label="${esc(SETTINGS[i.key][0])}" ${edit ? "" : "disabled"}><option value="true"${i.value === "true" ? " selected" : ""}>ligado</option><option value="false"${i.value === "false" ? " selected" : ""}>desligado</option></select>`
+  : i.type === "choice" ? `<select aria-label="${esc(SETTINGS[i.key][0])}" ${edit ? "" : "disabled"}>${i.options.map((o) => `<option${o === i.value ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+  : `<input type="number" aria-label="${esc(SETTINGS[i.key][0])}" min="${i.min}" max="${i.max}" value="${esc(i.value)}" ${edit ? "" : "disabled"}>`;
 export async function renderTuning($app, alive) {
   await tuning(true);
   if (!alive()) return;
   const head = `<div class="report-head"><div><div class="muted small">Ajustes</div><div class="rtitle">Configurações de desempenho</div></div></div>`;
   if (!state) { $app.innerHTML = head + `<div class="card error">O servidor não respondeu. Tente de novo em alguns segundos.</div>`; return; }
-  const control = (i) => i.type === "bool"
-    ? `<select aria-label="${esc(SETTINGS[i.key][0])}" ${state.edit ? "" : "disabled"}><option value="true"${i.value === "true" ? " selected" : ""}>ligado</option><option value="false"${i.value === "false" ? " selected" : ""}>desligado</option></select>`
-    : i.type === "choice" ? `<select aria-label="${esc(SETTINGS[i.key][0])}" ${state.edit ? "" : "disabled"}>${i.options.map((o) => `<option${o === i.value ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
-    : `<input type="number" aria-label="${esc(SETTINGS[i.key][0])}" min="${i.min}" max="${i.max}" value="${esc(i.value)}" ${state.edit ? "" : "disabled"}>`;
   const items = state.items.filter((i) => SETTINGS[i.key]);
   $app.innerHTML = head + `
     ${state.edit ? `<p class="muted">As mudanças vão para <code>overrides</code> no dream.yml, valem na hora e podem ser desfeitas.</p>` : `<div class="finding info"><span class="dot" aria-hidden="true">i</span><div><div class="ftitle">Somente leitura</div><div class="muted">Para mudar por aqui, ligue <code>profiler.web.edit: true</code> no dream.yml e rode <code>/dream template reload</code>. Quem tiver o link poderá mudar estas configurações.</div></div></div>`}
     ${GROUPS.map(([name, match]) => `<section class="block"><h1>${name}</h1><div class="card settings">${items.filter((i) => match.test(i.key)).map((i) => `<div class="setting" data-key="${esc(i.key)}">
-      <div><b>${esc(SETTINGS[i.key][0])}</b> ${i.overridden ? pill("mudado no dream.yml", "good") : ""} ${i.players ? pill("muda o jogo", "warn") : ""}
+      <div><b>${esc(SETTINGS[i.key][0])}</b> ${i.overridden ? pill("mudado no dream.yml", "good") : ""} ${i.players ? pill("muda o jogo", "warn") : ""} ${i.temporary ? pill("controlado por um perfil ou teste", "info") : ""}
         <div class="muted small">${esc(SETTINGS[i.key][1])}${SETTINGS[i.key][2] ? ` <span class="catch">Cuidado: ${esc(SETTINGS[i.key][2])}</span>` : ""}</div><div class="mono muted small">${esc(i.key)}</div></div>
-      <div class="set-control">${control(i)}${state.edit ? `<button class="btn" type="button" data-save disabled>Salvar</button>${i.overridden ? `<button class="btn ghost" type="button" data-reset title="Voltar ao valor do template">Padrão</button>` : ""}` : ""}</div></div>`).join("") || empty("Nada neste grupo.")}</div></section>`).join("")}
+      <div class="set-control">${control(i, state.edit && !i.temporary)}${state.edit && !i.temporary ? `<button class="btn" type="button" data-save disabled>Salvar</button>${i.overridden ? `<button class="btn ghost" type="button" data-reset title="Voltar ao valor do template">Padrão</button>` : ""}` : ""}</div></div>`).join("") || empty("Nada neste grupo.")}</div></section>`).join("")}
     <section class="block"><h1>Mudanças feitas por aqui</h1>${card("Últimas mudanças", state.changes.length ? `<div class="settings">${[...state.changes].reverse().slice(0, 40).map((c) => `<div class="setting"><div><b>${esc(SETTINGS[c.key]?.[0] || c.key)}</b>: ${esc(show(c.from))} → ${esc(show(c.to))}<div class="muted small">${new Date(c.t).toLocaleString("pt-BR")}${c.undone ? " · desfeita" : ""}</div></div>
       ${state.edit && !c.undone ? `<button class="btn" type="button" data-undo="${esc(c.id)}">Desfazer</button>` : ""}</div>`).join("")}</div>` : empty("Nenhuma mudança ainda."))}</section>`;
   const again = () => renderTuning($app, alive);

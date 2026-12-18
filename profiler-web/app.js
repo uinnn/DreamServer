@@ -7,6 +7,8 @@ import { renderCompare } from "./compare.js";
 import { renderTuning } from "./tuning.js";
 import { mountLive } from "./live.js";
 import { renderHistory } from "./history.js";
+import { renderPlan } from "./plan.js";
+import { renderWeek } from "./week.js";
 
 const $app = document.getElementById("app"), $crumbs = document.getElementById("crumbs"), $tip = document.getElementById("tip");
 const ID = /^\d{8}-\d{6}(-auto|-mem)?$/;
@@ -23,7 +25,7 @@ let visit = 0; // changes on every navigation: a slow answer must not paint over
 async function route() {
   readToken();
   const parts = location.hash.replace(/^#/, "").replace(/\?.*$/, "").split("/").filter(Boolean), mine = ++visit, alive = () => mine === visit;
-  const page = ["live", "history", "tuning"].includes(parts[0]) ? parts[0] : "reports";
+  const page = ["live", "history", "week", "plan", "tuning"].includes(parts[0]) ? parts[0] : "reports";
   document.querySelectorAll("#main-nav a").forEach((a) => (a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   $tip.hidden = true;
   if (page === "live" && live) { live.redraw(); return; }
@@ -33,6 +35,8 @@ async function route() {
   try {
     if (page === "live") { delete $app.dataset.page; live = mountLive($app); return; }
     if (page === "history") { loading("Carregando histórico…"); await renderHistory($app, [1, 7, 30].includes(+parts[1]) ? +parts[1] : 1, alive); return; }
+    if (page === "week") { loading("Somando a semana…"); await renderWeek($app, alive); return; }
+    if (page === "plan") { loading("Carregando…"); await renderPlan($app, parts.slice(1), alive); return; }
     if (page === "tuning") { loading("Lendo as configurações…"); await renderTuning($app, alive); return; }
     if (parts[0] === "r" && ID.test(parts[1] || "")) {
       loading("Carregando relatório…");

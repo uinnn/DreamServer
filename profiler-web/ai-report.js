@@ -4,6 +4,9 @@ import { bySubject } from "./explain.js";
 import { hotChunks } from "./diagnose.js";
 import { eventsOf, callersOf } from "./events.js";
 import { pluginList } from "./plugins.js";
+import { commandsOf } from "./commands.js";
+import { waitsOf, KINDS } from "./blocking.js";
+import { playerCosts } from "./players.js";
 import { SETTINGS, tuning } from "./tuning.js";
 import { show } from "./explain-panel.js";
 
@@ -48,6 +51,10 @@ export async function aiText(r, findings, health, opt = {}) {
     section(`Plugins (${r.plugins.length} instalados: ${r.plugins.map((p) => `${p.name} ${p.version}${p.enabled ? "" : " (desativado)"}`).join(", ") || "nenhum"})`, ...tableOf(["Plugin", "Eventos por tick", "Tarefas por tick", "% do tick", "CPU principal", "CPU assíncrona"], plugins.slice(0, 15).map((p) => [p.name, ms(p.events), ms(p.tasks), share(p.events + p.tasks), pct(p.cpu, 2), fmt(p.async, 2) + " s/min"])));
     section("Eventos que mais custam aos plugins", ...tableOf(["Evento", "Por segundo", "Por tick", "Cancelado", "Plugins (parte do custo)", "Quem dispara"], eventsOf(r).filter((e) => !e.async && e.perTick >= 0.002).slice(0, 15).map((e) => [e.name, e.perSecond == null ? "?" : fmt(e.perSecond, 1), ms(e.perTick), e.calls ? pct(e.cancelled / e.calls, 0) : "?", e.plugins.slice(0, 3).map(([n, v]) => `${n} ${pct(v / Math.max(1, e.cost), 0)}`).join(", "), callersOf(e).slice(0, 2).map((c) => `${c.plugin || splitFrame(c.source)[1]} ${pct(c.value, 0)}`).join(", ")])));
     if (t.tasks.length) section("Tarefas de plugins na thread principal", ...tableOf(["Plugin", "Tarefa", "Por tick", "Cada vez", "Pior"], t.tasks.slice(0, 10).map((k) => [k[0], `\`${simple(k[1])}\``, ms(per(k[2])), ns(k[2] / Math.max(1, k[3])), ns(k[4])])));
+    const commands = commandsOf(r), waits = waitsOf(r), costs = playerCosts(r).players;
+    if (commands.length) section("Comandos", ...tableOf(["Comando", "Plugin", "Usos", "Cada vez", "Pior"], commands.slice(0, 12).map((c) => [c.name, c.plugin, fmt(c.calls, 0), ms(c.total / c.calls), ms(c.max)])));
+    if (waits.length) section("Vezes em que a thread principal parou para esperar", ...tableOf(["Quem", "Motivo", "Onde no código", "Vezes", "Maior", "Total"], waits.slice(0, 12).map((w) => [w.owner, KINDS[w.kind][0], `\`${w.where}\``, fmt(w.count, 0), ms(w.max), ms(w.total)])));
+    if (costs.length) section("Custo do mundo em volta de cada jogador", ...tableOf(["Jogador", "Por tick", "Só dele", "O que pesa"], costs.slice(0, 10).map((p) => [alias(p.name), ms(p.shared), ms(p.alone), [...p.parts].sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => short(x[0])).join(", ")])));
     if (t.aiTicks && t.ai?.length) section("IA dos mobs", ...tableOf(["Mob", "Tarefa", "Por tick"], t.ai.slice(0, 10).map((a) => [short(a[0]), simple(a[2]), ms((a[3] + a[5]) / 1e6 / t.aiTicks)])));
     section("Chunks mais caros", ...tableOf(["Chunk", "Por tick", "% do tick", "Entidades", "Blocos com função", "O que pesa"], hotChunks(r).slice(0, 8).map((c, i) => [opt.names ? `${c.world} ${c.x}, ${c.z} (blocos ${c.x * 16}, ${c.z * 16})` : `nº ${i + 1} do mapa`, ms(c.ms), share(c.ms), fmt(c.entities, 0), fmt(c.blocks, 0), c.types.slice(0, 3).map((x) => short(x[0])).join(", ")])));
     const created = sum(Object.values(t.newChunkCount || {})), io = t.chunkIo, av = (k) => (io[k]?.[1] ? ns(io[k][0] / io[k][1]) : "–");

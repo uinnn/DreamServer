@@ -116,7 +116,8 @@ final class StageProfiler implements ProfilerFiller {
         // here would only add cost. They are not timed, and neither is anything below them.
         if (d <= LAZY_NAMED_DEPTH) {
             final String name = zone.get();
-            this.push(name == null ? "?" : name);
+            // the game names the zones of a command after its whole text, which may hold a password (/login)
+            this.push(name == null ? "?" : name.startsWith("/") ? "command" : name.startsWith("execute ") ? "execute" : name.startsWith("prepare ") ? "prepare" : name);
             return;
         }
         this.depth = d;

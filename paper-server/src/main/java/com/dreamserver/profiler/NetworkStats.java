@@ -33,6 +33,8 @@ final class NetworkStats {
         long pingSum;
         int pings, pingMax;
         int seconds;
+        /** "world|chunk x|chunk z" -> seconds spent there (server thread). */
+        final Map<String, int[]> trail = new HashMap<>();
 
         synchronized void add(final PacketType<?> type, final int size, final boolean sent) {
             final long[] stat = (sent ? this.out : this.in).computeIfAbsent(type, k -> new long[2]);
@@ -77,6 +79,8 @@ final class NetworkStats {
             connection.world = player.getWorld().getName();
             connection.x = player.getLocation().getBlockX();
             connection.z = player.getLocation().getBlockZ();
+            final String place = connection.world + "|" + (connection.x >> 4) + "|" + (connection.z >> 4);
+            if (connection.trail.size() < 4000 || connection.trail.containsKey(place)) connection.trail.computeIfAbsent(place, k -> new int[1])[0]++;
             final int ping = player.getPing();
             connection.pingSum += ping;
             connection.pings++;
@@ -133,6 +137,7 @@ final class NetworkStats {
             sum.pings += c.pings;
             sum.pingMax = Math.max(sum.pingMax, c.pingMax);
             sum.seconds += c.seconds;
+            c.trail.forEach((place, seconds) -> sum.trail.computeIfAbsent(place, k -> new int[1])[0] += seconds[0]);
             if (c.seconds > last.seconds) last = c;
         }
         sum.drainTo(total);
@@ -152,6 +157,12 @@ final class NetworkStats {
             }
             w.name(out ? "out" : "in").beginArray().value(packets).value(bytes).endArray();
         }
+        w.name("trail").beginArray(); // [world, chunk x, chunk z, seconds]
+        for (final Map.Entry<String, int[]> e : sum.trail.entrySet()) {
+            final String[] parts = e.getKey().split("\\|"); // a world name cannot hold a bar
+            w.beginArray().value(parts[0]).value(Integer.parseInt(parts[1])).value(Integer.parseInt(parts[2])).value(e.getValue()[0]).endArray();
+        }
+        w.endArray();
         w.name("types").beginArray();
         types(w, sum.in, "in", 12);
         types(w, sum.out, "out", 12);

@@ -6,6 +6,8 @@ import { onlyPlugin, pluginsOf } from "./stacks.js";
 import { subjectBars } from "./cpu.js";
 import { authorPanel } from "./author.js";
 import { eventsOf, callersOf, eventName } from "./events.js";
+import { commandsOf } from "./commands.js";
+import { waitsOf, KINDS } from "./blocking.js";
 
 const $ = (id) => document.getElementById(id);
 const SERVER = "Server thread";
@@ -60,16 +62,19 @@ function renderPlugin(el, r, name) {
   const site = /^https?:\/\//i.test(i.website || "") ? i.website : "", events = t ? eventsOf(r) : [], mine = events.filter((e) => e.listeners.some((l) => l.plugin === name)), cost = p.events + p.tasks, acts = doings(r, p);
   const fires = events.map((e) => [e, sum(callersOf(e).filter((c) => c.plugin === name).map((c) => c.value))]).filter(([, v]) => v > 0), series = t?.pluginSeconds?.find((x) => x[0] === name);
   const main = t ? t.tasks.filter((k) => k[0] === name) : [], later = t ? (t.asyncTasks || []).filter((k) => k[0] === name) : [], minutes = r.meta.durationMs / 60000, ranked = pluginList(r).filter((x) => x.events + x.tasks > 0), place = ranked.sort((a, b) => b.events + b.tasks - a.events - a.tasks).indexOf(p) + 1;
+  const commands = commandsOf(r).filter((c) => c.plugin === name), waits = waitsOf(r).filter((w) => w.plugin === name);
   const ran = new Set(mine.flatMap((e) => e.listeners.filter((l) => l.plugin === name).map((l) => l.type + l.priority + e.name)));
   el.innerHTML = `<div class="tools">${back}<span class="grow"></span>${only ? `<button class="btn" type="button" id="g-author">Copiar para o autor</button><button class="btn" type="button" id="g-cpu">Ver na aba CPU</button>` : ""}</div>
     <div class="card"><h2 class="event-title">${esc(name)} <small class="muted">${esc(i.version || "")}</small> ${p.info ? pill(i.enabled ? "ativo" : "desativado", i.enabled ? "good" : "bad") : ""}</h2>${i.description ? `<p>${esc(i.description)}</p>` : ""}
       <table class="kv">${[["Autores", (i.authors || []).map(esc).join(", ")], ["Site", site ? `<a href="${esc(site)}" target="_blank" rel="noopener noreferrer">${esc(site)}</a>` : esc(i.website || "")], ["Precisa de", (i.depend || []).map(link).join(", ")], ["Usa se houver", (i.softDepend || []).map(link).join(", ")], ["Quem precisa dele", [...needs.map(link), ...soft.map((x) => link(x) + ` <span class="muted">(opcional)</span>`)].join(", ")], ["Comandos", (i.commands || []).map((c) => `<code>/${esc(c)}</code>`).join(" ")], ["Classe principal", `<span class="mono">${esc(i.main || "")}</span>`]].filter(([, v]) => v).map(([k, v]) => `<tr><td class="muted">${k}</td><td>${v}</td></tr>`).join("")}</table></div>
     <div class="grid g4">${stat("No tick", t ? ms(cost) : "–", t ? `${pct(cost / mspt, 2)} do tick${place ? ` · ${place}º de ${ranked.length}` : ""}` : "sem medição exata", t ? level(cost / mspt, 0.03, 0.1) : "")}${stat("CPU da thread principal", pct(p.cpu, 2), only ? `${fmt(only.total[0], 0)} amostras, com o que ele pede ao servidor` : "nenhuma amostra")}${stat("Assíncrono", fmt(p.async, 2) + " s/min", "fora da thread principal")}${stat("Registrado", i.listeners != null ? `${fmt(i.listeners, 0)} escutas` : "–", i.pendingTasks ? `${fmt(i.pendingTasks[0] + i.pendingTasks[1], 0)} tarefas agendadas${i.chunkTickets ? ` · segura ${fmt(i.chunkTickets, 0)} chunks` : ""}` : "", i.chunkTickets > 200 ? "warn" : "")}</div>
     ${card("O que ele está fazendo", acts.length ? `<ol class="doings">${acts.slice(0, 8).map((x) => `<li>${x}</li>`).join("")}</ol>${i.chunkTickets ? `<p>Mantém <b>${fmt(i.chunkTickets, 0)} chunks</b> sempre carregados.</p>` : ""}` : empty(t ? "Nada na thread principal durante os ticks medidos." : "Este relatório não tem medição exata."), acts.length > 8 ? `os 8 maiores de ${acts.length}` : "do mais caro ao mais barato")}
+    ${waits.length ? `<div class="finding warn"><span class="dot" aria-hidden="true">!</span><div><div class="ftitle">Faz a thread principal esperar</div><div class="muted">${waits.slice(0, 3).map((w) => `${KINDS[w.kind][0]}: ${ms(w.total)} em ${fmt(w.count, 0)} ${w.count === 1 ? "vez" : "vezes"}`).join("; ")}.</div><div class="factions"><a class="btn tiny" href="#/r/${r.id}/waits">Ver onde e como resolver</a></div></div></div>` : ""}${commands.length ? card("Comandos usados", `<div id="g-commands"></div>`, "tempo de cada um") : ""}
     ${series ? card("Custo ao longo do tempo", `<div id="g-line"></div>`, "eventos e tarefas, por tick") : ""}
     <div class="grid g2">${card("Eventos que ele escuta", `<div id="g-events"></div>`, "clique para ver o código")}${card("Onde gasta a CPU", only ? `<div id="g-cpu-bars"></div>` : empty("Nenhuma amostra na thread principal."), "por assunto, parte da thread")}</div>
     <div class="grid g2">${card("Tarefas", `<div id="g-tasks"></div>`, "na thread principal e fora dela")}${card("Eventos que ele provoca", `<div id="g-fires"></div>`, "direta ou indiretamente")}</div>
     ${p.other ? card("Outras threads", `<div id="g-threads"></div>`, "amostras de CPU que passam pelo plugin") : ""}${i.handlers?.length ? card("Tudo o que ele registrou", `<div id="g-all"></div>`, `${fmt(i.handlers.length, 0)} métodos`) : ""}`;
+  if (commands.length) bars($("g-commands"), commands.map((c) => ({ label: c.name, sub: `${fmt(c.calls, 0)}×, pior ${ms(c.max)}`, parts: [{ value: c.total, color: css("--c7") }] })), { format: ms });
   if (series) {
     const x = column(r, "t"), values = x.map((_, k) => (k < series[1] ? 0 : series[2][k - series[1]] >= 0 ? series[2][k - series[1]] / 1000 : null));
     line($("g-line"), x, [{ name, values, color: css("--c1") }], { unit: " ms", area: true, height: 160 });

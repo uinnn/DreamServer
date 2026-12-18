@@ -192,3 +192,21 @@ tema claro e escuro).
   e depois em 1 de cada 64. O tempo de um ouvinte ou tarefa é próprio: o que rodou dentro dele conta só para quem rodou.
 - **Qual tick é medido** é sorteado dentro de cada grupo de `profiler.instrument-every`. Antes era sempre o mesmo da
   sequência, e uma tarefa que roda a cada 20 ticks aparecia sempre ou nunca.
+
+## Comandos, esperas, jogadores e planejamento
+
+- **Comandos** (`CommandStats`): todos os comandos da gravação, por plugin e por quem usou. Só o nome é guardado. Um nome
+  que não existe vira "?", porque pode ser uma senha digitada errado. A árvore do tick também não guarda mais o texto.
+- **Esperas no tick** (`BlockingStats`): eventos do JFR em que a thread principal parou por arquivo, rede, `Thread.sleep` ou
+  outra thread, a partir de 1 ms (20 ms ao esperar outra thread). SQLite usa código nativo e não aparece.
+- **Jogadores**: o custo de cada chunk é dividido entre quem passou a até `simulation-distance + 1` chunks dele, pelo tempo
+  que ficou ali (`trail` em `NetworkStats`). Só mobs e blocos com função entram na conta.
+- **Textos e menus**: placeholders, placares, menus e textos, pelas amostras de CPU; pacotes por jogador.
+- **Testar um ajuste** (`Plans`): quatro etapas, atual → novo → novo → atual, com 10 s para assentar a cada troca. O
+  resultado só conta quando a diferença passa de 3% e de duas vezes o erro. O valor antigo sempre volta.
+- **Perfis por horário**: dias, horário do servidor e, se quiser, um mínimo de jogadores. Testes e perfis usam valores
+  temporários (`TemplateManager.temporary`) que nunca vão para o dream.yml: uma queda não deixa nada mudado.
+- **Metas, resumo da semana e simulador de jogadores** (`planning.js`): usam o histórico. O histórico ganhou a coluna `p99`.
+  O simulador traça uma reta do tempo do tick pelo número de jogadores e precisa de 3 quantidades diferentes; sem isso, usa
+  uma gravação e avisa que a estimativa é fraca.
+- Tudo fica em `profiler/plans.json` e só pode ser mudado com `profiler.web.edit` ligado. Sem perfil nem teste, nada roda.

@@ -57,14 +57,12 @@ export function ownerResolver(report) {
     })
     .sort((a, b) => b[0].length - a[0].length);
   // plugins spread over several packages: the first three segments when only one plugin has them, or its own name
-  const roots = new Map(), named = report.plugins.map((p) => [`.${p.name.toLowerCase()}.`, p.name]).filter(([key]) => key.length > 6);
+  const roots = new Map(), byName = report.plugins.map((p) => [`.${p.name.toLowerCase()}.`, p.name]).filter(([key]) => key.length > 6);
   for (const [pkg, name] of plugins) { const root = pkg.split(".").slice(0, 3).join(".") + "."; if (pkg.split(".").length > 3) roots.set(root, roots.has(root) && roots.get(root) !== name ? null : name); }
-  const loose = (name) => { const parts = name.split("."); return (parts.length > 4 && roots.get(parts.slice(0, 3).join(".") + ".")) || named.find(([key]) => name.slice(0, name.lastIndexOf(".", name.lastIndexOf(".") - 1) + 1).includes(key))?.[1]; };
-  const cache = new Map();
-  return (report.owners = (frameIndex) => {
-    let owner = cache.get(frameIndex);
+  const loose = (name) => { const parts = name.split("."); return (parts.length > 4 && roots.get(parts.slice(0, 3).join(".") + ".")) || byName.find(([key]) => name.slice(0, name.lastIndexOf(".", name.lastIndexOf(".") - 1) + 1).includes(key))?.[1]; };
+  const cache = new Map(), named = (name) => {
+    let owner = cache.get(name);
     if (owner) return owner;
-    const name = report.frames[frameIndex] || "";
     owner = plugins.find(([pkg]) => name.startsWith(pkg))?.[1];
     if (owner) owner = { name: owner, plugin: true };
     else {
@@ -72,10 +70,14 @@ export function ownerResolver(report) {
       const guess = hit ? null : loose(name);
       owner = guess ? { name: guess, plugin: true } : { name: hit ? hit[1] : "Outros (bibliotecas)", plugin: false };
     }
-    cache.set(frameIndex, owner);
+    cache.set(name, owner);
     return owner;
-  });
+  };
+  report.ownerNamed = named;
+  return (report.owners = (frameIndex) => named(report.frames[frameIndex] || ""));
 }
+/** Like ownerResolver, for the full name of a method ("package.Class.method"). */
+export function ownerNamed(report) { ownerResolver(report); return report.ownerNamed; }
 /** Owner of a class or method by its name. */
 export const ownerOfName = (name) => BUILTIN.find(([pkg]) => name.startsWith(pkg))?.[1] || "Outros (bibliotecas)";
 

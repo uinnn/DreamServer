@@ -43,7 +43,7 @@ final class History {
     private static final Path STATE = FOLDER.resolve("state.json");
     private static final Pattern DAY_FILE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}\\.csv");
     /** Column order of the day files; profiler-web/history.js reads them in this order. */
-    static final String COLUMNS = "minute,seconds,tps,tpsMin,mspt,msptMax,slowTicks,heapAvg,heapMin,heapMax,cpu,players,entities,chunks";
+    static final String COLUMNS = "minute,seconds,tps,tpsMin,mspt,msptMax,slowTicks,heapAvg,heapMin,heapMax,cpu,players,entities,chunks,p99"; // add new ones at the end: old lines stay shorter
 
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> Thread.ofPlatform().name("DreamProfiler-history").daemon(true).unstarted(r));
     private final long maxHeap = Runtime.getRuntime().maxMemory();
@@ -55,6 +55,8 @@ final class History {
     private int cpuSeconds;
     private int players;
     private int slowTicks;
+    private int[] ticks = new int[1300]; // microseconds of every tick of this minute
+    private int tickCount;
 
     private String template;
     private Map<String, String> settings;
@@ -93,6 +95,10 @@ final class History {
 
     void tick(final long nanos) {
         if (nanos > 50_000_000L) this.slowTicks++;
+        if (this.tickCount < 20_000) { // a sprinting server ticks much faster than 20 times per second
+            if (this.tickCount == this.ticks.length) this.ticks = java.util.Arrays.copyOf(this.ticks, this.tickCount * 2);
+            this.ticks[this.tickCount++] = (int) Math.min(Integer.MAX_VALUE, nanos / 1000);
+        }
     }
 
     void second(final double[] row) {
@@ -122,10 +128,13 @@ final class History {
         if (this.seconds == 0) return;
         final double n = this.seconds;
         final long mb = 1L << 20;
-        final String line = String.format(Locale.ROOT, "%d,%d,%.2f,%.2f,%.2f,%.1f,%d,%d,%d,%d,%.1f,%d,%d,%d%n",
+        java.util.Arrays.sort(this.ticks, 0, this.tickCount);
+        final double p99 = this.tickCount == 0 ? 0 : this.ticks[Math.min(this.tickCount - 1, (int) (this.tickCount * 0.99))] / 1000.0;
+        this.tickCount = 0;
+        final String line = String.format(Locale.ROOT, "%d,%d,%.2f,%.2f,%.2f,%.1f,%d,%d,%d,%d,%.1f,%d,%d,%d,%.1f%n",
             this.minute, this.seconds, this.tps / n, this.tpsMin, this.mspt / n, this.msptMax, this.slowTicks,
             (long) (this.heap / n) / mb, (long) this.heapMin / mb, this.maxHeap / mb,
-            this.cpuSeconds == 0 ? -1 : 100 * this.cpu / this.cpuSeconds, this.players, (long) (this.entities / n), (long) (this.chunks / n));
+            this.cpuSeconds == 0 ? -1 : 100 * this.cpu / this.cpuSeconds, this.players, (long) (this.entities / n), (long) (this.chunks / n), p99);
         final Path file = FOLDER.resolve(Instant.ofEpochSecond(this.minute * 60).atZone(ZoneOffset.UTC).toLocalDate() + ".csv");
         this.io.execute(() -> this.guard(() -> append(file, line)));
         this.seconds = 0;

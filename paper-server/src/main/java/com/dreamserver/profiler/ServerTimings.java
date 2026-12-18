@@ -125,6 +125,7 @@ final class ServerTimings {
     final Map<ServerLevel, it.unimi.dsi.fastutil.longs.LongOpenHashSet> newChunks = new IdentityHashMap<>();
     final NetworkStats network = new NetworkStats();
     final EventStats events = new EventStats();
+    final CommandStats commands = new CommandStats();
     final Map<String, Stat> chunkIo = new java.util.LinkedHashMap<>();
 
     /** Exact timings are taken on one tick in {@link #every}; chunk IO (other threads) is always timed. */

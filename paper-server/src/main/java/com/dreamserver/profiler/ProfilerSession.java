@@ -58,6 +58,12 @@ final class ProfilerSession {
     /** Exact server timings (null when profiler.instrument is off). */
     @Nullable ServerTimings timings;
     @Nullable PluginFacts plugins;
+    /** Waits of the server thread; null when built from the black box. */
+    private @Nullable BlockingStats blocking;
+
+    @Nullable BlockingStats blocking() {
+        return this.blocking;
+    }
     @Nullable TerrainRenderer terrain;
     /** Why the black box wrote this report (null for sessions started by hand). */
     BlackBox.@Nullable Trigger trigger;
@@ -112,6 +118,7 @@ final class ProfilerSession {
             this.series.cpuMachine = e.getFloat("machineTotal");
         });
         this.stream.onEvent("jdk.JavaMonitorEnter", this::onLock);
+        this.blocking = new BlockingStats(this.stream, this.startMillis);
         this.stream.startAsync();
     }
 

@@ -118,6 +118,7 @@ final class SiteTuning {
             json.addProperty("value", String.valueOf(value));
             json.addProperty("overridden", config.isSet("overrides." + item.key));
             json.addProperty("players", item.players);
+            if (TemplateManager.temporary().containsKey(item.key)) json.addProperty("temporary", true);
             if (item.type.equals("int")) {
                 json.addProperty("min", item.min);
                 json.addProperty("max", item.max);
@@ -157,10 +158,26 @@ final class SiteTuning {
         throw new Refused(item.key + ": valor inválido");
     }
 
+    /** The parsed value of a setting that a profile or a test may use. */
+    static Object check(final String key, final String text) throws Refused {
+        final Item item = ITEMS.get(key);
+        if (item == null || current(key) == null) throw new Refused(key + " não pode ser mudado pelo site");
+        return parse(item, text);
+    }
+
+    static String shown(final String key) {
+        return String.valueOf(current(key));
+    }
+
+    private static void notTemporary(final String key) throws Refused {
+        if (TemplateManager.temporary().containsKey(key)) throw new Refused(key + " está sendo controlado por um perfil de horário ou por um teste. Pare-o primeiro");
+    }
+
     /** Sets a value (null = back to what the template says) and returns the entry of the change log. */
     static JsonObject set(final String key, final @Nullable String text) throws Refused, IOException {
         final Item item = ITEMS.get(key);
         if (item == null || current(key) == null) throw new Refused(key + " não pode ser mudado pelo site");
+        notTemporary(key);
         final Object value = text == null ? null : parse(item, text);
         final YamlConfiguration config = YamlConfiguration.loadConfiguration(CONFIG);
         final String path = "overrides." + key;
@@ -199,6 +216,7 @@ final class SiteTuning {
             final String key = entry.get("key").getAsString();
             final Item item = ITEMS.get(key);
             if (item == null) throw new Refused(key + " não pode ser mudado pelo site");
+            notTemporary(key);
             final YamlConfiguration config = YamlConfiguration.loadConfiguration(CONFIG);
             final Object now = config.get("overrides." + key);
             final String expected = entry.has("set") ? entry.get("set").getAsString() : null;
