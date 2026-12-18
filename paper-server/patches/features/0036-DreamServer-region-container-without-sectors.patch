@@ -113,19 +113,20 @@ index 1b23775c49fcbbc831fd7c64c2a879c0b7735251..2018d3e4c9e748776e811b17d7ee9d4f
              this.padToFullSector();
          } finally {
 diff --git a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
-index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..0d199d6ca2b9643f10485348a9bdedcbe5dd0f94 100644
+index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..f075f18760200d56697cb2e2d3a4617f6b675a0c 100644
 --- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
 +++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
-@@ -97,7 +97,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+@@ -97,7 +97,8 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
  
          try { // Paper - implement RegionFileSizeException
          try {
 -            NbtIo.write(compound, writeData.output());
++            if (!(writeData.output() instanceof com.dreamserver.storage.DreamRegionIO.LucidSink)) // DreamServer - Lucid payload already built
 +            NbtIo.write(com.dreamserver.storage.ChunkSaveFilter.filter(this.info, compound), writeData.output()); // DreamServer - optional drop light/heightmaps
          } finally {
              writeData.output().close();
          }
-@@ -247,8 +247,9 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+@@ -247,8 +248,9 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
              }
  
              final Path regionPath = this.folder.resolve(getRegionFileName(pos.x(), pos.z()));
@@ -136,7 +137,7 @@ index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..0d199d6ca2b9643f10485348a9bdedcb
                  // unlike vanilla, do not cache Optional.empty() here: missing regions are tracked in
                  // nonExistingRegionFiles so that a read miss cannot evict a live RegionFile from the cache
                  this.markNonExisting(key);
-@@ -268,7 +269,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+@@ -268,7 +270,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
  
              FileUtil.createDirectoriesSafe(this.folder);
  
@@ -145,7 +146,7 @@ index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..0d199d6ca2b9643f10485348a9bdedcb
  
              this.regionCache.putAndMoveToFirst(key, Optional.of(ret));
  
-@@ -346,7 +347,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+@@ -346,7 +348,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
                  // Paper - Only write if successful
                  DataOutputStream output = region.getChunkDataOutputStream(pos);
                  try { // Paper - Only write if successful
@@ -154,3 +155,25 @@ index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..0d199d6ca2b9643f10485348a9bdedcb
                      // Paper start - don't write garbage data to disk if writing serialization fails
                      output.close();
                  } catch (final RegionFileSizeException ex) {
+diff --git a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
+index a6a128007cca7776645508dff1fbf44608fd0885..8b5c572cb4de1099c9fb85885c96e91341cfa0bd 100644
+--- a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
++++ b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
+@@ -226,6 +226,8 @@ public record SerializableChunkData(
+                                 .getOrThrow(SerializableChunkData.ChunkReadException::new)
+                         )
+                         .orElseGet(containerFactory::createForBiomes);
++                    final com.dreamserver.storage.LucidChunks.Section dreamLucid = com.dreamserver.storage.LucidChunks.takeDecoded(sectionTag); // DreamServer - Lucid chunk format
++                    if (dreamLucid != null) { blocks = dreamLucid.blocks(); biomes = dreamLucid.biomes(); } // DreamServer
+                     sectionTag.getCompound("noise_biomes")
+                         .map(
+                             container -> noiseBiomeCodec.parse(NbtOps.INSTANCE, container)
+@@ -579,7 +581,7 @@ public record SerializableChunkData(
+         for (SerializableChunkData.SectionData section : this.sectionData) {
+             CompoundTag sectionTag = new CompoundTag();
+             LevelChunkSection chunkSection = section.chunkSection;
+-            if (chunkSection != null) {
++            if (chunkSection != null && !com.dreamserver.storage.LucidChunks.attach(sectionTag, chunkSection)) { // DreamServer - Lucid chunk format
+                 sectionTag.store("block_states", blockStatesCodec, chunkSection.getStates());
+                 sectionTag.store("biomes", biomeCodec, chunkSection.getBiomes());
+             }

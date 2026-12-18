@@ -18,6 +18,16 @@ public final class ChunkSaveFilter {
     }
 
     public static CompoundTag filter(final RegionStorageInfo info, final CompoundTag chunk) {
+        if (info.type().equals("chunk")) LucidChunks.materialize(chunk); // never write an NBT chunk without its blocks
+        return strip(info, chunk);
+    }
+
+    /** Chunk storage filtering without materializing Lucid markers (the Lucid writer consumes them). */
+    public static CompoundTag strip(final CompoundTag chunk) {
+        return strip(new RegionStorageInfo("lucid", net.minecraft.world.level.Level.OVERWORLD, "chunk"), chunk);
+    }
+
+    private static CompoundTag strip(final RegionStorageInfo info, final CompoundTag chunk) {
         final GlobalSettings s = GlobalSettings.INSTANCE;
         if (s.leanEntities && info.type().equals("entities")) {
             return EntitySaveFilter.filterChunk(chunk);

@@ -26,6 +26,12 @@ public final class DreamRegionIO {
         if (payload == null || payload.length < 1) {
             return null;
         }
+        if (payload[0] == LucidChunks.PAYLOAD_TYPE) {
+            // skeleton NBT whose sections point at the already decoded containers
+            final ByteArrayOutputStream skeleton = new ByteArrayOutputStream(16384);
+            net.minecraft.nbt.NbtIo.write(LucidChunks.decode(payload, false), new DataOutputStream(skeleton));
+            return new DataInputStream(new ByteArrayInputStream(skeleton.toByteArray()));
+        }
         final RegionFileVersion version = RegionFileVersion.fromId(payload[0] & 0x7F);
         if (version == null) {
             throw new IOException("Chunk " + pos + " uses unknown compression " + (payload[0] & 0xFF));
@@ -44,12 +50,26 @@ public final class DreamRegionIO {
     public static MoonriseRegionFileIO.RegionDataController.WriteData startWrite(
         final DreamRegionContainer container, final CompoundTag data, final ChunkPos pos, final RegionFileVersion version
     ) throws IOException {
+        if (LucidChunks.isMarked(data)) {
+            final byte[] lucid = LucidChunks.encode(ChunkSaveFilter.strip(data));
+            return new MoonriseRegionFileIO.RegionDataController.WriteData(
+                data, MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.WRITE, new LucidSink(),
+                regionFile -> container.write(index(pos), lucid)
+            );
+        }
         final PayloadBuffer buffer = new PayloadBuffer(version.getId(), () -> null);
         final DataOutputStream out = new DataOutputStream(version.wrap(buffer));
         return new MoonriseRegionFileIO.RegionDataController.WriteData(
             data, MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.WRITE, out,
             regionFile -> container.write(index(pos), buffer.payload())
         );
+    }
+
+    /** Output given to the caller when the Lucid payload is already built: everything written to it is discarded. */
+    public static final class LucidSink extends DataOutputStream {
+        public LucidSink() {
+            super(java.io.OutputStream.nullOutputStream());
+        }
     }
 
     private interface PayloadSink {

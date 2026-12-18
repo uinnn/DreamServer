@@ -151,6 +151,8 @@ public final class TemplateManager {
         });
         settings.rebuild(warnings);
         com.dreamserver.storage.RegionStorage.loadWorld(level);
+        com.dreamserver.storage.LucidChunks.onWorldLoad(level);
+        com.dreamserver.storage.LucidConversion.onWorldLoad(level);
         if (!settings.disabledStructureIds.isEmpty()) {
             final var structures = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
             for (final net.minecraft.resources.Identifier id : settings.disabledStructureIds) {

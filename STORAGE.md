@@ -164,3 +164,21 @@ e atributos com o valor padrão do tipo e sem modificadores. Campos do Paper (`P
 - **Correção:** `/dream debug lean-entities` salva cada entidade carregada, aplica o filtro, recria a entidade a partir dele e
   compara: 94 entidades, 0 com estado diferente.
 - **Ganho:** NBT −27%, mas comprimido só **−4%** (os campos removidos já comprimiam quase a zero). Entidades são ~3% do mundo.
+
+## Formato Lucid (opcional)
+Seções dos chunks (blocos e biomas) gravadas no formato binário que o servidor já usa para mandar chunks aos
+jogadores, em vez de NBT decodificado pelos Codecs. O resto do chunk continua NBT.
+
+```yaml
+overrides:
+  storage:
+    container: dream      # obrigatório
+    chunk-format: lucid   # padrão nbt
+```
+- **Medido (`/dream region lucidbench`):** salvar 5,4× mais rápido, carregar 9× mais rápido, disco −10%.
+- **Conversão automática:** com `lucid`, cada chunk vira Lucid quando é salvo; com `nbt`, os chunks Lucid voltam a NBT
+  quando o mundo carrega (o mundo volta a abrir no Paper puro depois de `container: anvil`).
+- **Proteções:** qualquer gravação que não seja Lucid recebe o NBT completo; Anti-Xray ligado desativa o Lucid.
+- **Antes de atualizar o Minecraft:** volte para `chunk-format: nbt` e inicie uma vez na versão antiga. Os IDs de blocos
+  mudam entre versões; se um chunk Lucid de outra versão for encontrado, o servidor para no boot sem alterar nada.
+- **Testado:** 1009 chunks gravados em Lucid, recarregados e convertidos de volta, blocos alterados preservados, 0 erros.

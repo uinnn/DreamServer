@@ -28,6 +28,8 @@ public final class GlobalSettings {
     public boolean zstdAutoTrain = true;
     @Setting(value = "storage.container", description = "anvil (vanilla .mca, 4 KiB sectors) or dream (.dreg, no sectors, ~40% smaller); converted at startup", restart = true)
     public String regionContainer = "anvil";
+    @Setting(value = "storage.chunk-format", description = "nbt (vanilla) or lucid (binary sections: ~5x faster save, ~9x faster load, -10% disk; needs container: dream)", restart = true)
+    public String chunkFormat = "nbt";
     @Setting(value = "storage.save.drop-light", description = "Do not save block/sky light; chunks are relit when they load (smaller files, more CPU on load)")
     public boolean dropLight = false;
     @Setting(value = "storage.save.lean-entities", description = "Do not save entity fields that equal what loading assumes when they are missing (default attributes, zero motion, false flags)")
