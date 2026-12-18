@@ -1,0 +1,53 @@
+"""Fast test loop: compiles only the files changed since the last full build and gives the command that runs the server with them.
+
+    python tools/dev.py            compile, print what was compiled
+    from dev import command        list to start the server: command("-Xmx2G")
+
+The last full build (./gradlew createBundlerJar) must exist, and run/libraries must be filled (start run/ once). Finish with a
+full build: it also checks the files that use what you changed.
+"""
+import os, shutil, subprocess, zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE = ROOT / "paper-server/build/libs/paper-server-26.4.local-SNAPSHOT.jar"
+OUT = ROOT / "paper-server/build/dev-classes"
+SOURCES = [ROOT / "paper-server/src/main/java", ROOT / "paper-server/src/minecraft/java"]
+
+
+def java(tool):
+    home = os.environ.get("JAVA_HOME")
+    return str(Path(home) / "bin" / tool) if home else tool
+
+
+def classpath():
+    """Exactly the libraries of the server; run/libraries also has those of plugins, in other versions."""
+    with zipfile.ZipFile(ROOT / "paper-server/build/libs/paper-bundler-26.4.local-SNAPSHOT.jar") as bundle:
+        names = [line.split("\t")[2] for line in bundle.read("META-INF/libraries.list").decode().splitlines() if line]
+    return [str(ROOT / "run/libraries" / name) for name in names]
+
+
+def compile_changed():
+    since = BASE.stat().st_mtime
+    changed = [str(p) for s in SOURCES for p in s.rglob("*.java") if p.stat().st_mtime > since]
+    shutil.rmtree(OUT, ignore_errors=True)
+    OUT.mkdir(parents=True)
+    if changed:
+        args = OUT.parent / "dev-args.txt"
+        quote = lambda s: '"' + s.replace("\\", "/") + '"'
+        lines = ["-proc:none", "-nowarn", "-parameters", "-encoding", "UTF-8", "-implicit:none", "-d", quote(str(OUT)), "-cp", quote(os.pathsep.join([str(BASE), *classpath()])), *map(quote, changed)]
+        args.write_text("\n".join(lines), encoding="utf-8")
+        if subprocess.run([java("javac"), "@" + str(args)]).returncode:
+            raise SystemExit("does not compile")
+    return changed
+
+
+def command(*jvm):
+    """An argument file: the class path is too long for a Windows command line."""
+    args = OUT.parent / "dev-run.txt"
+    args.write_text('-cp "' + os.pathsep.join([str(OUT), str(BASE), *classpath()]).replace("\\", "/") + '"', encoding="utf-8")
+    return [java("java"), *jvm, "-Dstdout.encoding=UTF-8", "@" + str(args), "org.bukkit.craftbukkit.Main", "--nogui"]
+
+
+if __name__ == "__main__":
+    print(*(Path(c).name for c in compile_changed()), sep="\n")

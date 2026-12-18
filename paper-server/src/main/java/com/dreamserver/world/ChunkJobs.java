@@ -70,6 +70,7 @@ public final class ChunkJobs {
         try {
             Pregen.tick(server);
             if (!QUEUE.isEmpty()) run();
+            Areas.tick();
         } catch (final RuntimeException ex) { // never stops the server
             broken = true;
             LOGGER.error("Chunk jobs (pre-generation, regeneration) turned off after an error", ex);
@@ -110,13 +111,13 @@ public final class ChunkJobs {
     }
 
     /** A player who ended up inside blocks goes to the surface. */
-    private static void free(final ServerLevel level, final ServerPlayer player) {
+    static void free(final ServerLevel level, final ServerPlayer player) {
         if (player.isSpectator() || level.noCollision(player)) return;
         final BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, player.blockPosition());
         player.teleportTo(player.getX(), top.getY(), player.getZ());
     }
 
-    private static void remember(final ServerLevel level, final List<ChunkRegenerator.Image> images) {
+    static void remember(final ServerLevel level, final List<ChunkRegenerator.Image> images) {
         UNDO.push(new Undo(level, images));
         int kept = 0;
         for (final var it = UNDO.iterator(); it.hasNext(); ) {

@@ -25,6 +25,10 @@ public final class GlobalSettings {
     @Setting(value = "pregen.pause-with-players", description = "Pre-generation only works while nobody is online")
     public boolean pregenPauseWithPlayers = false;
 
+    // --- Areas that go back to a model (/dream model) ---
+    @Setting(value = "areas.reset-ms-per-tick", description = "Time per tick for bringing areas back; less is smoother, more is faster")
+    public int areasMsPerTick = 8;
+
     // --- Network ---
     @Setting(value = "network.uncompressed-for", description = "Connections that are not compressed: none, loopback (a proxy on this machine) or private (also the local network)")
     public String networkUncompressed = "none";

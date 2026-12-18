@@ -29,6 +29,9 @@ DreamServer é um fork do [Paper](https://github.com/PaperMC/Paper) com melhoria
 - Mudanças abaixo de ~3% são ruído; rode cada lado pelo menos duas vezes.
 
 ## Ciclo rápido de desenvolvimento
+- **Enquanto escreve e testa: `python tools/dev.py`** (~15 s) compila só os arquivos alterados desde a última compilação completa; em
+  scripts de teste, `dev.command("-Xmx2G")` liga o servidor com eles. A compilação completa (~2 min: 50 s de javac, 50 s do conversor
+  FastUtil, 14 s do bundler) fica para o fim, uma vez só, antes do commit.
 - Iteração local: `./gradlew createBundlerJar` (~6 s sem mudanças) em vez de `createPaperclipJar` (~130 s, gera diff binário contra o jar da Mojang). Paperclip só para release.
 - Depois de editar `paper-server/src/minecraft/java`: `./gradlew fixupSourcePatches` e `./gradlew rebuildPatches`.
 - A/B: `python benchmark/ab.py before.jar after.jar --quick [--histogram]` roda os dois jars em paralelo (~2,5 min). Métricas de memória são confiáveis em paralelo; MSPT só para diferenças grandes — confirme mudanças de CPU com runs sequenciais.
