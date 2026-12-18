@@ -153,16 +153,27 @@ public final class DreamProfiler {
         if (t != null) try { t.blockEntity(blockEntity, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
     }
 
-    public static void listenerEnd(final org.bukkit.plugin.RegisteredListener listener, final org.bukkit.event.Event event, final long start) {
+    public static void listenerEnd(final org.bukkit.plugin.RegisteredListener listener, final org.bukkit.event.Event event, final long start, final boolean wasCancelled) {
         if (start == 0L) return;
         final ServerTimings t = timings;
-        if (t != null) try { t.listener(listener, event, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+        if (t != null) try { t.listener(listener, event, start, System.nanoTime() - start, wasCancelled); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
+    /** An event went through all its listeners. */
+    public static void eventEnd(final org.bukkit.event.Event event, final long start) {
+        if (start == 0L) return;
+        final ServerTimings t = timings;
+        if (t != null) try { t.events.event(event, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
+    public static boolean eventCancelled(final org.bukkit.event.Event event) {
+        try { return EventStats.cancelled(event); } catch (final RuntimeException ex) { return false; } // an event of a plugin may fail
     }
 
     public static void taskEnd(final org.bukkit.plugin.Plugin owner, final @Nullable Class<?> taskClass, final long start) {
         if (start == 0L) return;
         final ServerTimings t = timings;
-        if (t != null) try { t.task(owner, taskClass == null ? "?" : taskClass, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+        if (t != null) try { t.task(owner, taskClass == null ? "?" : taskClass, start, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
     }
 
     /** Chunk IO from any thread: kind is read, write, parse or serialize. */
@@ -262,6 +273,7 @@ public final class DreamProfiler {
         session = null;
         timings = null;
         if (current.stopReason == null) current.stopReason = "stopped";
+        current.plugins = PluginFacts.collect();
         final String id = LocalDateTime.now().format(ID);
         // JFR flush + writing take ~0.1-1 s: never on the server thread
         writer = Thread.ofPlatform().name("DreamProfiler-writer").daemon(false).start(() -> {

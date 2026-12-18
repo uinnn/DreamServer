@@ -92,7 +92,7 @@ export function diagnose(r) {
   if (r.allocations.byClass.length) {
     const [cls, bytes] = r.allocations.byClass[0];
     if (bytes / Math.max(1, allocTotal) > 0.3 && perMinute > 1024 ** 3) {
-      out.push({ level: "info", title: `Alocação concentrada em ${cls.split(".").pop()}`, evidence: `${pct(bytes / allocTotal)} do que foi alocado (≈ ${mb(bytes / Math.max(1, dur / 60000))} por minuto), pela amostragem do JFR.`, fix: "A amostragem de alocação oscila entre sessões: confirme numa sessão mais longa antes de agir. Se repetir, procure no flame graph quem cria esses objetos.", link: "memory" });
+      out.push({ level: "info", title: `Alocação concentrada em ${cls.split(".").pop()}`, evidence: `${pct(bytes / allocTotal)} do que foi alocado (≈ ${mb(bytes / Math.max(1, dur / 60000))} por minuto), pela amostragem do JFR.`, fix: "A amostragem de alocação oscila entre sessões: confirme numa sessão mais longa antes de agir. Se repetir, veja na aba Memória quem cria esses objetos.", link: "memory" });
     }
   }
 
@@ -126,7 +126,7 @@ export function diagnose(r) {
     for (const o of owners.slice(0, 3)) {
       const share = o.samples / server.samples;
       if (share > 0.05) {
-        out.push({ level: share > 0.2 ? "bad" : "warn", title: `O plugin ${o.name} pesa na thread principal`, evidence: `${pct(share)} do tempo de CPU da thread principal.`, fix: "Veja no flame graph (busque pelo nome do plugin) quais eventos ou tarefas dele custam mais; procure uma versão nova ou a configuração que gera esse trabalho.", link: "cpu" });
+        out.push({ level: share > 0.2 ? "bad" : "warn", title: `O plugin ${o.name} pesa na thread principal`, evidence: `${pct(share)} do tempo de CPU da thread principal.`, fix: "Abra a página do plugin para ver quais eventos ou tarefas dele custam mais; procure uma versão nova ou a configuração que gera esse trabalho.", link: `plugins/${encodeURIComponent(o.name)}` });
       }
     }
     const inclusive = inclusiveByFrame(r, server);
@@ -165,7 +165,7 @@ export function diagnose(r) {
       const share = perTick(nanos) / base;
       if (share > 0.05) {
         const worst = tm.listeners.filter((l) => l[0] === plugin).sort((a, b) => b[4] - a[4])[0];
-        out.push({ level: share > 0.15 ? "bad" : "warn", title: `${plugin} usa ${pct(share)} do tick (medição exata)`, evidence: `${perTick(nanos).toFixed(2).replace(".", ",")} ms por tick em eventos e tarefas${worst ? `; o mais caro é ${worst[1]} (${perTick(worst[4]).toFixed(2).replace(".", ",")} ms/tick)` : ""}.`, fix: "Atualize o plugin, revise a configuração dele ligada a esse evento ou procure uma alternativa mais leve.", link: "plugins" });
+        out.push({ level: share > 0.15 ? "bad" : "warn", title: `${plugin} usa ${pct(share)} do tick (medição exata)`, evidence: `${perTick(nanos).toFixed(2).replace(".", ",")} ms por tick em eventos e tarefas${worst ? `; o mais caro é ${worst[1]} (${perTick(worst[4]).toFixed(2).replace(".", ",")} ms/tick)` : ""}.`, fix: "Atualize o plugin, revise a configuração dele ligada a esse evento ou procure uma alternativa mais leve.", link: `plugins/${encodeURIComponent(plugin)}` });
       }
     }
     const read = tm.chunkIo.read, parse = tm.chunkIo.parse;

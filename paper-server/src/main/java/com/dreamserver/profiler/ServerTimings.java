@@ -93,6 +93,7 @@ final class ServerTimings {
 
     static final class ListenerStat extends Stat {
         final String plugin, event, listener, priority;
+        long cancels, uncancels;
 
         ListenerStat(final String plugin, final String event, final String listener, final String priority) {
             this.plugin = plugin;
@@ -123,6 +124,7 @@ final class ServerTimings {
     final Map<String, Stat> generation = new java.util.LinkedHashMap<>(); // guarded by itself, like newChunks
     final Map<ServerLevel, it.unimi.dsi.fastutil.longs.LongOpenHashSet> newChunks = new IdentityHashMap<>();
     final NetworkStats network = new NetworkStats();
+    final EventStats events = new EventStats();
     final Map<String, Stat> chunkIo = new java.util.LinkedHashMap<>();
 
     /** Exact timings are taken on one tick in {@link #every}; chunk IO (other threads) is always timed. */
@@ -132,6 +134,8 @@ final class ServerTimings {
     long sampledTicks;
     long aiTicks;
     private long tickCounter;
+    private int chosen;
+    private final java.util.SplittableRandom random = new java.util.SplittableRandom();
     private boolean aiThisTick;
     /** AI tasks of the mob being ticked right now; null when AI is not measured. */
     @org.jspecify.annotations.Nullable Map<Class<?>, AiStat> currentAi;
@@ -142,6 +146,32 @@ final class ServerTimings {
     }
 
     private boolean stagesOpen;
+
+    // plugin sections (listeners and tasks) of this tick that already ended: {start, length} pairs, server thread
+    private long[] ended = new long[128];
+    private int endedSize;
+
+    /**
+     * Own time of a plugin section that ends now: without the sections that ran inside it (a task that fires an event,
+     * for example), so that adding sections up never counts the same time twice.
+     */
+    private long own(final long start, final long dt) {
+        long inside = 0;
+        while (this.endedSize > 0 && this.ended[this.endedSize - 2] >= start) {
+            inside += this.ended[this.endedSize - 1];
+            this.endedSize -= 2;
+        }
+        if (this.endedSize == this.ended.length) this.ended = java.util.Arrays.copyOf(this.ended, this.endedSize * 2);
+        this.ended[this.endedSize++] = start;
+        this.ended[this.endedSize++] = dt;
+        return Math.max(0, dt - inside);
+    }
+
+    /** One second passed (server thread). */
+    void second() {
+        this.network.second();
+        this.events.second(this.sampledTicks);
+    }
 
     /**
      * Profiler scope opened by the tick loop (also opened when the loop runs without ticking): attaches the stage
@@ -165,7 +195,11 @@ final class ServerTimings {
             if (this.aiThisTick) this.aiTicks++;
         }
         this.currentAi = null;
-        this.sampleThisTick = ++this.tickCounter % this.every == 0;
+        this.endedSize = 0;
+        // one tick of every group, at random: a fixed step would always see, or always miss, a task that runs every 20 ticks
+        final int place = (int) (this.tickCounter++ % this.every);
+        if (place == 0) this.chosen = this.random.nextInt(this.every);
+        this.sampleThisTick = place == this.chosen;
         this.aiThisTick = this.sampleThisTick && (this.sampledTicks & 1) == 0;
     }
 
@@ -277,17 +311,19 @@ final class ServerTimings {
         return out;
     }
 
-    void listener(final org.bukkit.plugin.RegisteredListener registration, final org.bukkit.event.Event event, final long dt) {
+    void listener(final org.bukkit.plugin.RegisteredListener registration, final org.bukkit.event.Event event, final long start, final long dt, final boolean wasCancelled) {
         if (!event.isAsynchronous()) {
-            listener(this.listeners, registration, event, dt);
+            final long own = this.own(start, dt);
+            this.events.plugin(registration.getPlugin(), own);
+            listener(this.listeners, registration, event, own, wasCancelled);
             return;
         }
         synchronized (this.asyncListeners) {
-            listener(this.asyncListeners, registration, event, dt);
+            listener(this.asyncListeners, registration, event, dt, wasCancelled);
         }
     }
 
-    private static void listener(final Map<Object, Map<Class<?>, ListenerStat>> map, final org.bukkit.plugin.RegisteredListener registration, final org.bukkit.event.Event event, final long dt) {
+    private static void listener(final Map<Object, Map<Class<?>, ListenerStat>> map, final org.bukkit.plugin.RegisteredListener registration, final org.bukkit.event.Event event, final long dt, final boolean wasCancelled) {
         final Map<Class<?>, ListenerStat> byEvent = map.computeIfAbsent(registration, k -> new IdentityHashMap<>(4));
         ListenerStat stat = byEvent.get(event.getClass());
         if (stat == null) {
@@ -295,10 +331,16 @@ final class ServerTimings {
                 registration.getListener().getClass().getName(), registration.getPriority().name()));
         }
         stat.add(dt);
+        if (DreamProfiler.eventCancelled(event) != wasCancelled) {
+            if (wasCancelled) stat.uncancels++;
+            else stat.cancels++;
+        }
     }
 
-    void task(final org.bukkit.plugin.Plugin owner, final Object taskClass, final long dt) {
-        task(this.tasks, owner, taskClass).add(dt);
+    void task(final org.bukkit.plugin.Plugin owner, final Object taskClass, final long start, final long dt) {
+        final long own = this.own(start, dt);
+        this.events.plugin(owner, own);
+        task(this.tasks, owner, taskClass).add(own);
     }
 
     void asyncTask(final org.bukkit.plugin.Plugin owner, final Object taskClass, final long dt, final long cpu) {

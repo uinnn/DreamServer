@@ -5,6 +5,9 @@ import { timeByOwner, dominantPath, LIBRARIES, ownerResolver, ownerOfName } from
 import { renderCpu, subjectBars, renderTree, treeCard } from "./cpu.js";
 import { openBars } from "./bars.js";
 import { closeExplain } from "./explain-panel.js";
+import { renderEvents, eventsOf, eventName } from "./events.js";
+import { renderPlugins } from "./plugins.js";
+import { aiPanel } from "./ai-report.js";
 import { diagnose, health } from "./diagnose.js";
 import { renderMap } from "./map.js";
 import { tuning, suggestions, bindSuggestions } from "./tuning.js";
@@ -161,26 +164,8 @@ const TABS = {
       { label: "Por tick", num: 1, value: (a) => a[3] + a[5], html: (a) => ms(per(a[3] + a[5])) }, { label: "Decidir", num: 1, value: (a) => a[3], html: (a) => ms(per(a[3])) }, { label: "Agir", num: 1, value: (a) => a[5], html: (a) => ms(per(a[5])) }, { label: "Vezes/tick", num: 1, value: (a) => (a[4] + a[6]) / t.aiTicks }, { label: "Pior", num: 1, value: (a) => a[7], html: (a) => ns(a[7]) }], t.ai, { sort: 3, filter: o.filter, search: "Filtrar por mob ou tarefa…" });
   }],
 
-  plugins: ["Plugins", (el, r, o) => {
-    const f = facts(r), t = f.t;
-    if (!t) { el.innerHTML = noTimings(r); return; }
-    const list = [...f.plugins.values()], main = sum(list.map((p) => p.events + p.tasks)), minutes = r.meta.durationMs / 60000;
-    const top = [...list].sort((a, b) => b.events + b.tasks - a.events - a.tasks)[0];
-    el.innerHTML = `<div class="grid g4">${stat("Plugins no tick", ms(main), `${pct(main / f.mspt)} do tick`, level(main / f.mspt, 0.1, 0.25))}${stat("O mais pesado", top ? esc(top.name) : "–", top ? ms(top.events + top.tasks) + " por tick" : "")}${stat("Trabalho assíncrono", fmt(sum(list.map((p) => p.async)) / 1000 / minutes, 2) + " s/min", "fora da thread principal")}${stat("Instalados", fmt(r.plugins.length, 0), `${list.length} com código medido`)}</div>
-      <div class="grid g2">${card("No tick", `<div id="p-main"></div>`, "causa lag direto")}${card("Assíncrono", `<div id="p-async"></div>`, "não trava o tick, mas usa CPU")}</div>
-      ${card("Eventos", `<div id="p-events"></div>`, "ouvintes que rodam na thread principal")}<div class="grid g2">${card("Tarefas agendadas", `<div id="p-tasks"></div>`, "na thread principal")}${card("Eventos assíncronos", `<div id="p-aevents"></div>`)}</div>${card("Tarefas assíncronas", `<div id="p-atasks"></div>`, "CPU = calculando; o resto do tempo é espera")}`;
-    bars($("p-main"), list.map((p) => ({ label: p.name, parts: [{ name: "eventos", value: p.events, color: css("--c1") }, { name: "tarefas", value: p.tasks, color: css("--c2") }] })), { format: ms, legend: [{ name: "eventos", color: css("--c1") }, { name: "tarefas", color: css("--c2") }] });
-    bars($("p-async"), list.map((p) => ({ label: p.name, parts: [{ value: p.async / 1000 / minutes, color: css("--c3") }] })), { format: (v) => fmt(v, 2) + " s/min" });
-    const n = t.sampledTicks, opt = { filter: o.filter, search: "Filtrar…" };
-    const event = (async) => [{ label: "Plugin", value: (l) => l[0], html: (l) => `<b>${esc(l[0])}</b>` }, { label: "Evento", value: (l) => l[1], html: (l) => `${esc(l[1])} <small class="muted">${esc(l[3].toLowerCase())}</small>` }, { label: "Classe", value: (l) => simple(l[2]), cls: "mono name" },
-      ...(async ? [{ label: "Total", num: 1, value: (l) => l[4], html: (l) => ns(l[4]) }, { label: "Vezes", num: 1, value: (l) => l[5] }] : [{ label: "Por tick", num: 1, value: (l) => l[4], html: (l) => ms(f.per(l[4])) }, { label: "Vezes/tick", num: 1, value: (l) => l[5] / n }]),
-      { label: "Média", num: 1, value: (l) => l[4] / Math.max(1, l[5]), html: (l) => ns(l[4] / Math.max(1, l[5])) }, { label: "Pior", num: 1, value: (l) => l[6], html: (l) => ns(l[6]) }];
-    table($("p-events"), event(false), t.listeners, { ...opt, sort: 3, empty: "Nenhum evento de plugin rodou nos ticks medidos." });
-    table($("p-aevents"), event(true), t.asyncListeners || [], { ...opt, sort: 3, empty: "Nenhum evento assíncrono (chat, pré-login) nesta gravação." });
-    const task = [{ label: "Plugin", value: (k) => k[0], html: (k) => `<b>${esc(k[0])}</b>` }, { label: "Classe", value: (k) => simple(k[1]), cls: "mono name" }];
-    table($("p-tasks"), [...task, { label: "Por tick", num: 1, value: (k) => k[2], html: (k) => ms(f.per(k[2])) }, { label: "Média", num: 1, value: (k) => k[2] / Math.max(1, k[3]), html: (k) => ns(k[2] / Math.max(1, k[3])) }, { label: "Pior", num: 1, value: (k) => k[4], html: (k) => ns(k[4]) }], t.tasks, { ...opt, sort: 2, empty: "Nenhuma tarefa rodou nos ticks medidos." });
-    table($("p-atasks"), [...task, { label: "CPU por minuto", num: 1, value: (k) => k[5], html: (k) => fmt(k[5] / 1e9 / minutes, 2) + " s" }, { label: "Esperando", num: 1, value: (k) => 1 - k[5] / Math.max(1, k[2]), html: (k) => pct(Math.max(0, 1 - k[5] / Math.max(1, k[2])), 0) }, { label: "Vezes/min", num: 1, value: (k) => k[3] / minutes }, { label: "Duração média", num: 1, value: (k) => k[2] / Math.max(1, k[3]), html: (k) => ns(k[2] / Math.max(1, k[3])) }, { label: "Pior", num: 1, value: (k) => k[4], html: (k) => ns(k[4]) }], t.asyncTasks || [], { ...opt, sort: 2, empty: "Nenhuma tarefa assíncrona nesta gravação." });
-  }],
+  events: ["Eventos", renderEvents],
+  plugins: ["Plugins", renderPlugins],
 
   chunks: ["Chunks", (el, r) => {
     const t = facts(r).t;
@@ -256,7 +241,7 @@ const TABS = {
     table($("v-plugins"), [{ label: "Plugin", value: (p) => p.name }, { label: "Versão", value: (p) => p.version, cls: "mono" }, { label: "Estado", value: (p) => (p.enabled ? "ativo" : "desativado"), html: (p) => pill(p.enabled ? "ativo" : "desativado", p.enabled ? "good" : "bad") }], r.plugins, { sort: 0, empty: "Nenhum plugin." });
   }],
 };
-const GROUPS = [["", ["overview", "diagnosis", "timeline", "spikes"]], ["O que pesa", ["tick", "map", "entities", "blocks", "ai", "plugins"]], ["Sistema", ["chunks", "network", "cpu", "memory", "server"]]];
+const GROUPS = [["", ["overview", "diagnosis", "timeline", "spikes"]], ["O que pesa", ["tick", "map", "entities", "blocks", "ai", "plugins", "events"]], ["Sistema", ["chunks", "network", "cpu", "memory", "server"]]];
 const OLD = { diagnostico: "diagnosis", tempo: "timeline", stages: "tick", chunkio: "chunks", spike: "spikes", gc: "memory" }; // links of the previous version
 
 // ---------------------------------------------------------------- entities and block entities
@@ -350,10 +335,10 @@ function searchIndex(r) {
   const f = facts(r), t = f.t, out = [], add = (tab, label, sub, filter = label) => out.push({ tab, label, sub, filter, key: `${label} ${sub}`.toLowerCase() });
   for (const [id, [label]] of Object.entries(TABS)) add(id, label, "aba", "");
   for (const x of f.findings) add("diagnosis", x.title, "diagnóstico", "");
+  for (const p of r.plugins) out.push({ tab: "plugins", item: p.name, label: p.name, sub: "plugin", filter: "", key: `${p.name} ${p.description || ""}`.toLowerCase() });
   if (t) {
     for (const w of t.worlds) { for (const e of w.entityTypes) add("entities", short(e[0]), `entidade · ${ms(f.per(e[1]))}`); for (const b of w.blockTypes) add("blocks", short(b[0]), `bloco · ${ms(f.per(b[1]))}`); }
-    for (const p of f.plugins.values()) add("plugins", p.name, `plugin · ${ms(p.events + p.tasks)} por tick`);
-    for (const l of t.listeners) add("plugins", l[1], `evento de ${l[0]}`);
+    for (const e of eventsOf(r)) out.push({ tab: "events", item: e.key, label: e.name, sub: `evento · ${eventName(e.name) || "de plugin"}`, filter: "", key: `${e.name} ${eventName(e.name)}`.toLowerCase() });
     for (const p of t.network?.players || []) if (p.name) add("network", p.name, "jogador");
     for (const a of (t.ai || []).slice(0, 200)) add("ai", simple(a[2]), `IA de ${short(a[0])}`);
   }
@@ -363,20 +348,21 @@ function searchIndex(r) {
 // ---------------------------------------------------------------- shell
 let currentFilter = { tab: "", text: "" };
 export async function renderReport($app, r, parts, alive) {
-  const want = OLD[parts[0]] || parts[0], tab = TABS[want] ? want : "overview", item = parts[0] === "spike" || tab === "spikes" || tab === "cpu" ? parts[1] : "";
+  const want = OLD[parts[0]] || parts[0], tab = TABS[want] ? want : "overview", item = parts[0] === "spike" || ["spikes", "cpu", "events", "plugins"].includes(tab) ? parts[1] : "";
   const f = facts(r);
   await Promise.race([tuning(), new Promise((ok) => setTimeout(ok, 1500))]); // current settings, for the suggestions
   if (!alive()) return;
   resetGroups();
   closeExplain();
-  const open = f.findings.filter((x) => x.level === "bad" || x.level === "warn").length, missing = (id) => !f.t && ["map", "entities", "blocks", "ai", "plugins", "chunks", "network"].includes(id);
+  const open = f.findings.filter((x) => x.level === "bad" || x.level === "warn").length, missing = (id) => !f.t && ["map", "entities", "blocks", "ai", "events", "chunks", "network"].includes(id);
   const badge = { diagnosis: open, spikes: r.ticks.spikes.length };
   if ($app.dataset.report !== r.id || !$("tab-body")) {
     $app.dataset.report = r.id;
     $app.innerHTML = `<div class="report-head"><div><div class="muted small">${r.meta.trigger ? "Lag gravado pela caixa-preta" : "Gravação"}</div><div class="rtitle">${idDate(r.id).toLocaleString("pt-BR")} · ${dur(r.meta.durationMs)}</div></div>
-        <div class="head-tools"><div class="finder"><input class="search" id="find" type="search" placeholder="Buscar no relatório… ( / )" aria-label="Buscar no relatório" autocomplete="off"><div id="find-list" hidden></div></div><button class="btn" id="export" type="button">Exportar</button></div></div>
+        <div class="head-tools"><div class="finder"><input class="search" id="find" type="search" placeholder="Buscar no relatório… ( / )" aria-label="Buscar no relatório" autocomplete="off"><div id="find-list" hidden></div></div><button class="btn" id="ai-text" type="button">Relatório para IA</button><button class="btn" id="export" type="button">Exportar</button></div></div>
       <div class="shell"><nav class="side" aria-label="Partes do relatório">${GROUPS.map(([title, ids]) => `${title ? `<h3>${title}</h3>` : ""}${ids.map((id) => `<a href="#/r/${r.id}/${id}" data-tab="${id}" class="${missing(id) ? "off" : ""}">${TABS[id][0]}${badge[id] ? `<em class="${id === "diagnosis" && f.findings[0]?.level === "bad" ? "bad" : ""}">${badge[id]}</em>` : ""}</a>`).join("")}`).join("")}</nav><div id="tab-body"></div></div>`;
     $("export").addEventListener("click", () => download(r));
+    $("ai-text").addEventListener("click", () => aiPanel(r, f.findings, f.health));
     bindFinder(r);
   }
   $app.querySelectorAll(".side a").forEach((a) => (a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
@@ -389,11 +375,12 @@ export async function renderReport($app, r, parts, alive) {
   scrollTo(0, 0);
 }
 
+document.addEventListener("open-tab", (e) => { currentFilter = { tab: e.detail.tab, text: e.detail.filter }; location.hash = `#/r/${location.hash.split("/")[2]}/${e.detail.tab}`; });
 function bindFinder(r) {
   const input = $("find"), list = $("find-list");
   let hits = [], at = 0;
   const draw = () => { list.hidden = !hits.length; list.innerHTML = hits.map((h, i) => `<button type="button" class="${i === at ? "on" : ""}" data-i="${i}">${esc(h.label)}<small>${esc(h.sub)}</small></button>`).join(""); };
-  const go = (h) => { if (!h) return; currentFilter = { tab: h.tab, text: h.filter }; input.value = ""; hits = []; draw(); const hash = `#/r/${r.id}/${h.tab}`; if (location.hash === hash) dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = hash; };
+  const go = (h) => { if (!h) return; currentFilter = { tab: h.tab, text: h.filter }; input.value = ""; hits = []; draw(); const hash = `#/r/${r.id}/${h.tab}${h.item ? "/" + encodeURIComponent(h.item) : ""}`; if (location.hash === hash) dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = hash; };
   input.addEventListener("input", () => { const q = input.value.trim().toLowerCase(), seen = new Set(); at = 0; hits = q ? searchIndex(r).filter((h) => h.key.includes(q) && !seen.has(h.tab + h.label) && seen.add(h.tab + h.label)).slice(0, 9) : []; draw(); });
   input.addEventListener("keydown", (e) => { if (e.key === "ArrowDown") at = Math.min(hits.length - 1, at + 1); else if (e.key === "ArrowUp") at = Math.max(0, at - 1); else if (e.key === "Enter") { go(hits[at]); return; } else if (e.key === "Escape") { hits = []; input.blur(); } else return; e.preventDefault(); draw(); });
   input.addEventListener("blur", () => setTimeout(() => { list.hidden = true; }, 150));
@@ -402,7 +389,7 @@ function bindFinder(r) {
 document.addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && $("find")) { e.preventDefault(); $("find").focus(); } });
 
 export function download(r) {
-  const clean = { ...r }; delete clean.facts; delete clean.index; delete clean.owners;
+  const clean = { ...r }; delete clean.facts; delete clean.index; delete clean.owners; delete clean.eventList; delete clean.pluginNumbers;
   clean.threads = r.threads?.map(({ kids, ...th }) => th); // leaves out what the page calculated
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(clean)], { type: "application/json" }));

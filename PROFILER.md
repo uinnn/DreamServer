@@ -178,3 +178,17 @@ Fases anteriores:
 JSON comprimido com gzip, enviado ao navegador como está (`Content-Encoding: gzip`). Campos em
 `ReportWriter.java`; o visualizador é `profiler-web/` (HTML/CSS/JS sem dependências, cores do projeto SFTP,
 tema claro e escuro).
+
+## Eventos, plugins e relatório para IA
+
+- **Aba Eventos**: pesquisa por nome (`BlockPlaceEvent`, `player move`), em português ("quebrar bloco") ou por plugin. Cada
+  evento tem página própria: o que é, custo, vezes por segundo, quanto é cancelado e por quem, quem dispara (o código e o
+  plugin mais próximo na pilha) e os ouvintes na ordem em que rodam, com o método. Mostra também quem está registrado e não rodou.
+- **Página do plugin**: descrição, autores, dependências, comandos, escutas, tarefas agendadas, chunks que mantém
+  carregados, o que fez (do mais caro ao mais barato), custo por segundo, CPU por assunto, eventos que provoca e threads.
+- **Relatório para IA**: um texto com o pedido, faixas do que é normal, diagnóstico, CPU por assunto, entidades, plugins,
+  eventos, picos e as configurações que podem ser mudadas. Sem nomes de jogadores, mundos e coordenadas, a não ser que se marque.
+- **Como é medido**: `EventStats` conta os eventos dos ticks medidos; a pilha de quem disparou é lida nas 8 primeiras vezes
+  e depois em 1 de cada 64. O tempo de um ouvinte ou tarefa é próprio: o que rodou dentro dele conta só para quem rodou.
+- **Qual tick é medido** é sorteado dentro de cada grupo de `profiler.instrument-every`. Antes era sempre o mesmo da
+  sequência, e uma tarefa que roda a cada 20 ticks aparecia sempre ou nunca.

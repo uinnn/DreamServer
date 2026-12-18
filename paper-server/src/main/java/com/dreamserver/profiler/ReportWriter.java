@@ -42,7 +42,7 @@ final class ReportWriter {
             w.name("id").value(id);
             meta(w, s);
             system(w);
-            plugins(w);
+            PluginFacts.write(w, s.plugins);
             worlds(w);
             ticks(w, s);
             synchronized (s) {
@@ -108,19 +108,6 @@ final class ReportWriter {
         for (final String arg : runtime.getInputArguments()) w.value(SECRET.matcher(arg).find() ? arg.replaceAll("=.*", "=<hidden>") : arg);
         w.endArray();
         w.endObject();
-    }
-
-    static void plugins(final JsonWriter w) throws IOException {
-        w.name("plugins").beginArray();
-        for (final Plugin plugin : Bukkit.getPluginManager().getPlugins()) {
-            w.beginObject();
-            w.name("name").value(plugin.getName());
-            w.name("version").value(plugin.getPluginMeta().getVersion());
-            w.name("enabled").value(plugin.isEnabled());
-            w.name("main").value(plugin.getPluginMeta().getMainClass());
-            w.endObject();
-        }
-        w.endArray();
     }
 
     static void worlds(final JsonWriter w) throws IOException {
@@ -354,6 +341,7 @@ final class ReportWriter {
         synchronized (t.asyncListeners) {
             listeners(w, "asyncListeners", t.asyncListeners);
         }
+        t.events.write(w);
         tasks(w, "tasks", t.tasks);
         synchronized (t.asyncTasks) {
             tasks(w, "asyncTasks", t.asyncTasks);
@@ -398,9 +386,9 @@ final class ReportWriter {
         map.values().forEach(m -> listeners.addAll(m.values()));
         listeners.sort((a, b) -> Long.compare(b.nanos, a.nanos));
         w.name(name).beginArray();
-        for (int i = 0; i < Math.min(400, listeners.size()); i++) {
+        for (int i = 0; i < Math.min(1500, listeners.size()); i++) {
             final ServerTimings.ListenerStat l = listeners.get(i);
-            w.beginArray().value(l.plugin).value(l.event).value(l.listener).value(l.priority).value(l.nanos).value(l.calls).value(l.max).endArray();
+            w.beginArray().value(l.plugin).value(l.event).value(l.listener).value(l.priority).value(l.nanos).value(l.calls).value(l.max).value(l.cancels).value(l.uncancels).endArray();
         }
         w.endArray();
     }

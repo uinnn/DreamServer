@@ -266,7 +266,7 @@ public final class MemoryAnalyzer {
             w.name("server").value(Bukkit.getVersion());
             w.endObject();
             ReportWriter.system(w);
-            ReportWriter.plugins(w);
+            PluginFacts.write(w, null);
             ReportWriter.worlds(w);
             w.name("memory").beginObject();
             w.name("minutes").value(minutes);
