@@ -140,7 +140,7 @@ public final class MemoryStorage {
                     }
                     section.put("block_states", this.factory.blockStatesContainerCodec().encodeStart(NbtOps.INSTANCE, blocks).getOrThrow());
                 }
-                final Tag biomes = this.model.biomes.get(SectionPos.asLong(x, s, z));
+                final Tag biomes = this.model.biomes.getOrDefault(SectionPos.asLong(x, s, z), this.model.mainBiome);
                 if (biomes != null) section.put("biomes", biomes);
                 if (section.size() > 1) sections.add(section);
             }

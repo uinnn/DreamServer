@@ -15,7 +15,7 @@ import org.bukkit.entity.Player;
 final class InstanceSubcommand {
 
     private static final String SPRITE = "item/ender_pearl";
-    private static final List<String> ACTIONS = List.of("create", "visit", "leave", "reset", "save", "remove", "list");
+    private static final List<String> ACTIONS = List.of("create", "visit", "leave", "reset", "save", "expire", "remove", "list");
 
     private InstanceSubcommand() {
     }
@@ -24,12 +24,20 @@ final class InstanceSubcommand {
         final String name = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "", other = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : "";
         final Instances.Instance instance = Instances.all().get(name);
         final String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
-        if (List.of("visit", "reset", "save").contains(action) && instance == null) {
+        if (List.of("visit", "reset", "save", "expire").contains(action) && instance == null) {
             Card.error(sender, name.isEmpty() ? "Usage: /dream instance " + action + " <world>" : "There is no world called " + name + " made from a model.");
             return;
         }
         switch (action) {
-            case "create" -> create(sender, name, other);
+            case "create" -> create(sender, name, other, args.length > 4 ? String.join(" ", List.of(args).subList(4, args.length)) : "");
+            case "expire" -> {
+                try {
+                    Instances.expire(name, other.equals("off") ? 0 : com.dreamserver.world.AreaOptions.seconds(other));
+                    Card.line(sender, Card.DREAM, SPRITE, name + (Instances.expires(name) == 0 ? " stays until it is removed." : " is removed after being empty for " + com.dreamserver.world.AreaOptions.time(Instances.expires(name)) + "."));
+                } catch (final IllegalArgumentException ex) {
+                    Card.error(sender, "Usage: /dream instance expire <world> <time|off>; " + ex.getMessage() + ".");
+                }
+            }
             case "visit" -> {
                 if (sender instanceof final Player player) Instances.visit(player, instance);
                 else Card.error(sender, "Only players can visit a world.");
@@ -60,12 +68,13 @@ final class InstanceSubcommand {
                 "/dream instance leave", "Back to where you were", "/dream instance leave",
                 "/dream instance reset <world>", "Like new (add: now)", "/dream instance reset ",
                 "/dream instance save <world> <model>", "Keep it as a new model", "/dream instance save ",
+                "/dream instance expire <world> <time>", "Remove it when nobody is in", "/dream instance expire ",
                 "/dream instance remove <world>", "Throw the copy away", "/dream instance remove ",
                 "/dream instance list", "Worlds and memory", "/dream instance list")
             .send(sender);
     }
 
-    private static void create(final CommandSender sender, final String name, final String model) {
+    private static void create(final CommandSender sender, final String name, final String model, final String changes) {
         if (!Areas.validName(name) || model.isEmpty()) {
             Card.error(sender, "Usage: /dream instance create <world> <model>. Names use a-z, 0-9, _ and -.");
             return;
@@ -74,13 +83,13 @@ final class InstanceSubcommand {
             Card.error(sender, "There is no model called " + model + ". See /dream model list.");
             return;
         }
-        Instances.create(name, model, (instance, error) -> {
+        Instances.create(name, (model + " " + changes).trim(), (instance, error) -> {
             if (instance == null) {
                 Card.error(sender, "Could not create " + name + ": " + error + ".");
                 return;
             }
             Card.of(Card.DREAM, SPRITE, name, "world in memory").section("Information")
-                .stat("Model", model).stat("Made in", String.format(Locale.ROOT, "%.1f ms", instance.createdMs()))
+                .stat("Model", instance.model()).stat("Made in", String.format(Locale.ROOT, "%.1f ms", instance.createdMs()))
                 .action("Click to visit", "/dream instance visit " + name, "Lost when the server stops").send(sender);
         });
     }
@@ -112,8 +121,10 @@ final class InstanceSubcommand {
         final List<String> out = new ArrayList<>();
         final String action = args[1].toLowerCase(Locale.ROOT);
         if (args.length == 2) out.addAll(ACTIONS);
-        else if (args.length == 3 && List.of("visit", "reset", "save", "remove").contains(action)) out.addAll(Instances.all().keySet());
+        else if (args.length == 3 && List.of("visit", "reset", "save", "expire", "remove").contains(action)) out.addAll(Instances.all().keySet());
         else if (args.length == 4 && action.equals("create")) out.addAll(Areas.models());
+        else if (args.length > 4 && action.equals("create")) out.addAll(com.dreamserver.world.ModelChange.EXAMPLES);
+        else if (args.length == 4 && action.equals("expire")) out.addAll(List.of("30s", "5m", "off"));
         else if (args.length == 4 && action.equals("reset")) out.add("now");
         return out.stream().filter(s -> s.startsWith(args[args.length - 1].toLowerCase(Locale.ROOT))).toList();
     }

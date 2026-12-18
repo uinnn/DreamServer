@@ -6,13 +6,13 @@
 The last full build (./gradlew createBundlerJar) must exist, and run/libraries must be filled (start run/ once). Finish with a
 full build: it also checks the files that use what you changed.
 """
-import os, shutil, subprocess, zipfile
+import os, re, shutil, subprocess, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "paper-server/build/libs/paper-server-26.4.local-SNAPSHOT.jar"
 OUT = ROOT / "paper-server/build/dev-classes"
-SOURCES = [ROOT / "paper-server/src/main/java", ROOT / "paper-server/src/minecraft/java"]
+SOURCES = [ROOT / "paper-api/src/main/java", ROOT / "paper-server/src/main/java", ROOT / "paper-server/src/minecraft/java"]
 
 
 def java(tool):
@@ -24,12 +24,14 @@ def classpath():
     """Exactly the libraries of the server; run/libraries also has those of plugins, in other versions."""
     with zipfile.ZipFile(ROOT / "paper-server/build/libs/paper-bundler-26.4.local-SNAPSHOT.jar") as bundle:
         names = [line.split("\t")[2] for line in bundle.read("META-INF/libraries.list").decode().splitlines() if line]
-    return [str(ROOT / "run/libraries" / name) for name in names]
+    api = ROOT / "paper-api/build/libs/paper-api-26.4.local-SNAPSHOT.jar"  # run/ may still have the one before
+    return [str(api if "paper-api" in name else ROOT / "run/libraries" / name) for name in names]
 
 
 def annotations():
     """Only needed to compile, so not among the libraries of the server."""
-    return [str(p) for p in (Path.home() / ".gradle/caches/modules-2/files-2.1/org.jetbrains/annotations").rglob("annotations-*.jar") if "sources" not in p.name][:1]
+    found = [p for p in (Path.home() / ".gradle/caches/modules-2/files-2.1/org.jetbrains/annotations").rglob("annotations-*.jar") if "sources" not in p.name]
+    return [str(p) for p in sorted(found, key=lambda p: [int(n) for n in re.findall(r"\d+", p.stem)])[-1:]]
 
 
 def compile_changed():

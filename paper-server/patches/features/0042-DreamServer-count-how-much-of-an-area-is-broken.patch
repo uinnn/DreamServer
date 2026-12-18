@@ -1,0 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Fri, 18 Dec 2026 18:50:29 -0400
+Subject: [PATCH] DreamServer count how much of an area is broken
+
+
+diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
+index 7d19e79bf0bf8be2b6d83a9472fd1348fe11ca2d..ef3993a54e9b5e2ac8e9b328d4cd02aa794efc93 100644
+--- a/net/minecraft/world/level/chunk/LevelChunk.java
++++ b/net/minecraft/world/level/chunk/LevelChunk.java
+@@ -373,6 +373,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+             return null;
+         }
+         this.dreamVersion++; // DreamServer - share chunk packets between players
++        com.dreamserver.world.AreaClock.changed(this, pos, oldState, state); // DreamServer - how much of an area is broken
+ 
+         Block newBlock = state.getBlock();
+         this.heightmaps.get(Heightmap.Types.MOTION_BLOCKING).update(localX, y, localZ, state);

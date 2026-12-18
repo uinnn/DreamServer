@@ -93,6 +93,7 @@ public final class DreamConfig {
             LOGGER.warn("Could not save {}", FILE, ex);
         }
         TemplateManager.load(config.getString("template", "vanilla"), overrides, worlds);
+        com.dreamserver.world.DreamApi.install(); // before any plugin
         LOGGER.info("Loaded {} (template: {})", FILE.getName(), TemplateManager.activeTemplate());
         TemplateManager.logSummary();
         com.dreamserver.storage.RegionStorage.loadGlobal();

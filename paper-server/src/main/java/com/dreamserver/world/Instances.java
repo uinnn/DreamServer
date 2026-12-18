@@ -122,7 +122,8 @@ public final class Instances {
         while (y > 0 && model.get(x, y, z).isAir()) y--;
         world.setSpawnLocation(new Location(world, o.x() + x + 0.5, o.y() + y + 1, o.z() + z + 0.5));
         final Areas.Area area = new Areas.Area();
-        area.model = modelName;
+        area.model = ModelChange.split(modelName)[0];
+        area.change = ModelChange.split(modelName)[1];
         area.world = world.getKey().toString();
         area.x = o.x();
         area.y = o.y();
@@ -158,11 +159,35 @@ public final class Instances {
         return player.teleport(usable ? back : Bukkit.getServer().getRespawnWorld().getSpawnLocation());
     }
 
-    /** First tick: the few settings files of worlds that were open when the server stopped. */
+    /** First tick: the few settings files of worlds that were open when the server stopped. Then worlds nobody is in. */
     static void tick() {
-        if (cleaned) return;
-        cleaned = true;
-        deleteFolder(null);
+        if (!cleaned) {
+            cleaned = true;
+            deleteFolder(null);
+        }
+        if (MinecraftServer.currentTick % 20 != 0 || EXPIRE.isEmpty()) return;
+        for (final Map.Entry<String, int[]> entry : new HashMap<>(EXPIRE).entrySet()) { // {seconds allowed, seconds empty}
+            final Instance instance = ALL.get(entry.getKey());
+            if (instance == null) EXPIRE.remove(entry.getKey());
+            else if (!instance.world.getPlayers().isEmpty()) entry.getValue()[1] = 0;
+            else if (++entry.getValue()[1] >= entry.getValue()[0]) {
+                final String why = remove(entry.getKey());
+                if (why != null) entry.getValue()[1] = 0; // asked again later
+                else LOGGER.info("The world {} was empty for {} seconds and is gone", entry.getKey(), entry.getValue()[0]);
+            }
+        }
+    }
+
+    private static final Map<String, int[]> EXPIRE = new HashMap<>();
+
+    /** Removes the world by itself after being empty for so long; 0 to keep it. */
+    public static void expire(final String name, final int seconds) {
+        if (seconds <= 0) EXPIRE.remove(name);
+        else EXPIRE.put(name, new int[] {seconds, 0});
+    }
+
+    public static int expires(final String name) {
+        return EXPIRE.containsKey(name) ? EXPIRE.get(name)[0] : 0;
     }
 
     // ------------------------------------------------------------------ the folder the game insists on

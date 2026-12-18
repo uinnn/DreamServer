@@ -35,6 +35,7 @@ public final class AreaModel {
     }
 
     @Nullable Origin origin;
+    @Nullable Tag mainBiome; // where no section of the world says otherwise
     final Map<Long, Tag> biomes = new HashMap<>(); // by the section of the world they came from
     private final int sectionsX, sectionsZ;
     private final @Nullable PalettedContainer<BlockState>[] sections; // null: only air
@@ -85,6 +86,23 @@ public final class AreaModel {
 
     public boolean hasEntities() {
         return this.entities != null;
+    }
+
+    /** The most common biome that fills a whole section. */
+    @Nullable Tag mainBiome() {
+        if (this.mainBiome != null || this.biomes.isEmpty()) return this.mainBiome;
+        final Map<Tag, Integer> counts = new HashMap<>();
+        for (final Tag tag : this.biomes.values()) if (!(tag instanceof final CompoundTag compound) || !compound.contains("data")) counts.merge(tag, 1, Integer::sum);
+        return counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+    }
+
+    /** Positions that are not air, or only those with one block. */
+    long count(final net.minecraft.world.level.block.@Nullable Block only) {
+        final long[] out = new long[1];
+        for (final PalettedContainer<BlockState> section : this.sections) {
+            if (section != null) section.count((state, amount) -> { if (only == null ? !state.isAir() : state.is(only)) out[0] += amount; });
+        }
+        return out[0];
     }
 
     public long volume() {
@@ -160,6 +178,7 @@ public final class AreaModel {
             biomes.add(biome);
         });
         root.put("Biomes", biomes);
+        if (this.mainBiome != null) root.put("MainBiome", this.mainBiome);
         Files.createDirectories(file.getParent());
         final Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
         NbtIo.writeCompressed(root, temporary);
@@ -177,6 +196,7 @@ public final class AreaModel {
         }
         final int[] origin = root.getIntArray("Origin").orElse(null);
         if (origin != null) model.origin = new Origin(origin[0], origin[1], origin[2], root.getStringOr("Environment", "NORMAL"), origin[3]);
+        model.mainBiome = root.get("MainBiome");
         for (final CompoundTag biome : compounds(root.getListOrEmpty("Biomes"))) model.biomes.put(biome.getLongOr("At", 0), biome.get("Data"));
         return model;
     }

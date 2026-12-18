@@ -2,6 +2,7 @@ package com.dreamserver.command;
 
 import com.dreamserver.ui.Card;
 import com.dreamserver.world.AreaModel;
+import com.dreamserver.world.AreaOptions;
 import com.dreamserver.world.Areas;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -26,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 final class ModelSubcommand {
 
     private static final String SPRITE = "item/map";
-    private static final List<String> ACTIONS = List.of("pos1", "pos2", "save", "reset", "place", "update", "list", "forget", "delete");
+    private static final List<String> ACTIONS = List.of("pos1", "pos2", "save", "reset", "place", "set", "info", "copy", "update", "list", "forget", "delete");
 
     private record Corner(World world, BlockPos pos) {
     }
@@ -46,6 +47,9 @@ final class ModelSubcommand {
             case "reset" -> reset(sender, name, args);
             case "place" -> place(sender, name, args);
             case "list" -> list(sender);
+            case "set" -> set(sender, name, args);
+            case "info" -> info(sender, name);
+            case "copy" -> copy(sender, name, args);
             case "forget" -> {
                 if (Areas.forget(name)) Card.line(sender, Card.DREAM, SPRITE, "Area " + name + " forgotten. The blocks stay as they are.");
                 else Card.error(sender, "There is no area called " + name + ".");
@@ -63,6 +67,9 @@ final class ModelSubcommand {
                 "/dream model save <name>", "Save it (add: entities)", "/dream model save ",
                 "/dream model reset <area>", "Bring it back (add: now, full)", "/dream model reset ",
                 "/dream model place <model> <area>", "A copy where you stand", "/dream model place ",
+                "/dream model set <area> <option>", "Reset by itself, mines, styles", "/dream model set ",
+                "/dream model info <area>", "Options and how much is broken", "/dream model info ",
+                "/dream model copy <model> <new> <change>", "Turned, mirrored, other blocks", "/dream model copy ",
                 "/dream model update <area>", "Save it again as it is now", "/dream model update ",
                 "/dream model list", "Areas and models", "/dream model list",
                 "/dream model forget <area>", "Stop following an area", "/dream model forget ",
@@ -167,8 +174,8 @@ final class ModelSubcommand {
             Card.error(sender, area == null ? "There is no area called " + name + "." : "The world of " + name + " is not loaded.");
             return;
         }
-        if (!area.model.equals(name)) {
-            Card.error(sender, name + " is a copy of the model " + area.model + ". Update " + area.model + " instead.");
+        if (!area.model.equals(name) || !area.change.isEmpty()) {
+            Card.error(sender, name + " is a copy of the model " + (area.model + " " + area.change).trim() + ". Update " + area.model + " instead.");
             return;
         }
         Areas.model(level, name, (model, error) -> {
@@ -190,9 +197,16 @@ final class ModelSubcommand {
     private static void place(final CommandSender sender, final String model, final String[] args) {
         final String name = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : "";
         final int[] c = numbers(args, 4, 3);
-        final World world = world(sender, args, 7);
+        final World world = world(sender, args, c == null ? args.length : 7);
+        final int from = c == null ? 4 : args.length > 7 && Bukkit.getWorld(args[7]) != null ? 8 : 7;
+        final String changes = args.length > from ? String.join(" ", Arrays.asList(args).subList(from, args.length)) : "";
+        final String wrong = com.dreamserver.world.ModelChange.wrong(changes);
+        if (wrong != null) {
+            Card.error(sender, "Could not place: " + wrong + ".");
+            return;
+        }
         if (!Areas.validName(name) || world == null || c == null && !(sender instanceof Player)) {
-            Card.error(sender, "Usage: /dream model place <model> <area> [x y z] [world]");
+            Card.error(sender, "Usage: /dream model place <model> <area> [x y z] [world] [rotate:90 mirror:x ...]");
             return;
         }
         if (!Areas.modelExists(model)) {
@@ -204,7 +218,7 @@ final class ModelSubcommand {
             return;
         }
         final BlockPos min = c != null ? new BlockPos(c[0], c[1], c[2]) : pos(((Player) sender).getLocation());
-        Areas.place(model, name, ((CraftWorld) world).getHandle(), min, result -> {
+        Areas.place(model, changes, name, ((CraftWorld) world).getHandle(), min, result -> {
             report(sender, name + " placed at " + at(min)).accept(result);
             Card.line(sender, Card.DIM, SPRITE, "To take it back: /dream chunk undo, then /dream model forget " + name + ".");
         }, why -> Card.error(sender, "Could not place: " + why + "."));
@@ -213,12 +227,60 @@ final class ModelSubcommand {
     private static void list(final CommandSender sender) {
         final Card card = Card.of(Card.DREAM, SPRITE, "Models", "areas and files").section("Areas");
         if (Areas.all().isEmpty()) card.bullet("none yet");
-        Areas.all().forEach((name, area) -> card.clickable(name + (area.model.equals(name) ? "" : " (copy of " + area.model + ")") + ", " + area.x + " " + area.y + " " + area.z,
+        Areas.all().forEach((name, area) -> card.clickable(name + (area.model.equals(name) ? "" : " (copy of " + (area.model + " " + area.change).trim() + ")") + ", " + area.x + " " + area.y + " " + area.z,
             "/dream model reset " + name, "Click to bring it back", false));
         card.section("Files");
         if (Areas.models().isEmpty()) card.bullet("none yet");
         for (final String model : Areas.models()) card.bullet(model + ", " + Card.bytes(Areas.fileSize(model)));
         card.send(sender);
+    }
+
+    private static void set(final CommandSender sender, final String name, final String[] args) {
+        final Areas.Area area = Areas.all().get(name);
+        if (area == null || args.length < 5) {
+            Card.error(sender, area == null && !name.isEmpty() ? "There is no area called " + name + "." : "Usage: /dream model set <area> <" + String.join("|", AreaOptions.NAMES) + "> <value|off>");
+            return;
+        }
+        final String option = args[3].toLowerCase(Locale.ROOT);
+        try {
+            AreaOptions.set(area, option, String.join(" ", Arrays.asList(args).subList(4, args.length)), sender instanceof final Player player ? player.getLocation() : null);
+        } catch (final IllegalArgumentException ex) {
+            Card.error(sender, "Not changed: " + ex.getMessage() + ".");
+            return;
+        }
+        Card.line(sender, Card.DREAM, SPRITE, name + ": " + option + " is now " + (option.equals("message") ? area.message.isEmpty() ? "off" : area.message : AreaOptions.read(area).getOrDefault(option, "off")) + ".");
+    }
+
+    private static void info(final CommandSender sender, final String name) {
+        final Areas.Area area = Areas.all().get(name);
+        if (area == null) {
+            Card.error(sender, "There is no area called " + name + ".");
+            return;
+        }
+        final double broken = com.dreamserver.world.AreaClock.broken(area);
+        final Card card = Card.of(Card.DREAM, SPRITE, name, "area").section("Information")
+            .stat("Model", (area.model + " " + area.change).trim()).stat("Place", area.x + " " + area.y + " " + area.z);
+        if (broken >= 0) card.stat("Broken", String.format(Locale.ROOT, "%.1f%%", broken * 100));
+        card.section("Options");
+        AreaOptions.read(area).forEach(card::stat);
+        card.action("Click to bring it back", "/dream model reset " + name, "Changes only what is different").send(sender);
+    }
+
+    private static void copy(final CommandSender sender, final String model, final String[] args) {
+        final String name = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : "";
+        final String changes = args.length > 4 ? String.join(" ", Arrays.asList(args).subList(4, args.length)) : "";
+        if (!Areas.modelExists(model) || !Areas.validName(name) || changes.isEmpty()) {
+            Card.error(sender, Areas.validName(model) && !Areas.modelExists(model) ? "There is no model called " + model + "." : "Usage: /dream model copy <model> <new> rotate:90 mirror:x flip swap:a=b theme:oak=spruce repeat:2x1x2 scale:2 crop");
+            return;
+        }
+        if (Areas.modelExists(name)) {
+            Card.error(sender, "There is already a model called " + name + ".");
+            return;
+        }
+        Areas.saveCopy(net.minecraft.server.MinecraftServer.getServer().overworld(), model + " " + changes, name, (saved, error) -> {
+            if (saved == null) Card.error(sender, "Could not copy: " + error + ".");
+            else Card.line(sender, Card.DREAM, SPRITE, name + " saved, " + saved.sizeX + " x " + saved.sizeY + " x " + saved.sizeZ + ".");
+        });
     }
 
     private static void delete(final CommandSender sender, final String model) {
@@ -239,8 +301,11 @@ final class ModelSubcommand {
         final List<String> out = new ArrayList<>();
         final String action = args[1].toLowerCase(Locale.ROOT);
         if (args.length == 2) out.addAll(ACTIONS);
-        else if (args.length == 3 && List.of("reset", "update", "forget").contains(action)) out.addAll(Areas.all().keySet());
-        else if (args.length == 3 && List.of("place", "delete").contains(action)) out.addAll(Areas.models());
+        else if (args.length == 3 && List.of("reset", "update", "forget", "set", "info").contains(action)) out.addAll(Areas.all().keySet());
+        else if (args.length == 3 && List.of("place", "delete", "copy").contains(action)) out.addAll(Areas.models());
+        else if (args.length == 4 && action.equals("set")) out.addAll(AreaOptions.NAMES);
+        else if (args.length > 4 && action.equals("set")) out.addAll(args[3].equalsIgnoreCase("models") && args.length > 5 ? com.dreamserver.world.ModelChange.EXAMPLES : AreaOptions.examples(args[3].toLowerCase(Locale.ROOT)));
+        else if (args.length > 4 && List.of("place", "copy").contains(action)) out.addAll(com.dreamserver.world.ModelChange.EXAMPLES);
         else if (args.length > 3 && action.equals("reset")) out.addAll(List.of("now", "full"));
         else if (args.length == 4 && action.equals("save")) out.add("entities");
         return out.stream().filter(s -> s.startsWith(args[args.length - 1].toLowerCase(Locale.ROOT))).toList();
