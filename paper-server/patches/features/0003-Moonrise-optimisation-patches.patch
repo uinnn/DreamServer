@@ -30285,7 +30285,7 @@ index 60b0c05791bc470916d2c10e52253e24150033f4..31bdc4af8b4e3312015f02d6b8e00199
          List<Entity> passengers = this.entity.getPassengers();
          if (!passengers.equals(this.lastPassengers)) {
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 34880e9034c2b158a96ad20e3e767c0561ff88aa..58a603c56a9866e3b4a6dc0f967c013e98499e85 100644
+index 3bcb2585fcb831cfa5b71d537a24854b90432c9c..f561466da99ebaa088ff641d6bb4c2979bedff45 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -183,7 +183,7 @@ import net.minecraft.world.waypoints.WaypointTransmitter;
@@ -37396,7 +37396,7 @@ index 738e8dc94d1b035c92b2d9d8d556ef78cf6e03ce..939b98428d6fcbfa197d554de0c3a9e6
          }
      }
 diff --git a/net/minecraft/world/level/chunk/status/ChunkStep.java b/net/minecraft/world/level/chunk/status/ChunkStep.java
-index 0816adad095268df56c864439898c1a676c65627..ad474297f55e28579912c64c0b7ff1edad8debaf 100644
+index 1d34915c7a58f6408ec832e29ce0850ddaa7978e..d74e52be72dbb4665d84f87ffbcbf10e8f5c7f1e 100644
 --- a/net/minecraft/world/level/chunk/status/ChunkStep.java
 +++ b/net/minecraft/world/level/chunk/status/ChunkStep.java
 @@ -13,9 +13,50 @@ import net.minecraft.world.level.chunk.ChunkAccess;
@@ -37453,7 +37453,7 @@ index 0816adad095268df56c864439898c1a676c65627..ad474297f55e28579912c64c0b7ff1ed
      public int getAccumulatedRadiusOf(final ChunkStatus status) {
          return status == this.targetStatus ? 0 : this.accumulatedDependencies.getRadiusOf(status);
      }
-@@ -47,6 +88,55 @@ public record ChunkStep(
+@@ -51,6 +92,55 @@ public record ChunkStep(
          return newCenterChunk;
      }
  

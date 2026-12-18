@@ -595,7 +595,7 @@
 +            }
 +            // Paper end - log detailed entity tick information
          ProfilerFiller profiler = Profiler.get();
-+        final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
++        final long dreamStart = com.dreamserver.profiler.DreamProfiler.entityStart(entity); // DreamServer - profiler
          profiler.push(entity.typeHolder()::getRegisteredName);
          profiler.incrementCounter("tickNonPassenger");
          entity.commonTick();
