@@ -43,10 +43,29 @@ overrides:
 - CPU: em máquinas com os contadores de desempenho do Windows quebrados (Java devolve -1), a CPU do processo é
   calculada pelo tempo de CPU; a da máquina aparece como indisponível.
 
+## Medição exata dentro do servidor (fase 3)
+Ligada por padrão durante uma sessão (`profiler.instrument: true`); custo zero sem sessão (cada gancho lê um campo).
+- **Etapas do tick:** as zonas que o próprio Minecraft marca (mundos, entidades, chunks, block entities, rede,
+  comandos...) até `profiler.stage-depth` níveis (padrão 7).
+- **Entidades e block entities:** tempo por tipo e por objeto, com coordenadas (top 150 por mundo) e botão que copia
+  o `/tp`.
+- **Mapa de calor:** custo de tick por chunk (entidades + block entities), clique copia o `/tp`.
+- **Plugins:** tempo exato de cada listener síncrono (plugin, evento, classe, prioridade, chamadas, pior chamada) e
+  de cada tarefa síncrona do scheduler.
+- **Chunks:** ler, montar, copiar para salvar, gerar NBT, comprimir e gravar (média, pior e total, todas as threads).
+- **Amostragem:** a medição exata roda em 1 tick a cada `profiler.instrument-every` (padrão 4) e as médias por tick
+  são calculadas sobre os ticks medidos; a leitura/gravação de chunks é medida sempre.
+- **Segurança:** qualquer erro dentro da medição a desliga para a sessão e vai para o log, sem chegar ao jogo.
+- O diagnóstico ganhou regras com esses dados: tipo de entidade ou block entity pesado (com solução por tipo),
+  chunk sozinho pesado, plugin pesado (medição exata) e leitura/montagem de chunks lenta.
+
 ## Custo medido
-2000 mobs + 50 cadeias de hoppers, MSPT médio de 1 min, alternando duas vezes:
-desligado 12,2 / 12,6 ms, gravando 13,0 / 12,8 ms (**≈ +4%** enquanto grava; **0** quando não grava).
-A meta é < 1%: reduzir na fase 3. Gravar o relatório roda fora da thread do servidor.
+2000 mobs + 50 cadeias de hoppers, MSPT médio de 1 min, alternando desligado e gravando duas vezes:
+- Fase 1 (só JFR): 12,2 / 12,6 → 13,0 / 12,8 ms (≈ +4%).
+- Fase 3, tudo ligado, medição exata em todo tick: +80% no primeiro protótipo, +18% depois de tirar buscas por
+  entidade; com 1 tick a cada 4 (padrão): **15,0 → 15,75 ms (≈ +5%)**; com amostra de CPU a cada 20 ms: +7% (dentro
+  do ruído, ficou 10 ms).
+- **0** quando não grava. Gravar o relatório roda fora da thread do servidor.
 
 ## Formato (versão 1)
 JSON comprimido com gzip, enviado ao navegador como está (`Content-Encoding: gzip`). Campos em

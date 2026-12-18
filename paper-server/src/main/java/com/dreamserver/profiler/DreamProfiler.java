@@ -27,6 +27,63 @@ public final class DreamProfiler {
     private static volatile @Nullable ProfilerSession session;
     private static @Nullable Consumer<String> onAutoStop;
     private static volatile @Nullable Thread writer;
+    /** Non-null while a session records exact server timings; every hook below is one read of this field when idle. */
+    private static volatile @Nullable ServerTimings timings;
+
+    // ------------------------------------------------------------------ hooks called by the game code
+
+    /** Start of a measured section: 0 when nothing is recorded (or this server tick is not one of the sampled ones). */
+    public static long start() {
+        final ServerTimings t = timings;
+        if (t == null || (!t.sampleThisTick && Thread.currentThread() == t.mainThread)) return 0L;
+        return System.nanoTime();
+    }
+
+    public static void entityEnd(final net.minecraft.world.entity.Entity entity, final long start) {
+        if (start == 0L) return;
+        final ServerTimings t = timings;
+        if (t != null) try { t.entity(entity, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
+    public static void blockEntityEnd(final net.minecraft.world.level.block.entity.BlockEntity blockEntity, final long start) {
+        if (start == 0L) return;
+        final ServerTimings t = timings;
+        if (t != null) try { t.blockEntity(blockEntity, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
+    public static void listenerEnd(final org.bukkit.plugin.RegisteredListener listener, final org.bukkit.event.Event event, final long start) {
+        if (start == 0L || event.isAsynchronous()) return; // async events run on other threads: the main thread is what matters
+        final ServerTimings t = timings;
+        if (t != null) try { t.listener(listener, event, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
+    public static void taskEnd(final org.bukkit.plugin.Plugin owner, final Object task, final @Nullable Class<?> taskClass, final long start) {
+        if (start == 0L) return;
+        final ServerTimings t = timings;
+        if (t != null) try { t.task(owner, task, taskClass == null ? "?" : taskClass.getName(), System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
+    /** Chunk IO from any thread: kind is read, write, parse or serialize. */
+    public static void chunkIoEnd(final String kind, final long start) {
+        if (start == 0L) return;
+        final ServerTimings t = timings;
+        if (t != null) try { t.chunkIo(kind, System.nanoTime() - start); } catch (final RuntimeException ex) { fail(ex); }
+    }
+
+    /** A bug in the profiler must never reach the game: stop the exact timings and log it. */
+    private static void fail(final RuntimeException ex) {
+        if (timings != null) {
+            timings = null;
+            LOGGER.error("Exact server timings disabled for this session after an error", ex);
+        }
+    }
+
+    /** MinecraftServer.createProfiler: adds the stage profiler to the tick's profiler while recording. */
+    public static net.minecraft.util.profiling.ProfilerFiller tickProfiler(final net.minecraft.util.profiling.ProfilerFiller filler) {
+        final ServerTimings t = timings;
+        if (t == null || !t.attachStages()) return filler;
+        return net.minecraft.util.profiling.ProfilerFiller.combine(filler, t.stages);
+    }
 
     private DreamProfiler() {
     }
@@ -37,6 +94,8 @@ public final class DreamProfiler {
 
     /** Called by MinecraftServer at the end of every tick. */
     public static void tickEnd(final long tickStart, final long tickEnd) {
+        final ServerTimings t = timings;
+        if (t != null) t.endTick();
         final ProfilerSession current = session;
         if (current != null && current.tick(tickStart, tickEnd)) {
             current.stopReason = "time limit";
@@ -50,7 +109,12 @@ public final class DreamProfiler {
     public static synchronized boolean start(final String startedBy, final int minutes, final @Nullable Consumer<String> autoStopListener) {
         if (session != null) return false;
         final int max = minutes > 0 ? minutes : Math.max(1, GlobalSettings.INSTANCE.profilerMaxMinutes);
-        session = new ProfilerSession(startedBy, Math.max(1, GlobalSettings.INSTANCE.profilerIntervalMs), max * 60L);
+        final ProfilerSession created = new ProfilerSession(startedBy, Math.max(1, GlobalSettings.INSTANCE.profilerIntervalMs), max * 60L);
+        if (GlobalSettings.INSTANCE.profilerInstrument) {
+            created.timings = new ServerTimings(GlobalSettings.INSTANCE.profilerStageDepth, GlobalSettings.INSTANCE.profilerInstrumentEvery);
+            timings = created.timings;
+        }
+        session = created;
         onAutoStop = autoStopListener;
         LOGGER.info("Profiler started by {} (up to {} min)", startedBy, max);
         return true;
@@ -61,6 +125,7 @@ public final class DreamProfiler {
         final ProfilerSession current = session;
         if (current == null) return null;
         session = null;
+        timings = null;
         if (current.stopReason == null) current.stopReason = "stopped";
         final String id = LocalDateTime.now().format(ID);
         // JFR flush + writing take ~0.1-1 s: never on the server thread

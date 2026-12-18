@@ -170,3 +170,12 @@ canvas.flame { width: 100%; display: block; cursor: pointer; border-radius: 6px;
   td, th { padding: 5px 6px; }
   .scroll { max-height: 360px; }
 }
+
+/* exact timings (phase 3) */
+.scroll.tall { max-height: 620px; }
+tr.sub td:first-child { color: var(--muted); }
+.btn.tiny { padding: 2px 8px; font-size: 11px; border-radius: 6px; }
+.wname { font-size: 15px; margin: 18px 0 10px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+canvas.heat { width: 100%; display: block; border-radius: 8px; cursor: crosshair; }
+.heat-legend { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--fs-meta); color: var(--muted); }
+.heat-legend i { flex: 0 0 160px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #c8f031, #f5c542, #f47a1f, #ff5f63); }

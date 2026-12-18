@@ -1,6 +1,7 @@
 // Dream Profiler viewer. No dependencies: the server serves these files from its jar.
 import { mountFlame, timeByOwner, childrenOf, dominantPath, LIBRARIES, ownerResolver } from "./flame.js";
 import { diagnose } from "./diagnose.js";
+import { renderTimings, bindTimings, hasTimings } from "./timings.js";
 
 const $app = document.getElementById("app");
 const $crumbs = document.getElementById("crumbs");
@@ -257,11 +258,12 @@ function renderReport(r) {
       <div><div class="muted small">Relatório</div><div class="rtitle">${idDate(r.id).toLocaleString("pt-BR")} · ${dur(meta.durationMs)}</div></div>
       <button class="btn" id="export" type="button">Exportar JSON</button>
     </div>
-    <nav class="toc">${[["diagnostico", "Diagnóstico"], ["tempo", "Ao longo do tempo"], ["cpu", "CPU"], ["spikes", "Picos"], ["memory", "Memória"], ["server", "Servidor"]]
+    <nav class="toc">${[["diagnostico", "Diagnóstico"], ["tempo", "Ao longo do tempo"], ...(hasTimings(r) ? [["stages", "Tick por dentro"], ["entities", "Entidades"], ["plugins", "Plugins"], ["chunkio", "Chunks"]] : []), ["cpu", "CPU"], ["spikes", "Picos"], ["memory", "Memória"], ["server", "Servidor"]]
       .map(([id, label]) => `<a href="#/r/${r.id}/${id}">${label}</a>`).join("")}</nav>
     <section class="block" id="diagnostico">${sectionHead("diagnostico", "Diagnóstico")}${diagnosticsHtml(r)}</section>
     <section class="block"><h1>Resumo</h1>${summaryCards(r)}</section>
     <section class="block" id="tempo">${sectionHead("tempo", "Ao longo do tempo")}${charts}</section>
+    ${hasTimings(r) ? renderTimings(r) : ""}
     <section class="block" id="cpu">${sectionHead("cpu", "CPU: onde o tempo foi gasto")}
       ${card("Flame graph", `<div id="flame"></div>`, `<select id="thread" aria-label="Thread">${r.threads.map((th, i) => `<option value="${i}">${esc(th.name)} · ${fmt(th.samples, 0)}</option>`).join("")}</select>`)}
       <div class="grid g2" style="margin-top:14px">${card("Tempo por plugin e componente", ownersHtml, "thread principal")}${card("Métodos mais pesados", server ? hotMethods(r, server) : "", "tempo próprio, thread principal")}</div>
@@ -274,6 +276,7 @@ function renderReport(r) {
 
   bindCharts();
   bindRowLinks();
+  if (hasTimings(r)) bindTimings(r, $tip);
   document.getElementById("export").addEventListener("click", () => download(r));
   const select = document.getElementById("thread");
   const flame = mountFlame(document.getElementById("flame"), { report: r, thread: r.threads[0], intervalMs: meta.intervalMs, tip: $tip });

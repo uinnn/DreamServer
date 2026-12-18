@@ -305,7 +305,7 @@ index 0000000000000000000000000000000000000000..513c39c82909a1ca8ec23b4d2a8d10ae
 +    }
 +}
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 19a51e26538ace62ce30baacc7a1223d35a08360..9b4b4d352ed3fa9f59aaa177091e485ad1b43253 100644
+index d43e954e2bb4ee59979e78484fb9014e623d612f..af76cf0007b511552ce21cf8ead66396ac532ec6 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -218,6 +218,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -325,10 +325,10 @@ index 19a51e26538ace62ce30baacc7a1223d35a08360..9b4b4d352ed3fa9f59aaa177091e485a
              this.savedDataStorage.saveAndJoin();
          } else {
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 5fe58682d98d99d11fc567f0cd889d142f3f0195..e96670e4255052e4eba2943a3f7788fae516387e 100644
+index 24520055763cdb25763b195ef276e32929869e3a..48cae3b9687fc2afc120158cb92215bab4b171b0 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -2592,34 +2592,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -2594,34 +2594,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
      @Override
      public @Nullable MapItemSavedData getMapData(final MapId id) {

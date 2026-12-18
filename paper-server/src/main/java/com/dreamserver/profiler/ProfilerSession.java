@@ -62,6 +62,8 @@ final class ProfilerSession {
     final List<long[]> spikes = new ArrayList<>(); // {tick index, offset ms, duration micros}
 
     volatile String stopReason;
+    /** Exact server timings (null when profiler.instrument is off). */
+    @org.jspecify.annotations.Nullable ServerTimings timings;
 
     // lag spikes: the server thread's CPU samples taken during each slow tick (JFR thread)
     static final int MAX_SPIKE_TRACES = 300;
@@ -97,7 +99,7 @@ final class ProfilerSession {
         this.stream.setReuse(true);
         this.stream.setOrdered(false);
         this.stream.enable("jdk.ExecutionSample").withPeriod(Duration.ofMillis(intervalMillis));
-        this.stream.enable("jdk.ObjectAllocationSample").with("throttle", "150/s");
+        this.stream.enable("jdk.ObjectAllocationSample").with("throttle", "500/s");
         this.stream.enable("jdk.GarbageCollection");
         this.stream.enable("jdk.CPULoad").withPeriod(Duration.ofSeconds(1));
         this.stream.enable("jdk.JavaMonitorEnter").withThreshold(Duration.ofMillis(5));

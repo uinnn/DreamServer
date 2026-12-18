@@ -470,8 +470,10 @@ public class CraftScheduler implements BukkitScheduler {
             }
             if (task.isSync()) {
                 this.currentTask = task;
+                final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
                 try {
                     task.run();
+                    com.dreamserver.profiler.DreamProfiler.taskEnd(task.getOwner(), task, task.getTaskClass(), dreamStart); // DreamServer - profiler
                 } catch (final Throwable throwable) {
                     // Paper start
                     final String logMessage = String.format(

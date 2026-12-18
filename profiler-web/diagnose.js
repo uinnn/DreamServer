@@ -1,5 +1,6 @@
 // Diagnostics: rules over a report -> findings { level: "bad"|"warn"|"info"|"good", title, evidence, fix, link }.
 import { timeByOwner } from "./flame.js";
+import { hasTimings, hotChunks } from "./timings.js";
 
 const col = (r, name) => {
   const i = r.seconds.columns.indexOf(name);
@@ -74,7 +75,7 @@ export function diagnose(r) {
   if (r.allocations.byClass.length) {
     const [cls, bytes] = r.allocations.byClass[0];
     if (bytes / Math.max(1, allocTotal) > 0.3 && perMinute > 1024 ** 3) {
-      out.push({ level: "warn", title: `Alocação concentrada em ${cls.split(".").pop()}`, evidence: `${pct(bytes / allocTotal)} de tudo que foi alocado (≈ ${mb(bytes / Math.max(1, dur / 60000))} por minuto).`, fix: "Muito lixo de uma classe só força o GC a trabalhar. Procure no flame graph quem cria esses objetos.", link: "memory" });
+      out.push({ level: "info", title: `Alocação concentrada em ${cls.split(".").pop()}`, evidence: `${pct(bytes / allocTotal)} do que foi alocado (≈ ${mb(bytes / Math.max(1, dur / 60000))} por minuto), pela amostragem do JFR.`, fix: "A amostragem de alocação oscila entre sessões: confirme numa sessão mais longa antes de agir. Se repetir, procure no flame graph quem cria esses objetos.", link: "memory" });
     }
   }
 
@@ -122,9 +123,62 @@ export function diagnose(r) {
     }
   }
 
+  // ---- exact server timings (phase 3)
+  if (hasTimings(r)) {
+    const tm = r.timings, base = Math.max(0.001, t.avg / 1000);
+    const perTick = (n) => n / 1e6 / Math.max(1, tm.sampledTicks);
+    for (const w of tm.worlds) {
+      for (const [type, nanos, calls] of w.entityTypes.slice(0, 3)) {
+        const v = perTick(nanos), share = v / base;
+        if (share > 0.2) out.push({ level: share > 0.4 ? "bad" : "warn", title: `${short(type)}: ${pct(share)} do tick em ${w.name}`, evidence: `${v.toFixed(2).replace(".", ",")} ms por tick com ${Math.round(calls / tm.sampledTicks)} ${short(type)} (${(nanos / Math.max(1, calls) / 1000).toFixed(1).replace(".", ",")} µs cada).`, fix: ENTITY_FIX[short(type)] || "Reduza a quantidade desse tipo (limites por chunk, farms) ou ative o DAB (<code>ai.dab.enabled</code>) para mobs.", link: "entities" });
+      }
+      for (const [type, nanos, calls] of w.blockTypes.slice(0, 2)) {
+        const v = perTick(nanos), share = v / base;
+        if (share > 0.15) out.push({ level: share > 0.3 ? "bad" : "warn", title: `${short(type)}: ${pct(share)} do tick em ${w.name}`, evidence: `${v.toFixed(2).replace(".", ",")} ms por tick com ${Math.round(calls / tm.sampledTicks)} blocos.`, fix: BLOCK_FIX[short(type)] || "Veja os piores blocos na lista e desligue os decorativos com <code>/dream decorate</code>.", link: "entities" });
+      }
+    }
+    const hot = hotChunks(r)[0];
+    if (hot && hot.ms / base > 0.15) {
+      out.push({ level: hot.ms / base > 0.3 ? "bad" : "warn", title: `Um chunk sozinho pesa ${pct(hot.ms / base)} do tick`, evidence: `Chunk ${hot.x}, ${hot.z} em ${hot.world} (blocos ${hot.x * 16}, ${hot.z * 16}): ${hot.ms.toFixed(2).replace(".", ",")} ms por tick, ${Math.round(hot.entities)} entidades e ${Math.round(hot.blocks)} block entities.`, fix: "Provavelmente uma farm ou um amontoado de mobs/itens. Vá até lá (o mapa de calor copia o tp) e veja o que tem no chunk.", link: "stages" });
+    }
+    const totals = new Map();
+    for (const [plugin, , , , nanos] of tm.listeners) totals.set(plugin, (totals.get(plugin) || 0) + nanos);
+    for (const [plugin, , nanos] of tm.tasks) totals.set(plugin, (totals.get(plugin) || 0) + nanos);
+    for (const [plugin, nanos] of [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)) {
+      const share = perTick(nanos) / base;
+      if (share > 0.05) {
+        const worst = tm.listeners.filter((l) => l[0] === plugin).sort((a, b) => b[4] - a[4])[0];
+        out.push({ level: share > 0.15 ? "bad" : "warn", title: `${plugin} usa ${pct(share)} do tick (medição exata)`, evidence: `${perTick(nanos).toFixed(2).replace(".", ",")} ms por tick em eventos e tarefas${worst ? `; o mais caro é ${worst[1]} (${perTick(worst[4]).toFixed(2).replace(".", ",")} ms/tick)` : ""}.`, fix: "Atualize o plugin, revise a configuração dele ligada a esse evento ou procure uma alternativa mais leve.", link: "plugins" });
+      }
+    }
+    const read = tm.chunkIo.read, parse = tm.chunkIo.parse;
+    if (read && read[1] > 20 && read[0] / read[1] > 10e6) {
+      out.push({ level: "warn", title: "Leitura de chunks lenta", evidence: `${(read[0] / read[1] / 1e6).toFixed(1).replace(".", ",")} ms em média por chunk lido do disco.`, fix: "Disco lento ou sobrecarregado. Use SSD e considere <code>storage.container: dream</code> e o formato Lucid (STORAGE.md).", link: "chunkio" });
+    }
+    if (parse && parse[1] > 20 && parse[0] / parse[1] > 5e6) {
+      out.push({ level: "info", title: "Montar chunks custa caro", evidence: `${(parse[0] / parse[1] / 1e6).toFixed(1).replace(".", ",")} ms em média para montar cada chunk carregado.`, fix: "O formato Lucid (<code>storage.chunk-format: lucid</code>) carrega chunks cerca de 9× mais rápido.", link: "chunkio" });
+    }
+  }
+
   const order = { bad: 0, warn: 1, info: 2, good: 3 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 }
+
+const short = (id) => String(id).replace(/^minecraft:/, "");
+const ENTITY_FIX = {
+  item: "Itens soltos demais. Reduza o tempo de despawn de itens e aumente <code>merge-radius.item</code> (spigot.yml); procure farms que despejam itens no chão.",
+  experience_orb: "Aumente <code>merge-radius.exp</code> no spigot.yml.",
+  villager: "Trading halls grandes pesam. Limite aldeões por chunk ou use o DAB (<code>ai.dab.enabled</code>).",
+  chicken: "Farms de galinha: limite animais por chunk ou ative o DAB.",
+  cow: "Farms de animais: limite por chunk ou ative o DAB.",
+  zombie: "Muitos zumbis (farm ou spawner?). Ative o DAB e revise os limites de spawn.",
+  armor_stand: "Armor stands decorativas: desligue o tick delas (<code>paper-world.entities.armor-stands.tick: false</code>).",
+};
+const BLOCK_FIX = {
+  hopper: "Hoppers: desligue os parados (<code>block-entities.hoppers</code> no dream.yml) ou use <code>hopper.cooldown-when-full</code> / <code>hopper.disable-move-event</code> do Paper.",
+  mob_spawner: "Spawners: muitos spawners ativos perto de jogadores. Limite spawners por área ou reduza o alcance de ativação.",
+  furnace: "Fornalhas ativas: farms de fundição grandes. Considere desligar as decorativas com <code>/dream decorate</code>.",
+};
 
 /** Highest total (inclusive) samples per frame name. */
 function inclusiveByFrame(r, th) {

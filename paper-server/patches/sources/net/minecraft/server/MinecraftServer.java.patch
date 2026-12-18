@@ -1493,6 +1493,15 @@
      private ProfilerFiller createProfiler() {
          if (this.willStartRecordingMetrics) {
              this.metricsRecorder = ActiveMetricsRecorder.createStarted(
+@@ -1946,7 +_,7 @@
+         }
+ 
+         this.metricsRecorder.startTick();
+-        return SingleTickProfiler.decorateFiller(this.metricsRecorder.getProfiler(), SingleTickProfiler.createTickProfiler("Server"));
++        return com.dreamserver.profiler.DreamProfiler.tickProfiler(SingleTickProfiler.decorateFiller(this.metricsRecorder.getProfiler(), SingleTickProfiler.createTickProfiler("Server"))); // DreamServer - profiler tick stages
+     }
+ 
+     protected void endMetricsRecordingTick() {
 @@ -2056,16 +_,22 @@
      }
  

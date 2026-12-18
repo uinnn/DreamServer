@@ -168,10 +168,10 @@ index 31bdc4af8b4e3312015f02d6b8e0019977d70d8d..db0f4c2bb30a057c22dae1c615578181
      public void sendPairingData(final ServerPlayer player, final Consumer<Packet<ClientGamePacketListener>> broadcast) {
          this.entity.updateDataBeforeSync();
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 5881921dd5848bdd1a6fb17b1a416c44312a5dc7..5fe58682d98d99d11fc567f0cd889d142f3f0195 100644
+index d4349976deb3fe68a49dd4e6f4c3d13cda79bdfa..24520055763cdb25763b195ef276e32929869e3a 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -3180,6 +3180,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3182,6 +3182,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          @Override
          public void onTrackingEnd(final Entity entity) {
              org.spigotmc.AsyncCatcher.catchOp("entity unregister"); // Spigot

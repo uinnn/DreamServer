@@ -52,6 +52,7 @@ final class ReportWriter {
                 allocations(w, s);
                 locks(w, s);
                 spikeTraces(w, s);
+                if (s.timings != null) timings(w, s.timings);
             }
             w.endObject();
         }
@@ -236,6 +237,108 @@ final class ReportWriter {
                 w.endArray();
             }
             w.endObject();
+        }
+        w.endArray();
+    }
+
+    // ------------------------------------------------------------------ exact server timings (phase 3)
+
+    private static void timings(final JsonWriter w, final ServerTimings t) throws IOException {
+        w.name("timings").beginObject();
+        w.name("every").value(t.every);
+        w.name("sampledTicks").value(t.sampledTicks);
+        final StageProfiler st = t.stages;
+        w.name("stages").beginObject();
+        w.name("ticks").value(st.ticks);
+        final String[] keys = {"name", "parent", "nanos", "calls"};
+        for (final String key : keys) {
+            w.name(key).beginArray();
+            for (int i = 0; i < st.size(); i++) {
+                switch (key) {
+                    case "name" -> w.value(st.name(i));
+                    case "parent" -> w.value(st.parent(i));
+                    case "nanos" -> w.value(st.nanos[i]);
+                    default -> w.value(st.calls[i]);
+                }
+            }
+            w.endArray();
+        }
+        w.endObject();
+
+        w.name("worlds").beginArray();
+        for (final Map.Entry<net.minecraft.server.level.ServerLevel, ServerTimings.WorldTimings> entry : t.worlds.entrySet()) {
+            final ServerTimings.WorldTimings wt = entry.getValue();
+            w.beginObject();
+            w.name("name").value(entry.getKey().getWorld().getName());
+            types(w, "entityTypes", wt.entityTypes);
+            types(w, "blockTypes", wt.blockTypes);
+            final List<ServerTimings.EntityStat> entities = new ArrayList<>(wt.entities.values());
+            entities.sort((a, b) -> Long.compare(b.nanos, a.nanos));
+            w.name("entities").beginArray();
+            for (int i = 0; i < Math.min(150, entities.size()); i++) {
+                final ServerTimings.EntityStat e = entities.get(i);
+                w.beginArray().value(ServerTimings.typeName(e.type)).value(e.uuid.toString())
+                    .value(Math.round(e.x)).value(Math.round(e.y)).value(Math.round(e.z)).value(e.nanos).value(e.calls).value(e.max).endArray();
+            }
+            w.endArray();
+            w.name("entityCount").value(wt.entities.size());
+            final List<Map.Entry<Long, ServerTimings.BlockStat>> blocks = new ArrayList<>(wt.blocks.long2ObjectEntrySet().stream().map(x -> Map.entry(x.getLongKey(), x.getValue())).toList());
+            blocks.sort((a, b) -> Long.compare(b.getValue().nanos, a.getValue().nanos));
+            w.name("blocks").beginArray();
+            for (int i = 0; i < Math.min(150, blocks.size()); i++) {
+                final net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.of(blocks.get(i).getKey());
+                final ServerTimings.BlockStat b = blocks.get(i).getValue();
+                w.beginArray().value(ServerTimings.typeName(b.type)).value(pos.getX()).value(pos.getY()).value(pos.getZ())
+                    .value(b.nanos).value(b.calls).value(b.max).endArray();
+            }
+            w.endArray();
+            w.name("blockCount").value(wt.blocks.size());
+            final List<Map.Entry<Long, ServerTimings.ChunkStat>> chunks = new ArrayList<>(ServerTimings.chunks(wt).long2ObjectEntrySet().stream().map(x -> Map.entry(x.getLongKey(), x.getValue())).toList());
+            chunks.sort((a, b) -> Long.compare(b.getValue().entityNanos + b.getValue().blockNanos, a.getValue().entityNanos + a.getValue().blockNanos));
+            w.name("chunks").beginArray();
+            for (int i = 0; i < Math.min(4000, chunks.size()); i++) {
+                final long key = chunks.get(i).getKey();
+                final ServerTimings.ChunkStat c = chunks.get(i).getValue();
+                w.beginArray().value((int) key).value((int) (key >> 32)).value(c.entityNanos).value(c.blockNanos).value(c.entityTicks).value(c.blockTicks).endArray();
+            }
+            w.endArray();
+            w.endObject();
+        }
+        w.endArray();
+
+        final List<ServerTimings.ListenerStat> listeners = new ArrayList<>();
+        t.listeners.values().forEach(m -> listeners.addAll(m.values()));
+        listeners.sort((a, b) -> Long.compare(b.nanos, a.nanos));
+        w.name("listeners").beginArray();
+        for (int i = 0; i < Math.min(400, listeners.size()); i++) {
+            final ServerTimings.ListenerStat l = listeners.get(i);
+            w.beginArray().value(l.plugin).value(l.event).value(l.listener).value(l.priority).value(l.nanos).value(l.calls).value(l.max).endArray();
+        }
+        w.endArray();
+        final List<ServerTimings.TaskStat> tasks = new ArrayList<>(t.tasks.values());
+        tasks.sort((a, b) -> Long.compare(b.nanos, a.nanos));
+        w.name("tasks").beginArray();
+        for (int i = 0; i < Math.min(300, tasks.size()); i++) {
+            final ServerTimings.TaskStat task = tasks.get(i);
+            w.beginArray().value(task.plugin).value(task.task).value(task.nanos).value(task.calls).value(task.max).endArray();
+        }
+        w.endArray();
+        w.name("chunkIo").beginObject();
+        synchronized (t) {
+            for (final Map.Entry<String, ServerTimings.Stat> e : t.chunkIo.entrySet()) {
+                w.name(e.getKey()).beginArray().value(e.getValue().nanos).value(e.getValue().calls).value(e.getValue().max).endArray();
+            }
+        }
+        w.endObject();
+        w.endObject();
+    }
+
+    private static void types(final JsonWriter w, final String name, final Map<Object, ServerTimings.Stat> map) throws IOException {
+        final List<Map.Entry<Object, ServerTimings.Stat>> list = new ArrayList<>(map.entrySet());
+        list.sort((a, b) -> Long.compare(b.getValue().nanos, a.getValue().nanos));
+        w.name(name).beginArray();
+        for (final Map.Entry<Object, ServerTimings.Stat> e : list) {
+            w.beginArray().value(ServerTimings.typeName(e.getKey())).value(e.getValue().nanos).value(e.getValue().calls).value(e.getValue().max).endArray();
         }
         w.endArray();
     }

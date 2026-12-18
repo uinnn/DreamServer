@@ -265,7 +265,7 @@
      private <T extends BlockEntity> TickingBlockEntity createTicker(final T blockEntity, final BlockEntityTicker<T> ticker) {
          return new LevelChunk.BoundTickingBlockEntity<>(blockEntity, ticker);
      }
-@@ -722,6 +_,7 @@
+@@ -722,17 +_,23 @@
  
          @Override
          public void tick() {
@@ -273,7 +273,11 @@
              if (!this.blockEntity.isRemoved() && this.blockEntity.hasLevel()) {
                  BlockPos pos = this.blockEntity.getBlockPos();
                  if (LevelChunk.this.isTicking(pos)) {
-@@ -732,7 +_,11 @@
+                     try {
+                         ProfilerFiller profiler = Profiler.get();
++                        final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
+                         profiler.push(this::getType);
+                         BlockState blockState = LevelChunk.this.getBlockState(pos);
                          if (this.blockEntity.getType().isValid(blockState)) {
                              this.ticker.tick(LevelChunk.this.level, this.blockEntity.getBlockPos(), blockState, this.blockEntity);
                              this.loggedInvalidBlockState = false;
@@ -286,7 +290,7 @@
                              this.loggedInvalidBlockState = true;
                              LevelChunk.LOGGER
                                  .warn(
-@@ -741,14 +_,17 @@
+@@ -741,14 +_,18 @@
                                      LogUtils.defer(this::getPos),
                                      blockState
                                  );
@@ -294,6 +298,7 @@
                          }
  
                          profiler.pop();
++                        com.dreamserver.profiler.DreamProfiler.blockEntityEnd(this.blockEntity, dreamStart); // DreamServer - profiler
                      } catch (Throwable t) {
 -                        CrashReport report = CrashReport.forThrowable(t, "Ticking block entity");
 -                        CrashReportCategory category = report.addCategory("Block entity being ticked");

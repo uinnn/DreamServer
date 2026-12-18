@@ -48,6 +48,7 @@ class PaperEventManager {
                 continue;
             }
 
+            final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
             try {
                 registration.callEvent(event);
             } catch (AuthorNagException ex) {
@@ -70,6 +71,7 @@ class PaperEventManager {
                     this.callEvent(new ServerExceptionEvent(new ServerEventException(msg, ex, registration.getPlugin(), registration.getListener(), event)));
                 }
             }
+            com.dreamserver.profiler.DreamProfiler.listenerEnd(registration, event, dreamStart); // DreamServer - profiler
         }
     }
 

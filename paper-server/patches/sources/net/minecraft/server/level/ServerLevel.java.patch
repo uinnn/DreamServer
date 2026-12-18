@@ -570,7 +570,7 @@
      }
  
      public void resetEmptyTime() {
-@@ -830,17 +_,44 @@
+@@ -830,17 +_,46 @@
          }
      }
  
@@ -595,12 +595,14 @@
 +            }
 +            // Paper end - log detailed entity tick information
          ProfilerFiller profiler = Profiler.get();
++        final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
          profiler.push(entity.typeHolder()::getRegisteredName);
          profiler.incrementCounter("tickNonPassenger");
          entity.commonTick();
          entity.tick();
 +        entity.postTick(); // CraftBukkit
          profiler.pop();
++        com.dreamserver.profiler.DreamProfiler.entityEnd(entity, dreamStart); // DreamServer - profiler
  
          for (Entity passenger : entity.getPassengers()) {
              this.tickPassenger(entity, passenger);

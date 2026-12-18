@@ -2321,7 +2321,7 @@ index 0000000000000000000000000000000000000000..7ac9fe43531bd1c89e86c4ea10fb9337
 +    }
 +}
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 3155e2c27c3186e48fbf6b3f4c9a719516893244..3c7a44f0bdd8ebd0e22be2106c6448ebac53739b 100644
+index fa3e475b5f6ee911ca1fe4bf8780c8dc15f5a384..ee268431d31272b3b2e39e62ff96f1a001cdfaaa 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -238,6 +238,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -2332,7 +2332,7 @@ index 3155e2c27c3186e48fbf6b3f4c9a719516893244..3c7a44f0bdd8ebd0e22be2106c6448eb
  
      @Override
      public @Nullable LevelChunk getChunkIfLoaded(int x, int z) {
-@@ -3060,6 +3061,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3062,6 +3063,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          return this.debugSynchronizers;
      }
  

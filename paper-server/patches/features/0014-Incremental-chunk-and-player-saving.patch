@@ -5,7 +5,7 @@ Subject: [PATCH] Incremental chunk and player saving
 
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 5e12c8ca3b76ae132d8e5465986dbf82d7eb5dc3..6d32410bb4da2e5d1b949a19b5e96971a9dfd60d 100644
+index 1e3d0401cbe538bf704110ceee1f647ca22e96ca..39c70c8d75022c12e77d5687d94bb42b23608f72 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -935,7 +935,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -83,10 +83,10 @@ index 5e12c8ca3b76ae132d8e5465986dbf82d7eb5dc3..6d32410bb4da2e5d1b949a19b5e96971
          ProfilerFiller profiler = Profiler.get();
          this.server.spark.executeMainThreadTasks(); // Paper - spark
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 3c7a44f0bdd8ebd0e22be2106c6448ebac53739b..73b9cb7eb81d7a05ed168d2a41d3a1e83b4e3467 100644
+index ee268431d31272b3b2e39e62ff96f1a001cdfaaa..1eec62c6eed707ae1f6985b4fdb3e9caa8c661f1 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -1493,6 +1493,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1495,6 +1495,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      public boolean mayInteract(final Entity entity, final BlockPos pos) {
          return !(entity instanceof Player player && (this.server.isUnderSpawnProtection(this, pos, player) || !this.getWorldBorder().isWithinBounds(pos)));
      }

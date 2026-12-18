@@ -30,6 +30,12 @@ public final class GlobalSettings {
     public String regionContainer = "anvil";
     @Setting(value = "profiler.sample-interval-ms", description = "Dream Profiler: CPU sample period in ms (lower = more detail, more overhead)")
     public int profilerIntervalMs = 10;
+    @Setting(value = "profiler.instrument", description = "Dream Profiler: exact timings inside the server while recording (tick stages, entities, block entities, chunks, plugins, chunk IO)")
+    public boolean profilerInstrument = true;
+    @Setting(value = "profiler.stage-depth", description = "Dream Profiler: how many levels of tick stages are timed (deeper = more detail, more overhead)")
+    public int profilerStageDepth = 7;
+    @Setting(value = "profiler.instrument-every", description = "Dream Profiler: exact timings on one tick in N (1 = every tick: exact, costs more; 4 = a quarter of the cost, same averages)")
+    public int profilerInstrumentEvery = 4;
     @Setting(value = "profiler.max-minutes", description = "Dream Profiler: a session stops by itself after this many minutes")
     public int profilerMaxMinutes = 30;
     @Setting(value = "profiler.keep-reports", description = "Dream Profiler: reports kept in profiler/ (oldest are deleted)")

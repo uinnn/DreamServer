@@ -354,7 +354,7 @@ index 0000000000000000000000000000000000000000..b06a03d8bc7f9abf536592eadc34cb59
 +    }
 +}
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 330fe9fd2468d0c7a2ee73d207d84757caadcd4e..e02a95dba3b7b33cd22c87387e7148f2d627fb61 100644
+index 58a603c56a9866e3b4a6dc0f967c013e98499e85..fa3e475b5f6ee911ca1fe4bf8780c8dc15f5a384 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -889,6 +889,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -365,7 +365,7 @@ index 330fe9fd2468d0c7a2ee73d207d84757caadcd4e..e02a95dba3b7b33cd22c87387e7148f2
              this.entityTickList
                  .forEach(
                      entity -> {
-@@ -1427,12 +1428,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1428,13 +1429,16 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          profiler.push(entity.typeHolder()::getRegisteredName);
          profiler.incrementCounter("tickNonPassenger");
          entity.commonTick();
@@ -375,6 +375,7 @@ index 330fe9fd2468d0c7a2ee73d207d84757caadcd4e..e02a95dba3b7b33cd22c87387e7148f2
          entity.postTick(); // CraftBukkit
 +        } else {entity.inactiveTick();} // Paper - EAR 2
          profiler.pop();
+         com.dreamserver.profiler.DreamProfiler.entityEnd(entity, dreamStart); // DreamServer - profiler
  
          for (Entity passenger : entity.getPassengers()) {
 -            this.tickPassenger(entity, passenger);
@@ -382,7 +383,7 @@ index 330fe9fd2468d0c7a2ee73d207d84757caadcd4e..e02a95dba3b7b33cd22c87387e7148f2
          }
          // Paper start - log detailed entity tick information
          } finally {
-@@ -1443,7 +1447,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1445,7 +1449,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          // Paper end - log detailed entity tick information
      }
  
@@ -391,7 +392,7 @@ index 330fe9fd2468d0c7a2ee73d207d84757caadcd4e..e02a95dba3b7b33cd22c87387e7148f2
          if (entity.isRemoved() || entity.getVehicle() != vehicle) {
              entity.stopRiding();
          } else if (entity instanceof Player || this.entityTickList.contains(entity)) {
-@@ -1451,12 +1455,21 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1453,12 +1457,21 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              profiler.push(entity.typeHolder()::getRegisteredName);
              profiler.incrementCounter("tickPassenger");
              entity.commonTick();
@@ -462,7 +463,7 @@ index 3b5a4780fbed9db18870dbb489360a78cfdfd227..c4dfcf30f3e055938d5d7bf13bdb8655
      public void tick() {
          super.tick();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index dcc06fcd2f50ab8dad133c139ed09058efecd90c..5657b602e659fa2e5ec7e379df1a483cbbde57c0 100644
+index f572d7cb4f761af4da89f31041f3eebe7009a7be..07b0a05fd7706a18a6d3cd10599135fdfc4c75c6 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -383,6 +383,15 @@ public abstract class Entity
@@ -643,7 +644,7 @@ index d46e0e3a4a7fc3bb3f1dd695d4cc563778b99db0..c6e9b155c2341c13d569f28f54f0c1d2
                          }
                      }
 diff --git a/net/minecraft/world/entity/item/ItemEntity.java b/net/minecraft/world/entity/item/ItemEntity.java
-index b3e9166c7ef82f5767beba84076856503f6dacbe..0bada2b92200141e5a01e738400e0a82af3ea4a3 100644
+index d2be2bce53a03897ca5d4564bc3bf91be266b37a..0d7a48385cb189a1b0e6674a6724da645a4093ac 100644
 --- a/net/minecraft/world/entity/item/ItemEntity.java
 +++ b/net/minecraft/world/entity/item/ItemEntity.java
 @@ -118,6 +118,29 @@ public class ItemEntity extends Entity implements TraceableEntity {
