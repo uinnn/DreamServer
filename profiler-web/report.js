@@ -224,16 +224,22 @@ const TABS = {
     const f = facts(r), all = sum(r.threads.map((x) => x.samples));
     if (!r.threads.length) { el.innerHTML = empty("Sem amostras de CPU."); return; }
     el.innerHTML = `${card("Flame graph", `<div id="u-flame"></div>`, `<select id="u-thread" aria-label="Thread">${r.threads.map((th, i) => `<option value="${i}">${esc(th.name)} · ${fmt(th.samples, 0)}</option>`).join("")}</select>`)}
-      <div class="grid g2">${card("Quem usa a thread principal", `<div id="u-owners"></div>`, "por componente")}${card("Métodos mais pesados", `<div id="u-hot"></div>`, "tempo próprio, thread principal")}</div>
-      <div class="grid g2">${card("Árvore de chamadas", `<div class="tree" id="u-tree"></div>`, "da thread escolhida acima")}${card("Threads", `<div id="u-threads"></div>`, fmt(all, 0) + " amostras")}</div>`;
+      ${card("Árvore de chamadas", `<p class="muted small">Cada linha chamou as que estão dentro dela. <b>Total</b> inclui tudo o que ela chamou; <b>próprio</b> é só o que ela mesma fez. O caminho mais pesado já vem aberto.</p>
+        <div class="tree"><div class="row head"><span>Método</span><span class="num">Total</span><span class="num">Próprio</span><span></span></div><div id="u-tree"></div></div>`, `<span id="u-tree-of"></span> · <label><input type="checkbox" id="u-steps"> mostrar todos os passos</label>`)}
+      ${card("Métodos mais pesados", `<div id="u-hot"></div>`, "onde a CPU realmente estava, thread principal")}
+      <div class="grid g2">${card("Quem usa a thread principal", `<div id="u-owners"></div>`, "por componente")}${card("Threads", `<div id="u-threads"></div>`, fmt(all, 0) + " amostras")}</div>`;
     const flame = mountFlame($("u-flame"), { report: r, thread: r.threads[0], intervalMs: r.meta.intervalMs, tip: $tip }), select = $("u-thread");
-    select.addEventListener("change", () => { flame.setThread(r.threads[+select.value]); renderTree($("u-tree"), r, r.threads[+select.value]); });
-    renderTree($("u-tree"), r, r.threads[0]);
+    const tree = (th) => { $("u-tree-of").textContent = `thread: ${th.name}`; renderTree($("u-tree"), r, th, $("u-steps").checked); };
+    $("u-steps").addEventListener("change", () => tree(r.threads[+select.value]));
+    select.addEventListener("change", () => { flame.setThread(r.threads[+select.value]); tree(r.threads[+select.value]); });
+    tree(r.threads[0]);
     if (f.server) {
       donut($("u-owners"), timeByOwner(r, f.server).map((o) => ({ label: o.name + (o.plugin ? " (plugin)" : ""), value: o.samples })), { format: (v) => pct(v / f.server.samples), center: fmt(f.server.samples, 0), note: "amostras" });
       const self = new Map();
       for (let i = 1; i < f.server.frame.length; i++) if (f.server.self[i]) self.set(f.server.frame[i], (self.get(f.server.frame[i]) || 0) + f.server.self[i]);
-      table($("u-hot"), [{ label: "Método", value: (x) => r.frames[x[0]], html: (x) => { const [p, n] = splitFrame(r.frames[x[0]]); return `<span class="muted">${esc(p)}</span>${esc(n)}`; }, cls: "mono name" }, { label: "Parte", num: 1, value: (x) => x[1], html: (x) => pct(x[1] / f.server.samples) }], [...self], { sort: 1, limit: 15, search: "Filtrar método…" });
+      const owner = ownerResolver(r), top = peak([...self.values()]);
+      table($("u-hot"), [{ label: "Método", value: (x) => r.frames[x[0]], html: (x) => { const [p, n] = splitFrame(r.frames[x[0]]); return `<span class="muted">${esc(p)}</span>${esc(n)}`; }, cls: "mono name" }, { label: "De quem é", value: (x) => owner(x[0]).name, html: (x) => { const o = owner(x[0]); return o.plugin ? pill(o.name, "warn") : `<span class="muted">${esc(o.name)}</span>`; } },
+        { label: "Parte da thread", num: 1, value: (x) => x[1], html: (x) => `<b>${pct(x[1] / f.server.samples)}</b>` }, { label: "", value: () => "", cls: "barcell", html: (x) => bar(x[1] / top) }], [...self], { sort: 2, limit: 25, search: "Filtrar método…" });
     }
     bars($("u-threads"), r.threads.map((th) => ({ label: th.name, parts: [{ value: th.samples, color: css("--c4") }] })), { format: (v) => pct(v / Math.max(1, all)), limit: 18 });
   }],
@@ -319,14 +325,19 @@ function renderSpike(el, r, tick) {
 }
 
 // ---------------------------------------------------------------- call tree
-function renderTree(el, r, th) {
+/** Calls that only pass the work on are joined into one line (first → … → last), unless every step is wanted. */
+function renderTree(el, r, th, steps = false) {
   if (!th?.frame || th.frame.length < 2) { el.innerHTML = empty("Sem amostras."); return; }
   const kids = childrenOf(th), total = Math.max(1, th.total[0]);
   el.innerHTML = "";
-  const add = (parent, node, depth) => {
-    const row = document.createElement("div"), box = document.createElement("div"), [pkg, name] = splitFrame(r.frames[th.frame[node]] ?? ""), share = th.total[node] / total;
+  const frame = (n, pack = true) => { const [pkg, name] = splitFrame(r.frames[th.frame[n]] ?? ""); return /^0x/.test(name) ? `<i class="pkg">lambda</i>` : `${pack ? `<span class="pkg">${esc(pkg)}</span>` : ""}${esc(name)}`; };
+  const add = (parent, start, depth) => {
+    const chain = [start];
+    let node = start;
+    while (!steps && kids[node].length && th.total[kids[node][0]] >= 0.97 * th.total[node]) chain.push(node = kids[node][0]);
+    const row = document.createElement("div"), box = document.createElement("div"), share = th.total[start] / total, self = chain.reduce((a, n) => a + th.self[n], 0);
     row.className = "row";
-    row.innerHTML = `<div class="fn" style="padding-left:${depth * 12}px" title="${esc(r.frames[th.frame[node]])}"><span class="tog">${kids[node].length ? "▸" : ""}</span><span class="pkg">${esc(pkg)}</span>${esc(name)}</div><div class="num">${pct(share)}</div>${bar(share)}`;
+    row.innerHTML = `<div class="fn" style="padding-left:${depth * 16}px" title="${esc(chain.map((n) => r.frames[th.frame[n]]).join("\n"))}"><span class="tog">${kids[node].length ? "▸" : ""}</span>${frame(start)}${chain.length > 1 ? ` <span class="skip">${chain.length > 2 ? `→ ${chain.length - 2} ${chain.length === 3 ? "passo" : "passos"} →` : "→"}</span> ${frame(node, false)}` : ""}</div><b class="num">${pct(share)}</b><span class="num muted">${self ? pct(self / total) : ""}</span>${bar(share)}`;
     parent.append(row, box);
     let open = false;
     const toggle = () => {

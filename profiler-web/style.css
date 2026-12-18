@@ -91,11 +91,15 @@ td.name { word-break: break-all; }
 .legend span::before { content: ""; display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
 
 .tree { font-family: var(--mono); font-size: var(--fs-meta); }
-.tree .row { display: grid; grid-template-columns: 1fr 70px 120px; align-items: center; gap: 8px; padding: 2px 4px; border-radius: 4px; cursor: default; }
+.tree .row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 70px 180px; align-items: center; gap: 12px; padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+.tree .row.head { color: var(--muted); border-bottom: 1px solid var(--line); border-radius: 0; cursor: default; font-family: inherit; } .tree .row.head:hover { background: none; }
+#u-tree { max-height: 70vh; overflow: auto; font-size: 13px; }
+td.barcell { width: 22%; vertical-align: middle; }
 .tree .row:hover { background: var(--raised); }
 .tree .row .fn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tree .tog { display: inline-block; width: 14px; color: var(--muted); cursor: pointer; user-select: none; }
 .tree .pkg { color: var(--muted); }
+.tree .skip { color: var(--local-ink); font-size: 11px; margin: 0 2px; }
 
 .list .report { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; }
 .list .report:hover { background: var(--raised); }
@@ -282,7 +286,7 @@ aside h3 { font-size: 12px; color: var(--muted); margin: 14px 0 6px; font-weight
   .toc { top: 45px; overflow-x: auto; flex-wrap: nowrap; }
   .toc a { white-space: nowrap; }
   table.kv td:first-child { width: 90px; }
-  .tree .row { grid-template-columns: 1fr 54px 60px; }
+  .tree .row { grid-template-columns: minmax(0, 1fr) 52px 52px; gap: 6px; } .tree .row > :nth-child(4) { display: none; } td.barcell { display: none; }
   .finder, .finder .search { width: 100%; } .head-tools { width: 100%; } .finder { flex: 1; }
   .tab-title { font-size: 19px; }
   .stage { grid-template-columns: minmax(90px, 1fr) 44px 70px; } .stage em { display: none; }
