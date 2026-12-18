@@ -16,6 +16,17 @@ public final class NetworkOptions {
     private NetworkOptions() {
     }
 
+    /** Writes all values in one copy, the same bytes as writeLong one by one. False when the buffer has no plain array. */
+    public static boolean writeLongs(final io.netty.buffer.ByteBuf output, final long[] longs) {
+        if (!output.hasArray()) return false;
+        final int size = longs.length << 3;
+        output.ensureWritable(size); // may change the array
+        final int index = output.writerIndex();
+        java.nio.ByteBuffer.wrap(output.array(), output.arrayOffset() + index, size).asLongBuffer().put(longs); // big endian, as netty
+        output.writerIndex(index + size);
+        return true;
+    }
+
     /**
      * Compressing costs time and only pays off on slow links. The address is that of the socket, not the one a proxy
      * forwards, so a proxy on the same machine or network is recognised.

@@ -1,5 +1,7 @@
 package com.dreamserver.command;
 
+import com.dreamserver.network.ChunkPacketCache;
+import com.dreamserver.network.CompressionCache;
 import com.dreamserver.template.GlobalSettings;
 import com.dreamserver.ui.Card;
 import com.velocitypowered.natives.compression.VelocityCompressor;
@@ -47,7 +49,8 @@ final class NetworkSubcommand {
     private static void info(final CommandSender sender) {
         final GlobalSettings s = GlobalSettings.INSTANCE;
         final int threshold = MinecraftServer.getServer().getCompressionThreshold(), level = level();
-        Card.of(Card.DREAM, SPRITE, "Network", "what is sent to players")
+        final long[] packets = ChunkPacketCache.stats(), compressed = CompressionCache.stats();
+        final Card card = Card.of(Card.DREAM, SPRITE, "Network", "what is sent to players")
             .section("Compression")
             .stat("Made by", Natives.compress.getLoadedVariant())
             .stat("Packets from", threshold < 0 ? "never compressed" : threshold + " bytes")
@@ -60,8 +63,18 @@ final class NetworkSubcommand {
             .section("Order and pace")
             .statRaw("Chunks ahead first", Card.bool(s.networkLookFirst))
             .stat("Far mobs", s.networkFarDistance <= 0 ? "normal pace" : Math.max(2, s.networkFarFactor) + "x less often beyond " + s.networkFarDistance + " blocks")
-            .controls("/dream network bench", "Compare levels on real chunks", "/dream network bench")
+            .section("Shared chunks")
+            .statRaw("Same packet for everyone", Card.bool(s.networkShareChunks));
+        if (s.networkShareChunks) card
+            .stat("Built", share(packets[0], packets[1]))
+            .stat("Compressed", share(compressed[0], compressed[1]))
+            .stat("Memory", String.format(Locale.ROOT, "%.1f MB", (packets[3] + compressed[2]) / 1048576.0));
+        card.controls("/dream network bench", "Compare levels on real chunks", "/dream network bench")
             .send(sender);
+    }
+
+    private static String share(final long again, final long made) {
+        return made + " times, reused " + again + (again + made == 0 ? "" : " (" + 100 * again / (again + made) + "%)");
     }
 
     /** Size and time of every level on the chunks that are loaded now. Only reads; the work is done on another thread. */
@@ -69,13 +82,21 @@ final class NetworkSubcommand {
         final World world = sender instanceof final Player player ? player.getWorld() : Bukkit.getWorlds().get(0);
         final ServerLevel level = ((CraftWorld) world).getHandle();
         final List<byte[]> packets = new ArrayList<>();
-        long raw = 0;
+        long raw = 0, building = 0;
         for (final Chunk loaded : world.getLoadedChunks()) {
             if (packets.size() >= CHUNKS) break;
             final LevelChunk chunk = level.getChunkSource().getChunkNow(loaded.getX(), loaded.getZ());
             if (chunk == null) continue;
             final RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
-            ClientboundLevelChunkWithLightPacket.STREAM_CODEC.encode(buffer, new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null, false));
+            ClientboundLevelChunkWithLightPacket packet = null;
+            long best = Long.MAX_VALUE;
+            for (int round = 0; round < 10; round++) {
+                final long start = System.nanoTime();
+                packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null, false);
+                best = Math.min(best, System.nanoTime() - start);
+            }
+            building += best;
+            ClientboundLevelChunkWithLightPacket.STREAM_CODEC.encode(buffer, packet);
             final byte[] bytes = new byte[buffer.readableBytes()];
             buffer.readBytes(bytes);
             packets.add(bytes);
@@ -85,7 +106,7 @@ final class NetworkSubcommand {
             Card.error(sender, "No chunk of " + world.getName() + " is loaded. Run this from inside the game.");
             return;
         }
-        final long total = raw;
+        final long total = raw, built = building / packets.size();
         Card.line(sender, Card.DIM, "item/clock_00", "Compressing " + packets.size() + " loaded chunks with every level...");
         Thread.ofPlatform().name("DreamServer-network-bench").daemon(true).start(() -> {
             final List<String> lines = new ArrayList<>();
@@ -95,7 +116,7 @@ final class NetworkSubcommand {
                 lines.add(String.format(Locale.ROOT, "level %d%s: %.1f KB each (%.0f%%), %.0f µs each", at, at == 6 ? " (default)" : "", result[0] / packets.size() / 1024, 100 * result[0] / total, result[1] / packets.size() / 1000));
             }
             MinecraftServer.getServer().execute(() -> {
-                final Card card = Card.of(Card.DREAM, SPRITE, "Compression levels", packets.size() + " chunks of " + world.getName()).section("Before: " + String.format(Locale.ROOT, "%.1f KB each", total / 1024.0 / packets.size()));
+                final Card card = Card.of(Card.DREAM, SPRITE, "Compression levels", packets.size() + " chunks of " + world.getName()).section("Before: " + String.format(Locale.ROOT, "%.1f KB each, %.0f µs to build", total / 1024.0 / packets.size(), built / 1000.0));
                 lines.forEach(card::bullet);
                 card.note("Set it in dream.yml: paper-global.misc.compression-level. New connections use it.").send(sender);
             });

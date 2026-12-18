@@ -48,3 +48,30 @@ Com `look-first`, o que está atrás conta como até duas vezes mais longe na fi
 distância vêm sempre primeiro. A fila é refeita quando o jogador gira mais de 30 graus. Não economiza banda.
 
 Conferido: os mesmos 473 chunks chegam; entre os 80 primeiros, os da frente passaram de 47% para 76%.
+
+## Chunks compartilhados entre jogadores
+```yaml
+overrides:
+  network:
+    chunks:
+      share: true          # padrão false
+      share-seconds: 30    # por quanto tempo um pacote fica guardado
+      share-mb: 64         # limite dos comprimidos; os montados usam até outro tanto
+```
+Jogadores que precisam do mesmo chunk, sem mudanças, recebem o mesmo pacote: montado e comprimido uma vez só. Ajuda quando há
+gente junta (spawn, eventos, minas). Com um jogador só, nada é guardado. `/dream network` mostra quanto foi reaproveitado.
+
+- **Nunca sai um chunk antigo:** blocos, biomas, luz e blocos com dados (baús, placas) contam cada mudança do chunk, e o pacote só
+  serve enquanto a conta é a mesma. Plugins que escrevem direto no chunk sem avisar o servidor só aparecem no pacote depois de
+  um refresh do chunk ou de `share-seconds`.
+- **Anti-xray:** pacotes modificados por ele nunca são guardados, porque dependem dos chunks vizinhos. A parte comprimida ainda é
+  reaproveitada quando o conteúdo é idêntico, byte a byte. O mesmo vale para o que o ViaVersion traduz.
+- **Plugins que alteram o objeto do pacote para um jogador só** (alguns usos de ProtocolLib) afetariam os outros: deixe desligado.
+
+Conferido: depois de mudar blocos, luz, bioma e uma placa, o jogador seguinte recebeu 460 chunks do cache e 13 refeitos, exatamente os
+que mudaram; os 473 eram iguais, byte a byte, aos montados com o cache desligado. O mesmo com o anti-xray ligado.
+
+## Por que os chunks não são montados em outra thread
+Montar um chunk custa cerca de 0,03 ms depois de aquecido. Era 0,04 ms: os números de 8 bytes agora são copiados de uma vez, com
+os mesmos bytes, sempre. Para usar outra thread seria preciso copiar os blocos antes, o que custa quase o mesmo. O que pesa de
+verdade, a compressão (1 a 2 ms por chunk), já roda fora da thread principal.

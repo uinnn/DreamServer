@@ -34,6 +34,12 @@ public final class GlobalSettings {
     public int networkFarFactor = 2;
     @Setting(value = "network.chunks.look-first", description = "Load and send first the chunks the player is looking at (the closest ones always come first)")
     public boolean networkLookFirst = false;
+    @Setting(value = "network.chunks.share", description = "Players who need the same unchanged chunk get the same packet, built and compressed once")
+    public boolean networkShareChunks = false;
+    @Setting(value = "network.chunks.share-seconds", description = "How long a built chunk packet is kept for the next player")
+    public int networkShareSeconds = 30;
+    @Setting(value = "network.chunks.share-mb", description = "Memory for compressed chunk packets (the built packets use up to the same again)")
+    public int networkShareMb = 64;
 
     // --- Storage (region files) ---
     @Setting(value = "storage.fast-deflate", description = "Region 'deflate' uses reused zlib contexts and libdeflate (Linux/macOS); same file format", restart = true)
