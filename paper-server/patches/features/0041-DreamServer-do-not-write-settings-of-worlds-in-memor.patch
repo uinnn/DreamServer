@@ -1,0 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Fri, 18 Dec 2026 18:19:23 -0400
+Subject: [PATCH] DreamServer do not write settings of worlds in memory
+
+
+diff --git a/net/minecraft/server/level/ServerChunkCache.java b/net/minecraft/server/level/ServerChunkCache.java
+index 1c9cf98a70f52489d917745a910b13ea807dc363..5478d72e02b198915c9c1bcaf2b76506ef22cbf5 100644
+--- a/net/minecraft/server/level/ServerChunkCache.java
++++ b/net/minecraft/server/level/ServerChunkCache.java
+@@ -475,6 +475,7 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+     public void close(boolean save) throws IOException {
+         // Paper - rewrite chunk system
+         // CraftBukkit end
++        if (!com.dreamserver.world.MemoryStorage.has(this.level.dimension())) // DreamServer - worlds that live in memory are never written
+         this.savedDataStorage.close();
+         ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.close(save, true); // Paper - rewrite chunk system
+     }

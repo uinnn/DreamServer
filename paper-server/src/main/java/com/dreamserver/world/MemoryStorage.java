@@ -1,5 +1,6 @@
 package com.dreamserver.world;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -71,8 +72,11 @@ public final class MemoryStorage {
     }
 
     public void write(final int x, final int z, final @Nullable CompoundTag tag) {
-        if (tag != null && this.type.equals("chunk")) com.dreamserver.storage.LucidChunks.materialize(tag); // plain data, whatever the format on disk is
-        this.saved.put(ChunkPos.pack(x, z), tag == null ? NOTHING : tag);
+        final boolean chunk = this.type.equals("chunk");
+        if (tag != null && chunk) com.dreamserver.storage.LucidChunks.materialize(tag); // plain data, whatever the format on disk is
+        // the same as the model: nothing to keep, light is made again when it is needed
+        if (tag == null ? !this.type.equals("entities") || this.model.entities(x, z) == null : chunk && this.model.same(x, z, tag)) this.saved.remove(ChunkPos.pack(x, z));
+        else this.saved.put(ChunkPos.pack(x, z), tag == null ? NOTHING : tag);
     }
 
     /** {chunks kept, bytes} of everything this world does not share. */
@@ -146,6 +150,50 @@ public final class MemoryStorage {
                 if (pos.getX() >> 4 == x && pos.getZ() >> 4 == z) blockEntities.add(AreaModel.movedBlockEntity(saved, ox, oy, oz));
             }
             return tag;
+        }
+
+        /** Whether a saved chunk has nothing that the model does not have. When in doubt it is different. */
+        boolean same(final int x, final int z, final CompoundTag tag) {
+            try {
+                return this.compare(x, z, tag);
+            } catch (final RuntimeException ex) { // unreadable: kept as it is
+                return false;
+            }
+        }
+
+        private boolean compare(final int x, final int z, final CompoundTag tag) {
+            if (!tag.getListOrEmpty("block_ticks").isEmpty() || !tag.getListOrEmpty("fluid_ticks").isEmpty() || !tag.getCompoundOrEmpty("ChunkBukkitValues").isEmpty()) return false;
+            final CompoundTag original = this.chunk(x, z);
+            if (!byPosition(tag).equals(byPosition(original))) return false;
+            final Map<Byte, CompoundTag> now = sections(tag), before = sections(original);
+            if (!now.keySet().containsAll(before.keySet())) return false;
+            for (final Map.Entry<Byte, CompoundTag> entry : now.entrySet()) {
+                final CompoundTag section = entry.getValue(), other = before.getOrDefault(entry.getKey(), NOTHING);
+                final Tag blocks = section.get("block_states"), otherBlocks = other.get("block_states"), biomes = section.get("biomes"), otherBiomes = other.get("biomes");
+                if (blocks != null && !blocks.equals(otherBlocks)) { // the same blocks can be written in different ways
+                    final var a = this.factory.blockStatesContainerCodec().parse(NbtOps.INSTANCE, blocks).getOrThrow();
+                    final var b = otherBlocks == null ? this.factory.createForBlockStates() : this.factory.blockStatesContainerCodec().parse(NbtOps.INSTANCE, otherBlocks).getOrThrow();
+                    for (int i = 0; i < 4096; i++) if (a.get(i & 15, i >> 8, i >> 4 & 15) != b.get(i & 15, i >> 8, i >> 4 & 15)) return false;
+                }
+                if (biomes != null && !biomes.equals(otherBiomes)) {
+                    final var a = this.factory.biomeContainerCodec().parse(NbtOps.INSTANCE, biomes).getOrThrow();
+                    final var b = otherBiomes == null ? this.factory.createForBiomes() : this.factory.biomeContainerCodec().parse(NbtOps.INSTANCE, otherBiomes).getOrThrow();
+                    for (int i = 0; i < 64; i++) if (!a.get(i & 3, i >> 4, i >> 2 & 3).equals(b.get(i & 3, i >> 4, i >> 2 & 3))) return false;
+                }
+            }
+            return true;
+        }
+
+        private static Map<Byte, CompoundTag> sections(final CompoundTag chunk) {
+            final Map<Byte, CompoundTag> out = new HashMap<>();
+            for (final Tag tag : chunk.getListOrEmpty("sections")) if (tag instanceof final CompoundTag section) out.put(section.getByteOr("Y", (byte) 0), section);
+            return out;
+        }
+
+        private static Map<BlockPos, CompoundTag> byPosition(final CompoundTag chunk) {
+            final Map<BlockPos, CompoundTag> out = new HashMap<>();
+            for (final Tag tag : chunk.getListOrEmpty("block_entities")) if (tag instanceof final CompoundTag blockEntity) out.put(AreaModel.position(blockEntity), blockEntity);
+            return out;
         }
 
         @Nullable CompoundTag entities(final int x, final int z) {

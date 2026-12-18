@@ -67,9 +67,13 @@ Modelo de 122 × 121 × 128 (64 chunks), servidor de teste sem jogadores:
 | | |
 |---|---|
 | Criar uma cópia | 7 a 36 ms, no tick |
-| Remover uma cópia | 45 a 90 ms, no tick |
+| Remover uma cópia | cerca de 5 ms, no tick (20 ms com um jogador dentro) |
 | Cópia vazia | cerca de 1 MB |
 | Cópia com os 64 chunks carregados | cerca de 11 MB |
-| Cópia com os chunks já descarregados | 6 MB |
+| Cópia com os chunks já descarregados | menos de 2 MB |
 
-Por enquanto, todo chunk visitado é guardado na memória da cópia, mesmo sem mudanças (com a luz já calculada).
+O modelo fica na memória uma vez só, para todas as cópias. Quando um chunk é descarregado, ele é comparado com o modelo: se ninguém mudou
+nada, não é guardado. Um chunk carregado ocupa o mesmo que em um mundo normal.
+
+Cada cópia tem as próprias regras de jogo, com os valores padrão. Plantas crescendo também contam como mudança: em mapas fixos, use
+`gamerule random_tick_speed 0` dentro da cópia.
