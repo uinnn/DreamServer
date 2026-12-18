@@ -5,7 +5,7 @@ Subject: [PATCH] Incremental chunk and player saving
 
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 1e3d0401cbe538bf704110ceee1f647ca22e96ca..39c70c8d75022c12e77d5687d94bb42b23608f72 100644
+index 8792380a34eb301d6819a88dc606133bcc113f5f..a81bf4a19ba0d72e63897276cea8754eb2543973 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -935,7 +935,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -48,7 +48,7 @@ index 1e3d0401cbe538bf704110ceee1f647ca22e96ca..39c70c8d75022c12e77d5687d94bb42b
              boolean result = this.saveAllChunks(silent, flush, force);
              this.warnOnLowDiskSpace();
              return result;
-@@ -1608,9 +1614,31 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1610,9 +1616,31 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          }
  
          this.ticksUntilAutosave--;
@@ -83,7 +83,7 @@ index 1e3d0401cbe538bf704110ceee1f647ca22e96ca..39c70c8d75022c12e77d5687d94bb42b
          ProfilerFiller profiler = Profiler.get();
          this.server.spark.executeMainThreadTasks(); // Paper - spark
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index ee268431d31272b3b2e39e62ff96f1a001cdfaaa..1eec62c6eed707ae1f6985b4fdb3e9caa8c661f1 100644
+index e345cebb9e362d31c55cf49295ace2ee8e1fd50c..fc066ca342e35349a97b8d501cc85b6b0db28e12 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1495,6 +1495,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet

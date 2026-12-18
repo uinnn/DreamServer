@@ -63,6 +63,8 @@ public final class DreamCommand extends Command {
             case "region" -> RegionSubcommand.execute(sender, args);
             case "disk" -> DiskSubcommand.execute(sender, args);
             case "profiler" -> ProfilerSubcommand.execute(sender, args);
+            case "pregen" -> PregenSubcommand.execute(sender, args);
+            case "chunk" -> ChunkSubcommand.execute(sender, args);
             case "debug" -> DebugSubcommand.execute(sender, args);
             default -> help(sender);
         }
@@ -144,6 +146,8 @@ public final class DreamCommand extends Command {
                 "/dream template", "Server templates (what runs)", "/dream template ",
                 "/dream region", "World compression and codecs", "/dream region ",
                 "/dream disk", "Where the disk space goes", "/dream disk",
+                "/dream pregen", "Generate terrain ahead", "/dream pregen ",
+                "/dream chunk", "Look at, regenerate or fix chunks", "/dream chunk ",
                 "/dream decorate <area>", "Freeze block entities", "/dream decorate ",
                 "/dream undecorate <area>", "Restore block entities", "/dream undecorate ",
                 "/dream check", "Inspect the block you look at", "/dream check",
@@ -235,10 +239,16 @@ public final class DreamCommand extends Command {
     @Override
     public List<String> tabComplete(final CommandSender sender, final String alias, final String[] args) {
         if (args.length == 1) {
-            return List.of("decorate", "undecorate", "check", "give", "template", "region", "disk", "profiler").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            return List.of("decorate", "undecorate", "check", "give", "template", "region", "disk", "pregen", "chunk", "profiler").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length >= 2 && args[0].equalsIgnoreCase("disk")) {
             return DiskSubcommand.complete(args);
+        }
+        if (args.length >= 2 && args[0].equalsIgnoreCase("pregen")) {
+            return PregenSubcommand.complete(args);
+        }
+        if (args.length >= 2 && args[0].equalsIgnoreCase("chunk")) {
+            return ChunkSubcommand.complete(args);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("profiler")) {
             return ProfilerSubcommand.ACTIONS;

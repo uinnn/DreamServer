@@ -26998,7 +26998,7 @@ index df28b83ab34b2e44a6ce2dbb903ef94db5496aaa..f961326218d56f1455df8d3b7b6079e2
          assert isValidNamespace(namespace);
          assert isValidPath(path);
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index c4320c0c686a7fb2f30cd3098cf661fdb101c527..1e3d0401cbe538bf704110ceee1f647ca22e96ca 100644
+index 1953f3f758d6011cc220631b64ba5cc124ff667e..8792380a34eb301d6819a88dc606133bcc113f5f 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -187,7 +187,7 @@ import net.minecraft.world.scores.ScoreboardSaveData;
@@ -27133,7 +27133,7 @@ index c4320c0c686a7fb2f30cd3098cf661fdb101c527..1e3d0401cbe538bf704110ceee1f647c
              result = true;
          }
  
-@@ -938,7 +1029,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -939,7 +1030,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              }
          }
  
@@ -27142,7 +27142,7 @@ index c4320c0c686a7fb2f30cd3098cf661fdb101c527..1e3d0401cbe538bf704110ceee1f647c
              this.nextTickTimeNanos = Util.getNanos() + TimeUtil.NANOSECONDS_PER_MILLISECOND;
  
              for (ServerLevel level : this.getAllLevels()) {
-@@ -949,17 +1040,14 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -950,17 +1041,14 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              this.waitUntilNextTick();
          }
  
@@ -27167,7 +27167,7 @@ index c4320c0c686a7fb2f30cd3098cf661fdb101c527..1e3d0401cbe538bf704110ceee1f647c
  
          this.isSaving = false;
          this.savedDataStorage.close();
-@@ -980,6 +1068,14 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -981,6 +1069,14 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              this.services().nameToIdCache().save(false); // Paper - Perf: Async GameProfileCache saving
          }
          // Spigot end
@@ -27182,7 +27182,7 @@ index c4320c0c686a7fb2f30cd3098cf661fdb101c527..1e3d0401cbe538bf704110ceee1f647c
          // Paper start - Improved watchdog support - move final shutdown items here
          Util.shutdownExecutors();
          this.onServerExit();
-@@ -1074,16 +1170,31 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1075,16 +1171,31 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              // execute small amounts of other tasks just in case the number of tasks we are
              // draining is large - chunk system and packet processing may be latency sensitive
  
@@ -27217,7 +27217,7 @@ index c4320c0c686a7fb2f30cd3098cf661fdb101c527..1e3d0401cbe538bf704110ceee1f647c
          profiler.pop(); // moonrise:run_all_chunk
          profiler.pop(); // moonrise:run_all_tasks
  
-@@ -1385,6 +1496,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1386,6 +1497,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
      private boolean pollTaskInternal() {
          if (super.pollTask()) {
@@ -27225,7 +27225,7 @@ index c4320c0c686a7fb2f30cd3098cf661fdb101c527..1e3d0401cbe538bf704110ceee1f647c
              return true;
          }
  
-@@ -1527,6 +1639,13 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1529,6 +1641,13 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          // Paper - improve tick loop - moved into runAllTasksAtTickStart
          this.runAllTasksAtTickStart(); // Paper - improve tick loop
          this.tickServer(sprinting ? () -> false : this::haveTime);
@@ -27239,7 +27239,7 @@ index c4320c0c686a7fb2f30cd3098cf661fdb101c527..1e3d0401cbe538bf704110ceee1f647c
          this.tickFrame.end();
          this.recordEndOfTick(); // Paper - improve tick loop
          profiler.pop();
-@@ -2577,6 +2696,12 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2579,6 +2698,12 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          }
      }
  

@@ -75,11 +75,13 @@ public final class VirginPruner {
         // pass 2: virgin chunks whose neighbours are all virgin or absent, outside the spawn radius
         final LongOpenHashSet prune = new LongOpenHashSet();
         final int radius = Math.max(0, s.pruneVirginKeepSpawnRadius);
+        final List<com.dreamserver.world.PregenArea> kept = com.dreamserver.world.PregenArea.keptAreas(regionDir.getParent()); // generated ahead on purpose
         for (final var entry : state.long2ByteEntrySet()) {
             if (entry.getByteValue() != VIRGIN) continue;
             final int x = (int) entry.getLongKey();
             final int z = (int) (entry.getLongKey() >>> 32);
             if (Math.abs(x - spawn[0]) <= radius && Math.abs(z - spawn[1]) <= radius) continue;
+            if (kept.stream().anyMatch(area -> area.contains(x, z))) continue;
             boolean ok = true;
             for (int dx = -1; dx <= 1 && ok; dx++) {
                 for (int dz = -1; dz <= 1 && ok; dz++) {

@@ -15,6 +15,16 @@ public final class GlobalSettings {
     @Setting(value = "ai.dab.activation-dist-mod", description = "interval = distanceSquared >> this value")
     public int dabActivationDistanceMod = 8;
 
+    // --- Pre-generation (/dream pregen) ---
+    @Setting(value = "pregen.max-mspt", description = "Pre-generation slows down while the average tick takes longer than this (ms)")
+    public int pregenMaxMspt = 40;
+    @Setting(value = "pregen.max-in-flight", description = "Pre-generation: most chunks being made at the same time (0 = from the number of processors)")
+    public int pregenMaxInFlight = 0;
+    @Setting(value = "pregen.auto-resume", description = "A pre-generation that was running goes on by itself after a restart")
+    public boolean pregenAutoResume = true;
+    @Setting(value = "pregen.pause-with-players", description = "Pre-generation only works while nobody is online")
+    public boolean pregenPauseWithPlayers = false;
+
     // --- Storage (region files) ---
     @Setting(value = "storage.fast-deflate", description = "Region 'deflate' uses reused zlib contexts and libdeflate (Linux/macOS); same file format", restart = true)
     public boolean fastDeflate = true;

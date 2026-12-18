@@ -548,7 +548,7 @@
      }
  
      protected GlobalPos selectLevelLoadFocusPos() {
-@@ -630,19 +_,50 @@
+@@ -630,19 +_,51 @@
          this.stopServer();
      }
  
@@ -565,6 +565,7 @@
 +
      protected void stopServer() {
 +        com.dreamserver.profiler.DreamProfiler.shutdown(); // DreamServer - profiler: write the running session
++        com.dreamserver.world.ChunkJobs.shutdown(); // DreamServer - remember the pre-generation
 +        if (Thread.currentThread() == this.serverThread) this.executeAllRecentInternalTasks(); // Paper - execute tasks on stop
 +        // CraftBukkit start - prevent double stopping on multiple threads
 +        synchronized (this.stopLock) {
@@ -967,11 +968,12 @@
      }
  
      @Override
-@@ -954,26 +_,44 @@
+@@ -954,26 +_,45 @@
      }
  
      protected void tickServer(final BooleanSupplier haveTime) {
 +        org.spigotmc.WatchdogThread.tick(); // Spigot
++        com.dreamserver.world.ChunkJobs.tick(this); // DreamServer - pre-generation and chunk tools, also while the empty server sleeps
          long nano = Util.getNanos();
          int emptyTickThreshold = this.pauseWhenEmptySeconds() * 20;
 +        this.removeDisabledPluginsBlockingSleep(); // Paper - API to allow/disallow tick sleeping
