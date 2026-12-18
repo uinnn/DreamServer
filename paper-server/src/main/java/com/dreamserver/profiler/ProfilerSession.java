@@ -2,8 +2,6 @@ package com.dreamserver.profiler;
 
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
-import java.lang.management.ManagementFactory;
-import java.lang.management.MemoryUsage;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,8 +13,7 @@ import jdk.jfr.consumer.RecordedFrame;
 import jdk.jfr.consumer.RecordedStackTrace;
 import jdk.jfr.consumer.RecordedThread;
 import jdk.jfr.consumer.RecordingStream;
-import org.bukkit.Bukkit;
-import org.bukkit.World;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One profiling run. JFR delivers CPU samples, allocations, GC and lock events on its own thread; the server thread
@@ -28,12 +25,13 @@ final class ProfilerSession {
     private static final Pattern DIGITS = Pattern.compile("\\d+");
     static final String SERVER_THREAD = "Server thread";
 
-    final long startMillis = System.currentTimeMillis();
-    final long startNanos = System.nanoTime();
+    final long startMillis;
+    final long startNanos;
+    private final long endNanos; // 0 while recording
     final String startedBy;
     final long maxNanos;
     final int intervalMillis;
-    private final RecordingStream stream;
+    private final @Nullable RecordingStream stream; // null: built from the black box
 
     // CPU samples (JFR thread)
     final List<String> frames = new ArrayList<>();
@@ -47,23 +45,20 @@ final class ProfilerSession {
     final List<double[]> gcs = new ArrayList<>(); // {offset ms, sum of pauses ms, longest pause ms, duration ms}
     final List<String> gcNames = new ArrayList<>();
     final List<String> gcCauses = new ArrayList<>();
-    volatile double cpuJvm;
-    volatile double cpuMachine;
     private double gcPauseThisSecond;
 
     // ticks and per-second series (server thread)
     int[] tickMicros = new int[1200];
     int ticks;
     final List<double[]> seconds = new ArrayList<>();
-    private long secondStart;
-    private int secondTicks;
-    private long secondTickNanos;
-    private long secondMaxNanos;
+    private final SecondSeries series;
     final List<long[]> spikes = new ArrayList<>(); // {tick index, offset ms, duration micros}
 
     volatile String stopReason;
     /** Exact server timings (null when profiler.instrument is off). */
-    @org.jspecify.annotations.Nullable ServerTimings timings;
+    @Nullable ServerTimings timings;
+    /** Why the black box wrote this report (null for sessions started by hand). */
+    BlackBox.@Nullable Trigger trigger;
 
     // lag spikes: the server thread's CPU samples taken during each slow tick (JFR thread)
     static final int MAX_SPIKE_TRACES = 300;
@@ -90,31 +85,61 @@ final class ProfilerSession {
     }
 
     ProfilerSession(final String startedBy, final int intervalMillis, final long maxSeconds) {
+        this.startMillis = System.currentTimeMillis();
+        this.startNanos = System.nanoTime();
+        this.endNanos = 0;
         this.startedBy = startedBy;
         this.intervalMillis = intervalMillis;
         this.maxNanos = maxSeconds * 1_000_000_000L;
         this.frameIds.defaultReturnValue(-1);
-        this.secondStart = this.startNanos;
+        this.series = new SecondSeries(this.startNanos);
         this.stream = new RecordingStream();
         this.stream.setReuse(true);
         this.stream.setOrdered(false);
         this.stream.enable("jdk.ExecutionSample").withPeriod(Duration.ofMillis(intervalMillis));
-        this.stream.enable("jdk.ObjectAllocationSample").with("throttle", "500/s");
+        // only class and thread are used: walking the stack of every allocation sample would be the expensive part
+        this.stream.enable("jdk.ObjectAllocationSample").with("throttle", "500/s").withoutStackTrace();
         this.stream.enable("jdk.GarbageCollection");
         this.stream.enable("jdk.CPULoad").withPeriod(Duration.ofSeconds(1));
-        this.stream.enable("jdk.JavaMonitorEnter").withThreshold(Duration.ofMillis(5));
+        this.stream.enable("jdk.JavaMonitorEnter").withThreshold(Duration.ofMillis(5)).withoutStackTrace();
         this.stream.onEvent("jdk.ExecutionSample", this::onSample);
         this.stream.onEvent("jdk.ObjectAllocationSample", this::onAllocation);
         this.stream.onEvent("jdk.GarbageCollection", this::onGc);
         this.stream.onEvent("jdk.CPULoad", e -> {
-            this.cpuJvm = e.getFloat("jvmUser") + e.getFloat("jvmSystem");
-            this.cpuMachine = e.getFloat("machineTotal");
+            this.series.cpuJvm = e.getFloat("jvmUser") + e.getFloat("jvmSystem");
+            this.series.cpuMachine = e.getFloat("machineTotal");
         });
         this.stream.onEvent("jdk.JavaMonitorEnter", this::onLock);
         this.stream.startAsync();
     }
 
-    static String group(final String threadName) {
+    /** A finished session: the black box replays its window into it and writes the report. */
+    ProfilerSession(final String startedBy, final int intervalMillis, final long startMillis, final long startNanos, final long endNanos) {
+        this.startMillis = startMillis;
+        this.startNanos = startNanos;
+        this.endNanos = endNanos;
+        this.startedBy = startedBy;
+        this.intervalMillis = intervalMillis;
+        this.maxNanos = endNanos - startNanos;
+        this.frameIds.defaultReturnValue(-1);
+        this.series = new SecondSeries(startNanos);
+        this.stream = null;
+    }
+
+    static String frameName(final RecordedFrame frame) {
+        return frame.getMethod().getType().getName() + "." + frame.getMethod().getName();
+    }
+
+    /** Adds a sample kept by the black box; {@code names} resolves its frame ids. Replay the ticks first. */
+    synchronized void replay(final String group, final int[] stack, final List<String> names, final long at) {
+        final CallTree tree = this.trees.computeIfAbsent(group, g -> new CallTree(this.frames, this.frameIds));
+        final int n = Math.min(stack.length, this.stackBuffer.length);
+        for (int i = 0; i < n; i++) this.stackBuffer[i] = tree.frameId(names.get(stack[i]));
+        tree.add(this.stackBuffer, n);
+        if (group.equals(SERVER_THREAD)) this.traceSpikes(at, n);
+    }
+
+    static String group(final @Nullable String threadName) {
         if (threadName == null) return "unknown";
         if (threadName.equals(SERVER_THREAD)) return SERVER_THREAD;
         return DIGITS.matcher(threadName).replaceAll("#");
@@ -134,14 +159,16 @@ final class ProfilerSession {
         for (int i = list.size() - 1; i >= 0 && n < this.stackBuffer.length; i--) { // JFR gives leaf first
             final RecordedFrame frame = list.get(i);
             if (!frame.isJavaFrame()) continue;
-            this.stackBuffer[n++] = tree.frameId(frame.getMethod().getType().getName() + "." + frame.getMethod().getName());
+            this.stackBuffer[n++] = tree.frameId(frameName(frame));
         }
         tree.add(this.stackBuffer, n);
-        if (serverThread) this.traceSpikes(event.getStartTime(), n);
+        if (serverThread) {
+            final java.time.Instant time = event.getStartTime();
+            this.traceSpikes(time.getEpochSecond() * 1_000_000_000L + time.getNano(), n);
+        }
     }
 
-    private void traceSpikes(final java.time.Instant time, final int length) {
-        final long at = time.getEpochSecond() * 1_000_000_000L + time.getNano();
+    private void traceSpikes(final long at, final int length) {
         final int[] stack = java.util.Arrays.copyOf(this.stackBuffer, length);
         // spikes reported since the last sample: open them and give them the samples already seen
         for (long[] spike; (spike = this.newSpikes.poll()) != null; ) {
@@ -177,16 +204,23 @@ final class ProfilerSession {
     private synchronized void onGc(final RecordedEvent event) {
         final double offset = (event.getStartTime().toEpochMilli() - this.startMillis);
         final double pauses = event.getDuration("sumOfPauses").toNanos() / 1e6;
-        this.gcs.add(new double[] {offset, pauses, event.getDuration("longestPause").toNanos() / 1e6, event.getDuration().toNanos() / 1e6});
-        this.gcNames.add(event.getString("name"));
-        this.gcCauses.add(event.getString("cause"));
+        this.addGc(offset, pauses, event.getDuration("longestPause").toNanos() / 1e6, event.getDuration().toNanos() / 1e6, event.getString("name"), event.getString("cause"));
         this.gcPauseThisSecond += pauses;
+    }
+
+    synchronized void addGc(final double offset, final double pauses, final double longest, final double duration, final String name, final String cause) {
+        this.gcs.add(new double[] {offset, pauses, longest, duration});
+        this.gcNames.add(name);
+        this.gcCauses.add(cause);
     }
 
     private synchronized void onLock(final RecordedEvent event) {
         final jdk.jfr.consumer.RecordedClass type = event.getClass("monitorClass");
-        final long nanos = event.getDuration().toNanos();
-        final long[] stat = this.locks.computeIfAbsent(type == null ? "?" : type.getName(), k -> new long[3]);
+        this.addLock(type == null ? "?" : type.getName(), event.getDuration().toNanos());
+    }
+
+    synchronized void addLock(final String type, final long nanos) {
+        final long[] stat = this.locks.computeIfAbsent(type, k -> new long[3]);
         stat[0]++;
         stat[1] += nanos;
         stat[2] = Math.max(stat[2], nanos);
@@ -196,6 +230,20 @@ final class ProfilerSession {
 
     /** Returns true when the session reached its maximum length. */
     boolean tick(final long tickStart, final long tickEnd) {
+        this.recordTick(tickStart, tickEnd);
+        final double[] row = this.series.tick(tickStart, tickEnd);
+        if (row != null) {
+            row[0] = (row[0] - this.startNanos) / 1e9;
+            synchronized (this) {
+                row[SecondSeries.GC_PAUSE] = this.gcPauseThisSecond;
+                this.gcPauseThisSecond = 0;
+            }
+            this.seconds.add(row);
+        }
+        return tickEnd - this.startNanos >= this.maxNanos;
+    }
+
+    void recordTick(final long tickStart, final long tickEnd) {
         final long nanos = tickEnd - tickStart;
         if (this.ticks == this.tickMicros.length) this.tickMicros = java.util.Arrays.copyOf(this.tickMicros, this.ticks * 2);
         this.tickMicros[this.ticks] = (int) Math.min(Integer.MAX_VALUE, nanos / 1000);
@@ -206,85 +254,20 @@ final class ProfilerSession {
             this.newSpikes.add(spike);
         }
         this.ticks++;
-        this.secondTicks++;
-        this.secondTickNanos += nanos;
-        this.secondMaxNanos = Math.max(this.secondMaxNanos, nanos);
-        if (tickEnd - this.secondStart >= 1_000_000_000L) {
-            this.snapshot(tickEnd);
-        }
-        return tickEnd - this.startNanos >= this.maxNanos;
     }
 
     private long epochNanos(final long nanoTime) {
         return this.startMillis * 1_000_000L + (nanoTime - this.startNanos);
     }
 
-    private void snapshot(final long now) {
-        final double elapsed = (now - this.secondStart) / 1e9;
-        final MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
-        int entities = 0;
-        int chunks = 0;
-        for (final World world : Bukkit.getWorlds()) {
-            entities += world.getEntityCount();
-            chunks += world.getChunkCount();
-        }
-        final double gcPause;
-        synchronized (this) {
-            gcPause = this.gcPauseThisSecond;
-            this.gcPauseThisSecond = 0;
-        }
-        this.seconds.add(new double[] {
-            (now - this.startNanos) / 1e9,                           // 0 offset s
-            this.secondTicks / elapsed,                               // 1 TPS
-            this.secondTicks == 0 ? 0 : this.secondTickNanos / 1e6 / this.secondTicks, // 2 MSPT avg
-            this.secondMaxNanos / 1e6,                                // 3 MSPT max
-            heap.getUsed(),                                           // 4 heap used
-            heap.getCommitted(),                                      // 5 heap committed
-            cpu(true),                                                // 6 CPU process (0..1)
-            cpu(false),                                               // 7 CPU machine (0..1)
-            Bukkit.getOnlinePlayers().size(),                         // 8 players
-            entities,                                                 // 9 entities
-            chunks,                                                   // 10 loaded chunks
-            gcPause                                                   // 11 GC pause ms
-        });
-        this.secondStart = now;
-        this.secondTicks = 0;
-        this.secondTickNanos = 0;
-        this.secondMaxNanos = 0;
-    }
-
-    private long lastCpuTime = -1;
-    private long lastCpuWall;
-
-    /**
-     * jdk.CPULoad and the OS bean both read Windows performance counters, which are broken on some machines (they
-     * return -1). The process load is then computed from the process CPU time; the machine load is reported as -1
-     * (unknown).
-     */
-    private double cpu(final boolean process) {
-        final double jfr = process ? this.cpuJvm : this.cpuMachine;
-        if (jfr > 0) return jfr;
-        if (!(ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os)) return -1;
-        final double value = process ? os.getProcessCpuLoad() : os.getCpuLoad();
-        if (value >= 0 || !process) return value < 0 ? -1 : value;
-        final long cpuTime = os.getProcessCpuTime();
-        final long wall = System.nanoTime();
-        double load = -1;
-        if (this.lastCpuTime >= 0 && cpuTime >= 0 && wall > this.lastCpuWall) {
-            load = Math.min(1, (cpuTime - this.lastCpuTime) / (double) (wall - this.lastCpuWall) / Runtime.getRuntime().availableProcessors());
-        }
-        this.lastCpuTime = cpuTime;
-        this.lastCpuWall = wall;
-        return load;
-    }
-
     void close() {
+        if (this.stream == null) return;
         this.stream.stop(); // flushes the events still buffered
         this.stream.close();
     }
 
     long elapsedNanos() {
-        return System.nanoTime() - this.startNanos;
+        return (this.endNanos != 0 ? this.endNanos : System.nanoTime()) - this.startNanos;
     }
 
     synchronized long samples() {

@@ -113,7 +113,7 @@ index 1b23775c49fcbbc831fd7c64c2a879c0b7735251..2018d3e4c9e748776e811b17d7ee9d4f
              this.padToFullSector();
          } finally {
 diff --git a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
-index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..51cf20ed04e55ce13b6677a1cb725247f4c25612 100644
+index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..7dece486325e6fe21d17081b74ae5449a9b1d997 100644
 --- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
 +++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
 @@ -78,9 +78,22 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
@@ -172,7 +172,30 @@ index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..51cf20ed04e55ce13b6677a1cb725247
          final ChunkPos pos = new ChunkPos(chunkX, chunkZ);
          if (writeData.result() == ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.DELETE) {
              final RegionFile regionFile = this.moonrise$getRegionFileIfExists(chunkX, chunkZ);
-@@ -247,8 +274,9 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+@@ -147,8 +174,10 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+             recalculateCount = 0;
+             input = null;
+         } else {
++            final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler chunk IO timing
+             synchronized (regionFile) {
+                 input = regionFile.getChunkDataInputStream(new ChunkPos(chunkX, chunkZ));
++                if (input != null) com.dreamserver.profiler.DreamProfiler.chunkIoEnd("read", dreamStart); // DreamServer - profiler chunk IO timing
+                 recalculateCount = ((ca.spottedleaf.moonrise.patches.chunk_system.storage.ChunkSystemRegionFile)regionFile).moonrise$getRecalculateCount();
+             }
+         }
+@@ -186,9 +215,11 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+         final int chunkX, final int chunkZ, final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.ReadData readData
+     ) throws IOException {
+         final CompoundTag ret;
++        final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler chunk IO timing
+         try {
+             ret = ca.spottedleaf.moonrise.patches.nbt_rw.FastNBTParser.nbtIoRead(readData.input()); // Paper - Optimize NBT reading/writing
+         } finally {
++            com.dreamserver.profiler.DreamProfiler.chunkIoEnd("decode", dreamStart); // DreamServer - profiler chunk IO timing
+             readData.input().close();
+         }
+ 
+@@ -247,8 +278,9 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
              }
  
              final Path regionPath = this.folder.resolve(getRegionFileName(pos.x(), pos.z()));
@@ -183,7 +206,7 @@ index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..51cf20ed04e55ce13b6677a1cb725247
                  // unlike vanilla, do not cache Optional.empty() here: missing regions are tracked in
                  // nonExistingRegionFiles so that a read miss cannot evict a live RegionFile from the cache
                  this.markNonExisting(key);
-@@ -268,7 +296,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+@@ -268,7 +300,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
  
              FileUtil.createDirectoriesSafe(this.folder);
  
@@ -192,7 +215,7 @@ index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..51cf20ed04e55ce13b6677a1cb725247
  
              this.regionCache.putAndMoveToFirst(key, Optional.of(ret));
  
-@@ -281,7 +309,18 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+@@ -281,7 +313,18 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
          return Objects.requireNonNull(this.getRegionFile(pos, true));
      }
  
@@ -202,7 +225,7 @@ index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..51cf20ed04e55ce13b6677a1cb725247
 +        try {
 +            return this.dreamRead(pos);
 +        } finally {
-+            com.dreamserver.profiler.DreamProfiler.chunkIoEnd("read", dreamStart);
++            com.dreamserver.profiler.DreamProfiler.chunkIoEnd("syncRead", dreamStart);
 +        }
 +    }
 +
@@ -211,7 +234,7 @@ index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..51cf20ed04e55ce13b6677a1cb725247
          RegionFile region = this.getRegionFile(pos, false);
          if (region == null) {
              return null;
-@@ -346,7 +385,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+@@ -346,7 +389,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
                  // Paper - Only write if successful
                  DataOutputStream output = region.getChunkDataOutputStream(pos);
                  try { // Paper - Only write if successful

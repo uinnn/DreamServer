@@ -40,6 +40,30 @@ public final class GlobalSettings {
     public int profilerMaxMinutes = 30;
     @Setting(value = "profiler.keep-reports", description = "Dream Profiler: reports kept in profiler/ (oldest are deleted)")
     public int profilerKeepReports = 30;
+    @Setting(value = "profiler.black-box.enabled", description = "Dream Profiler black box: always remembers the last seconds (light recording) and writes a report by itself when the server lags")
+    public boolean profilerBoxEnabled = false;
+    @Setting(value = "profiler.black-box.spike-ms", description = "Black box: a tick this slow (ms) writes a report (0 = off)")
+    public int profilerBoxSpikeMs = 200;
+    @Setting(value = "profiler.black-box.freeze-seconds", description = "Black box: a server stuck in one tick for this long writes a report without waiting for the tick to end (0 = off)")
+    public int profilerBoxFreezeSeconds = 10;
+    @Setting(value = "profiler.black-box.low-tps", description = "Black box: TPS below this for low-tps-seconds in a row writes a report (0 = off)")
+    public double profilerBoxLowTps = 15;
+    @Setting(value = "profiler.black-box.low-tps-seconds", description = "Black box: how many seconds in a row TPS must stay low")
+    public int profilerBoxLowTpsSeconds = 10;
+    @Setting(value = "profiler.black-box.seconds-before", description = "Black box: seconds kept from before the lag", restart = true)
+    public int profilerBoxSecondsBefore = 60;
+    @Setting(value = "profiler.black-box.seconds-after", description = "Black box: seconds recorded after the lag starts", restart = true)
+    public int profilerBoxSecondsAfter = 10;
+    @Setting(value = "profiler.black-box.deep", description = "Black box: if the lag goes on after the trigger, measure entities, block entities, chunks and plugins exactly until the report closes")
+    public boolean profilerBoxDeep = true;
+    @Setting(value = "profiler.black-box.sample-interval-ms", description = "Black box: CPU sample period in ms", restart = true)
+    public int profilerBoxIntervalMs = 20;
+    @Setting(value = "profiler.black-box.cooldown-minutes", description = "Black box: minimum minutes between two reports")
+    public int profilerBoxCooldownMinutes = 10;
+    @Setting(value = "profiler.black-box.keep-reports", description = "Black box: automatic reports kept (separate from profiler.keep-reports)")
+    public int profilerBoxKeepReports = 20;
+    @Setting(value = "profiler.black-box.notify", description = "Black box: tell online operators in chat, with the report link")
+    public boolean profilerBoxNotify = true;
     @Setting(value = "profiler.web.enabled", description = "Dream Profiler: serve the report viewer from this server (needs a restart)", restart = true)
     public boolean profilerWebEnabled = false;
     @Setting(value = "profiler.web.bind", description = "Dream Profiler: address of the viewer; 127.0.0.1 = only this machine, 0.0.0.0 = everyone (links need the access token)", restart = true)

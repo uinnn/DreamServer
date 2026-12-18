@@ -98,11 +98,11 @@ export function renderTimings(r) {
     : "<p class='muted'>Nenhum plugin rodou código na thread principal durante os ticks medidos.</p>";
 
   // ---- chunk IO
-  const labels = { read: "Ler do disco (+ descomprimir)", parse: "Montar o chunk (carregar)", snapshot: "Copiar o chunk para salvar", serialize: "Gerar o NBT", compress: "Comprimir", write: "Gravar no disco" };
+  const labels = { read: "Ler do disco", decode: "Descomprimir e interpretar o NBT", syncRead: "Ler e interpretar (leitura direta)", parse: "Montar o chunk (carregar)", snapshot: "Copiar o chunk para salvar", serialize: "Gerar o NBT", compress: "Comprimir", write: "Gravar no disco" };
   const io = Object.keys(t.chunkIo).length
     ? `<table><tr><th>Etapa</th><th class="num">Vezes</th><th class="num">Média</th><th class="num">Pior</th><th class="num">Total</th></tr>${Object.entries(t.chunkIo).map(([kind, [nanos, calls, max]]) =>
       `<tr><td>${esc(labels[kind] || kind)}</td><td class="num">${fmt(calls, 0)}</td><td class="num">${us(nanos / Math.max(1, calls))}</td><td class="num">${us(max)}</td><td class="num">${ms(nanos / 1e6)}</td></tr>`).join("")}</table>
-      <p class="muted small">Leitura e gravação rodam fora da thread principal; "copiar o chunk" roda nela ao salvar.</p>`
+      <p class="muted small">Inclui os arquivos de entidades e de pontos de interesse. No formato Lucid, "ler do disco" já descomprime e decodifica o chunk. Leitura e gravação rodam fora da thread principal; "copiar o chunk" roda nela ao salvar.</p>`
     : "<p class='muted'>Nenhum chunk foi lido ou salvo durante a sessão.</p>";
 
   void tickMs;

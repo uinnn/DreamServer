@@ -48,7 +48,7 @@ async function route() {
   const hash = location.hash.replace(/^#/, "").replace(/\?.*$/, "");
   const parts = hash.split("/").filter(Boolean);
   try {
-    if (parts[0] === "r" && /^\d{8}-\d{6}$/.test(parts[1] || "")) {
+    if (parts[0] === "r" && /^\d{8}-\d{6}(-auto)?$/.test(parts[1] || "")) {
       const id = parts[1];
       const view = parts[2] === "spike" ? "spike:" + id + ":" + parts[3] : "report:" + id;
       $crumbs.innerHTML = `<a href="#/">Relatórios</a> / <a href="#/r/${id}">${id}</a>${parts[2] === "spike" ? ` / pico do tick #${esc(parts[3])}` : ""}`;
@@ -100,6 +100,25 @@ function idDate(id) {
   const [d, t] = id.split("-");
   return new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +t.slice(0, 2), +t.slice(2, 4), +t.slice(4, 6));
 }
+const isAuto = (id) => id.endsWith("-auto");
+/** Why the black box wrote this report, with a link to the tick that started it. */
+function triggerHtml(r) {
+  const tr = r.meta.trigger;
+  if (!tr) return "";
+  const spike = r.ticks.spikes.reduce((best, s) => (Math.abs(s[1] - tr.offsetMs) <= 5 && (!best || s[2] > best[2]) ? s : best), null);
+  const title = tr.kind === "spike"
+    ? `A caixa-preta gravou este lag: um tick levou ${fmt(tr.value, 0)} ms`
+    : tr.kind === "freeze"
+    ? `A caixa-preta gravou este lag: o servidor estava congelado havia ${fmt(tr.value / 1000, 0)} s`
+    : `A caixa-preta gravou este lag: o TPS ficou em ${fmt(tr.value, 1)}`;
+  const limit = tr.kind !== "low-tps" ? `${fmt(tr.limit, 0)} ms` : `abaixo de ${fmt(tr.limit, 1)} TPS`;
+  return `<div class="finding warn" style="margin-top:14px"><span class="dot" aria-hidden="true">!</span><div>
+    <div class="ftitle">${title}</div>
+    <div class="muted">Aconteceu ${dur(tr.offsetMs)} depois do começo do relatório (limite configurado: ${limit}). ${r.timings
+      ? "O lag continuou, então o tempo exato de entidades, chunks e plugins foi medido a partir dali."
+      : (tr.kind === "freeze" ? "O relatório foi gravado com o servidor ainda preso" : "O lag não continuou depois disso") + ", então não há tempo exato por entidade, chunk ou plugin."} A caixa-preta não mede alocação de memória.</div>
+    ${spike ? `<a class="more" href="#/r/${r.id}/spike/${spike[0]}">Ver o que o servidor fazia nesse tick ›</a>` : ""}</div></div>`;
+}
 const card = (title, body, extra = "", id = "") =>
   `<div class="card"${id ? ` id="${id}"` : ""}><h2>${title}${extra ? `<small>${extra}</small>` : ""}</h2>${body}</div>`;
 const stat = (label, value, hint = "", cls = "") =>
@@ -130,7 +149,7 @@ function renderList(data) {
   }
   $app.innerHTML = live + card("Relatórios", `<div class="list">${data.reports.map((r) =>
     `<label class="report"><input type="checkbox" value="${r.id}" aria-label="Selecionar para comparar">
-      <a href="#/r/${r.id}"><b>${idDate(r.id).toLocaleString("pt-BR")}</b> <span class="muted mono">${r.id}</span></a>
+      <a href="#/r/${r.id}"><b>${idDate(r.id).toLocaleString("pt-BR")}</b> <span class="muted mono">${r.id}</span>${isAuto(r.id) ? ` <span class="pill warn">caixa-preta</span>` : ""}</a>
       <span class="muted">${bytes(r.size)}</span></label>`).join("")}</div>
     <div class="row-actions"><button class="btn primary" id="compare" type="button" disabled>Comparar 2 selecionados</button>
     <span class="muted">Marque o relatório de antes e o de depois.</span></div>`, `${data.reports.length} salvos`);
@@ -227,7 +246,7 @@ function renderReport(r) {
   const locks = r.locks.length
     ? `<table><tr><th>Monitor</th><th class="num">Esperas</th><th class="num">Total</th><th class="num">Maior</th></tr>${r.locks.slice(0, 30).map(([c, n, total, max]) =>
       `<tr><td class="name mono">${esc(c)}</td><td class="num">${fmt(n, 0)}</td><td class="num">${fmt(total, 1)} ms</td><td class="num">${fmt(max, 1)} ms</td></tr>`).join("")}</table>`
-    : "<p class='muted'>Nenhuma thread esperou mais de 5 ms por uma trava.</p>";
+    : `<p class='muted'>Nenhuma thread esperou mais de ${r.meta.trigger ? 20 : 5} ms por uma trava.</p>`;
   const traced = new Set((r.spikeTraces || []).map((s) => s.tick));
   const spikes = t.spikes.length
     ? `<div class="scroll"><table><tr><th>Quando</th><th class="num">Tick</th><th class="num">Duração</th><th></th></tr>${t.spikes.slice().sort((a, b) => b[2] - a[2]).slice(0, 200).map(([i, ms, us]) =>
@@ -258,6 +277,7 @@ function renderReport(r) {
       <div><div class="muted small">Relatório</div><div class="rtitle">${idDate(r.id).toLocaleString("pt-BR")} · ${dur(meta.durationMs)}</div></div>
       <button class="btn" id="export" type="button">Exportar JSON</button>
     </div>
+    ${triggerHtml(r)}
     <nav class="toc">${[["diagnostico", "Diagnóstico"], ["tempo", "Ao longo do tempo"], ...(hasTimings(r) ? [["stages", "Tick por dentro"], ["entities", "Entidades"], ["plugins", "Plugins"], ["chunkio", "Chunks"]] : []), ["cpu", "CPU"], ["spikes", "Picos"], ["memory", "Memória"], ["server", "Servidor"]]
       .map(([id, label]) => `<a href="#/r/${r.id}/${id}">${label}</a>`).join("")}</nav>
     <section class="block" id="diagnostico">${sectionHead("diagnostico", "Diagnóstico")}${diagnosticsHtml(r)}</section>

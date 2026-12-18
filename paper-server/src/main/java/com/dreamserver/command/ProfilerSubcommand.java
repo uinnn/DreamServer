@@ -107,6 +107,15 @@ final class ProfilerSubcommand {
                 .stat("CPU samples", status.samples())
                 .controls("/dream profiler stop", "Stop and build the report", "/dream profiler stop");
         }
+        final DreamProfiler.BlackBoxStatus box = DreamProfiler.blackBoxStatus();
+        card.section("Black box");
+        if (box == null) {
+            card.stat("State", "off", Card.DIM).note("Records lag by itself: profiler.black-box.enabled in dream.yml.");
+        } else {
+            card.stat("State", box.recordingLag() ? "recording lag" : "watching", box.recordingLag() ? Card.WARN : Card.GOOD)
+                .stat("Reports since start", box.reports());
+            if (box.cooldownSeconds() > 0) card.stat("Next report allowed", "in " + box.cooldownSeconds() + " s");
+        }
         card.send(sender);
     }
 }

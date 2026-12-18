@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
 public final class ProfilerWeb {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("DreamProfiler");
-    private static final Pattern REPORT_ID = Pattern.compile("[0-9]{8}-[0-9]{6}");
+    private static final Pattern REPORT_ID = Pattern.compile("[0-9]{8}-[0-9]{6}(-auto)?");
     private static final Pattern STATIC = Pattern.compile("[a-zA-Z0-9_\\-]+(/[a-zA-Z0-9_\\-]+)*\\.(html|js|css|svg|png|woff2|json)");
     private static @Nullable HttpServer server;
     private static String token = "";

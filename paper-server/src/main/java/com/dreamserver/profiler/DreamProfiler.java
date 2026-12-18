@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory;
 public final class DreamProfiler {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("DreamProfiler");
-    private static final DateTimeFormatter ID = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    static final DateTimeFormatter ID = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     public static final Path FOLDER = Path.of("profiler");
 
     private static volatile @Nullable ProfilerSession session;
@@ -29,6 +29,18 @@ public final class DreamProfiler {
     private static volatile @Nullable Thread writer;
     /** Non-null while a session records exact server timings; every hook below is one read of this field when idle. */
     private static volatile @Nullable ServerTimings timings;
+    private static volatile @Nullable BlackBox blackBox;
+    /** Server stopping, or the black box failed: do not create another one. */
+    private static volatile boolean blackBoxBlocked;
+
+    /** The black box measures exactly for the rest of its window (server thread). */
+    static void attach(final ServerTimings exact) {
+        if (timings == null) timings = exact;
+    }
+
+    static void detach(final ServerTimings exact) {
+        if (timings == exact) timings = null;
+    }
 
     // ------------------------------------------------------------------ hooks called by the game code
 
@@ -103,11 +115,36 @@ public final class DreamProfiler {
             final Consumer<String> listener = onAutoStop;
             if (listener != null && id != null) listener.accept(id);
         }
+        final boolean wanted = GlobalSettings.INSTANCE.profilerBoxEnabled && !blackBoxBlocked;
+        BlackBox box = blackBox;
+        if (wanted != (box != null)) { // first tick, or dream.yml changed
+            if (box != null) box.close(false);
+            blackBox = box = wanted ? new BlackBox() : null;
+        }
+        if (box != null) {
+            try {
+                box.tick(tickStart, tickEnd, session != null);
+            } catch (final RuntimeException ex) { // never reaches the game
+                blackBoxBlocked = true;
+                LOGGER.error("Lag black box turned off after an error", ex);
+            }
+        }
+    }
+
+    /** State of the black box for /dream profiler status; null when it is off. */
+    public static @Nullable BlackBoxStatus blackBoxStatus() {
+        final BlackBox box = blackBox;
+        return box == null ? null : new BlackBoxStatus(box.pending(), box.written(), box.cooldownSeconds());
+    }
+
+    public record BlackBoxStatus(boolean recordingLag, int reports, long cooldownSeconds) {
     }
 
     /** Starts a session; false if one is already running. */
     public static synchronized boolean start(final String startedBy, final int minutes, final @Nullable Consumer<String> autoStopListener) {
         if (session != null) return false;
+        final BlackBox box = blackBox;
+        if (box != null) box.finish(); // its exact timings must not mix with this session's
         final int max = minutes > 0 ? minutes : Math.max(1, GlobalSettings.INSTANCE.profilerMaxMinutes);
         final ProfilerSession created = new ProfilerSession(startedBy, Math.max(1, GlobalSettings.INSTANCE.profilerIntervalMs), max * 60L);
         if (GlobalSettings.INSTANCE.profilerInstrument) {
@@ -158,6 +195,10 @@ public final class DreamProfiler {
                 }
             }
         }
+        blackBoxBlocked = true;
+        final BlackBox box = blackBox;
+        blackBox = null;
+        if (box != null) box.close(true);
         ProfilerWeb.stop();
     }
 
@@ -181,10 +222,15 @@ public final class DreamProfiler {
         }
     }
 
-    private static void prune() throws IOException {
-        final List<String> all = reports();
-        for (int i = Math.max(1, GlobalSettings.INSTANCE.profilerKeepReports); i < all.size(); i++) {
-            Files.deleteIfExists(FOLDER.resolve(all.get(i) + ".json.gz"));
+    /** Automatic reports have their own limit, so they never push out the ones recorded by hand. */
+    static synchronized void prune() throws IOException {
+        int manual = 0;
+        int automatic = 0;
+        for (final String id : reports()) {
+            final boolean auto = id.endsWith(BlackBox.SUFFIX);
+            final int kept = auto ? ++automatic : ++manual;
+            final int limit = auto ? GlobalSettings.INSTANCE.profilerBoxKeepReports : GlobalSettings.INSTANCE.profilerKeepReports;
+            if (kept > Math.max(1, limit)) Files.deleteIfExists(FOLDER.resolve(id + ".json.gz"));
         }
     }
 }

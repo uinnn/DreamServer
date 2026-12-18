@@ -64,6 +64,14 @@ final class ReportWriter {
         w.name("meta").beginObject();
         w.name("start").value(s.startMillis);
         w.name("durationMs").value(s.elapsedNanos() / 1_000_000L);
+        if (s.trigger != null) {
+            w.name("trigger").beginObject();
+            w.name("kind").value(s.trigger.kind());
+            w.name("value").value(s.trigger.value());
+            w.name("limit").value(s.trigger.limit());
+            w.name("offsetMs").value((s.trigger.tickEnd() - s.startNanos) / 1_000_000L);
+            w.endObject();
+        }
         w.name("startedBy").value(s.startedBy);
         w.name("stopReason").value(s.stopReason);
         w.name("intervalMs").value(s.intervalMillis);

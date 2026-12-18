@@ -52,14 +52,47 @@ Ligada por padrão durante uma sessão (`profiler.instrument: true`); custo zero
 - **Mapa de calor:** custo de tick por chunk (entidades + block entities), clique copia o `/tp`.
 - **Plugins:** tempo exato de cada listener síncrono (plugin, evento, classe, prioridade, chamadas, pior chamada) e
   de cada tarefa síncrona do scheduler.
-- **Chunks:** ler, montar, copiar para salvar, gerar NBT, comprimir e gravar (média, pior e total, todas as threads).
+- **Chunks:** ler do disco, interpretar o NBT, montar, copiar para salvar, gerar NBT, comprimir e gravar (média, pior e
+  total, todas as threads; inclui os arquivos de entidades e de pontos de interesse).
 - **Amostragem:** a medição exata roda em 1 tick a cada `profiler.instrument-every` (padrão 4) e as médias por tick
   são calculadas sobre os ticks medidos; a leitura/gravação de chunks é medida sempre.
 - **Segurança:** qualquer erro dentro da medição a desliga para a sessão e vai para o log, sem chegar ao jogo.
 - O diagnóstico ganhou regras com esses dados: tipo de entidade ou block entity pesado (com solução por tipo),
   chunk sozinho pesado, plugin pesado (medição exata) e leitura/montagem de chunks lenta.
 
+## Caixa-preta de lag (fase 4)
+Gravação leve que só lembra os últimos segundos e escreve um relatório sozinha quando o servidor trava.
+```yaml
+overrides:
+  profiler:
+    black-box:
+      enabled: true          # padrão false
+      spike-ms: 200          # um tick deste tamanho dispara (0 = não)
+      low-tps: 15            # TPS abaixo disto por low-tps-seconds (10) seguidos dispara (0 = não)
+      freeze-seconds: 10     # servidor preso num tick: grava sem esperar o tick acabar (0 = não)
+      seconds-before: 60     # quanto guarda de antes do lag
+      seconds-after: 10      # quanto grava depois
+      deep: true             # se o lag continuar, mede entidades/chunks/plugins com exatidão até fechar
+      cooldown-minutes: 10   # intervalo mínimo entre relatórios
+      keep-reports: 20       # limite separado dos relatórios manuais
+      notify: true           # avisa no chat quem tem dreamserver.command.dream, com o link
+```
+- Os relatórios se chamam `<data>-<hora>-auto` e abrem com o motivo e um link para o tick que disparou.
+- O primeiro minuto depois do boot não dispara; pausas do servidor sem jogadores não contam como lag.
+- O congelamento é visto por outra thread e ignora o primeiro minuto e o intervalo mínimo: o relatório existe mesmo
+  que o watchdog derrube o servidor depois.
+- Leve: ticks, dados por segundo, GC, travas acima de 20 ms e amostras de CPU a cada 20 ms. Não mede alocação.
+- Durante uma gravação manual a caixa-preta não dispara por pico nem por TPS.
+- **Testado:** pico de 2,6 s, TPS em 1,3 e servidor congelado 11 s (relatório gravado com ele ainda preso).
+
 ## Custo medido
+Fase 4, 2000 mobs + 50 cadeias de hoppers, seis rodadas alternando os três modos no mesmo servidor:
+desligado 9,6 ms, caixa-preta 9,0 ms (−5% ± 3,5), gravação manual 9,7 ms (0% ± 2,6). **O custo ficou abaixo do ruído
+do teste (cerca de 3%)**; não dá para afirmar um número menor. A carga caiu quase pela metade no meio do teste (itens
+sumindo). A gravação manual deixou de percorrer a pilha nas amostras de alocação, que só usam a classe e a thread.
+
+Fases anteriores:
+
 2000 mobs + 50 cadeias de hoppers, MSPT médio de 1 min, alternando desligado e gravando duas vezes:
 - Fase 1 (só JFR): 12,2 / 12,6 → 13,0 / 12,8 ms (≈ +4%).
 - Fase 3, tudo ligado, medição exata em todo tick: +80% no primeiro protótipo, +18% depois de tirar buscas por
