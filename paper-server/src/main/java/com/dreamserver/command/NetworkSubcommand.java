@@ -2,6 +2,7 @@ package com.dreamserver.command;
 
 import com.dreamserver.network.ChunkPacketCache;
 import com.dreamserver.network.CompressionCache;
+import com.dreamserver.network.PacketFilter;
 import com.dreamserver.template.GlobalSettings;
 import com.dreamserver.ui.Card;
 import com.velocitypowered.natives.compression.VelocityCompressor;
@@ -69,8 +70,18 @@ final class NetworkSubcommand {
             .stat("Built", share(packets[0], packets[1]))
             .stat("Compressed", share(compressed[0], compressed[1]))
             .stat("Memory", String.format(Locale.ROOT, "%.1f MB", (packets[3] + compressed[2]) / 1048576.0));
+        final long[] left = PacketFilter.stats(); // {particles, sounds, unchanged}
+        card.section("Not sent")
+            .stat("Limit per player", s.networkMaxKb <= 0 ? "none" : s.networkMaxKb + " KB/s, only chunks wait")
+            .stat("Particles", (s.networkParticlesPerTick <= 0 ? "all sent" : s.networkParticlesPerTick + " per tick") + cut(left[0]))
+            .stat("Sounds", (s.networkSoundsPerTick <= 0 ? "no limit" : s.networkSoundsPerTick + " per tick") + (s.networkSkipSameSounds ? ", no repeats" : "") + cut(left[1]))
+            .stat("Same score and tab", (s.networkSkipUnchanged ? "skipped" : "sent again") + cut(left[2]));
         card.controls("/dream network bench", "Compare levels on real chunks", "/dream network bench")
             .send(sender);
+    }
+
+    private static String cut(final long count) {
+        return count == 0 ? "" : " (" + count + " cut)";
     }
 
     private static String share(final long again, final long made) {

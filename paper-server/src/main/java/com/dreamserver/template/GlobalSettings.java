@@ -40,6 +40,16 @@ public final class GlobalSettings {
     public int networkShareSeconds = 30;
     @Setting(value = "network.chunks.share-mb", description = "Memory for compressed chunk packets (the built packets use up to the same again)")
     public int networkShareMb = 64;
+    @Setting(value = "network.max-kb-per-second", description = "KB per second for each player (0 = no limit, at least 32). Only chunks wait, never movement, combat or chat")
+    public int networkMaxKb = 0;
+    @Setting(value = "network.particles.max-per-tick", description = "Particle packets one player gets per tick, the rest is not sent (0 = no limit)")
+    public int networkParticlesPerTick = 0;
+    @Setting(value = "network.sounds.max-per-tick", description = "Sounds one player gets per tick, the rest is not sent (0 = no limit). Music, jukeboxes, voice and interface always play")
+    public int networkSoundsPerTick = 0;
+    @Setting(value = "network.sounds.skip-same", description = "Do not send the same sound twice in one tick from the same place (2 blocks)")
+    public boolean networkSkipSameSounds = false;
+    @Setting(value = "network.skip-unchanged", description = "Do not send scoreboard, team and tab updates that repeat what the player already sees")
+    public boolean networkSkipUnchanged = false;
 
     // --- Storage (region files) ---
     @Setting(value = "storage.fast-deflate", description = "Region 'deflate' uses reused zlib contexts and libdeflate (Linux/macOS); same file format", restart = true)

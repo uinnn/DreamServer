@@ -71,6 +71,48 @@ gente junta (spawn, eventos, minas). Com um jogador só, nada é guardado. `/dre
 Conferido: depois de mudar blocos, luz, bioma e uma placa, o jogador seguinte recebeu 460 chunks do cache e 13 refeitos, exatamente os
 que mudaram; os 473 eram iguais, byte a byte, aos montados com o cache desligado. O mesmo com o anti-xray ligado.
 
+## Limite de banda por jogador
+```yaml
+overrides:
+  network:
+    max-kb-per-second: 1000   # padrão 0 (sem limite); mínimo 32
+```
+Conta os bytes reais, já comprimidos. Quando o limite estoura, **só os chunks esperam**: movimento, combate, chat e o resto são
+contados, mas nunca atrasam. É uma média: um segundo isolado pode passar um pouco.
+
+Conferido com limite de 256 ao entrar no servidor: os mesmos 473 chunks em 14 s em vez de 7 s, em média perto de 256 KB/s (o pior
+segundo teve 429), e o chat levou 15 ms com e sem o limite.
+
+## Partículas e sons
+```yaml
+overrides:
+  network:
+    particles:
+      max-per-tick: 100   # padrão 0 (sem limite)
+    sounds:
+      max-per-tick: 20    # padrão 0 (sem limite)
+      skip-same: true     # padrão false
+```
+Por jogador e por tick; o que passa do limite não é enviado. `skip-same` corta o mesmo som repetido no mesmo tick e lugar (2 blocos),
+como uma granja cheia. Música, jukebox, voz e sons de interface sempre tocam. O limite vale para partículas de plugins também:
+efeitos grandes perdem o que passar dele.
+
+## Placar e tab só com o que mudou
+```yaml
+overrides:
+  network:
+    skip-unchanged: true   # padrão false
+```
+Muitos plugins reenviam prefixo, título e cabeçalho do tab várias vezes por segundo sem mudar nada. Essas repetições não são mais
+enviadas: placar, times, cabeçalho e rodapé do tab, nome, ordem, ping e modo de jogo na lista. Trocar de mundo ou de idioma recomeça do zero.
+A bossbar e os pontos do placar já só são enviados pelo jogo quando mudam.
+
+Conferido: 1200 mudanças aleatórias de placar, times e tab, com remoções e recriações; a tela do jogador foi igual em todos os passos
+com e sem a opção. **Cuidado:** plugins que escrevem pacotes direto na conexão (PacketEvents e parecidos) não passam por aqui. Se um
+deles mudar o mesmo placar que outro plugin controla pela API, deixe desligado.
+
+`/dream network` mostra quanto foi cortado de cada tipo.
+
 ## Por que os chunks não são montados em outra thread
 Montar um chunk custa cerca de 0,03 ms depois de aquecido. Era 0,04 ms: os números de 8 bytes agora são copiados de uma vez, com
 os mesmos bytes, sempre. Para usar outra thread seria preciso copiar os blocos antes, o que custa quase o mesmo. O que pesa de

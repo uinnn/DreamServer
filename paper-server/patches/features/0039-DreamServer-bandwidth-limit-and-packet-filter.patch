@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Fri, 18 Dec 2026 16:55:26 -0400
+Subject: [PATCH] DreamServer bandwidth limit and packet filter
+
+network.max-kb-per-second, network.particles, network.sounds and
+network.skip-unchanged; all off by default.
+
+diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+index b6e33bd31fe38ae58f7864c6717171fecd6c9e6b..26651e7db3020c1da56ede18921b8d619db061fc 100644
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+@@ -869,7 +869,7 @@ public final class RegionizedPlayerChunkLoader {
+             }
+ 
+             // try to pull sending chunks
+-            final long maxSends = Math.max(0L, Math.min(MAX_RATE, Math.min(this.sendQueue.size(), Integer.MAX_VALUE))); // note: no logic to track concurrent sends
++            final long maxSends = com.dreamserver.network.Bandwidth.chunksWait(this.player) ? 0L : Math.max(0L, Math.min(MAX_RATE, Math.min(this.sendQueue.size(), Integer.MAX_VALUE))); // note: no logic to track concurrent sends // DreamServer - network.max-kb-per-second
+             final long maxSendsThisTick = this.chunkSendLimiter.takeAllocation(maxSends);
+             // we do not return sends that we took from the allocation back because we want to limit the max send rate, not target it
+             for (long i = 0; i < maxSendsThisTick; ++i) {
+diff --git a/net/minecraft/network/Connection.java b/net/minecraft/network/Connection.java
+index 7eab7415ef613bb1863a43f343a594f1d5f73f6a..7d96587cf80c8abd8c21f6e56d258ca88edc1a63 100644
+--- a/net/minecraft/network/Connection.java
++++ b/net/minecraft/network/Connection.java
+@@ -467,6 +467,8 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
+         }
+     }
+ 
++    public com.dreamserver.network.@Nullable PacketFilter dreamFilter; // DreamServer - only used by the network thread
++
+     private void doSendPacket(final Packet<?> packet, final @Nullable ChannelFutureListener listener, final boolean flush) {
+         // Paper start - Optimize network
+         final net.minecraft.server.level.ServerPlayer player = this.getPlayer();
+@@ -474,6 +476,12 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
+             packet.onPacketDispatchFinish(player, null);
+             return;
+         }
++        // DreamServer start - leave out packets the player does not need
++        if (com.dreamserver.network.PacketFilter.skip(this, packet, listener != null)) {
++            if (flush) this.channel.flush();
++            return;
++        }
++        // DreamServer end
+         try {
+         final ChannelFuture future;
+         // Paper end - Optimize network
+diff --git a/net/minecraft/network/Varint21LengthFieldPrepender.java b/net/minecraft/network/Varint21LengthFieldPrepender.java
+index a3f3684a6f00cd0238c5f6122d449814700eab60..ce383bbade3a28113c3b3d1d9ea65f09f055f058 100644
+--- a/net/minecraft/network/Varint21LengthFieldPrepender.java
++++ b/net/minecraft/network/Varint21LengthFieldPrepender.java
+@@ -21,5 +21,6 @@ public class Varint21LengthFieldPrepender extends MessageToByteEncoder<ByteBuf>
+         out.ensureWritable(headerLength + bodyLength);
+         VarInt.write(out, bodyLength);
+         out.writeBytes(msg, msg.readerIndex(), bodyLength);
++        com.dreamserver.network.Bandwidth.count(ctx.channel(), headerLength + bodyLength); // DreamServer - network.max-kb-per-second
+     }
+ }
