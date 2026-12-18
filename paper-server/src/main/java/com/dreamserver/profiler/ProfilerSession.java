@@ -63,6 +63,30 @@ final class ProfilerSession {
 
     volatile String stopReason;
 
+    // lag spikes: the server thread's CPU samples taken during each slow tick (JFR thread)
+    static final int MAX_SPIKE_TRACES = 300;
+    private static final int RING = 4096;
+    private final java.util.concurrent.ConcurrentLinkedQueue<long[]> newSpikes = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final long[] ringTime = new long[RING];
+    private final int[][] ringStack = new int[RING][];
+    private int ringNext;
+    final List<SpikeTrace> spikeTraces = new ArrayList<>();
+
+    /** One slow tick: its window in epoch nanoseconds and the samples that fell inside it. */
+    static final class SpikeTrace {
+        final long tick, offsetMs, micros, from, to;
+        final CallTree tree;
+
+        SpikeTrace(final long[] spike, final CallTree tree) {
+            this.tick = spike[0];
+            this.offsetMs = spike[1];
+            this.micros = spike[2];
+            this.from = spike[3];
+            this.to = spike[4];
+            this.tree = tree;
+        }
+    }
+
     ProfilerSession(final String startedBy, final int intervalMillis, final long maxSeconds) {
         this.startedBy = startedBy;
         this.intervalMillis = intervalMillis;
@@ -101,6 +125,7 @@ final class ProfilerSession {
         final RecordedStackTrace trace = event.getStackTrace();
         if (thread == null || trace == null) return;
         final String group = group(thread.getJavaName());
+        final boolean serverThread = group.equals(SERVER_THREAD);
         final CallTree tree = this.trees.computeIfAbsent(group, g -> new CallTree(this.frames, this.frameIds));
         final List<RecordedFrame> list = trace.getFrames();
         int n = 0;
@@ -110,6 +135,33 @@ final class ProfilerSession {
             this.stackBuffer[n++] = tree.frameId(frame.getMethod().getType().getName() + "." + frame.getMethod().getName());
         }
         tree.add(this.stackBuffer, n);
+        if (serverThread) this.traceSpikes(event.getStartTime(), n);
+    }
+
+    private void traceSpikes(final java.time.Instant time, final int length) {
+        final long at = time.getEpochSecond() * 1_000_000_000L + time.getNano();
+        final int[] stack = java.util.Arrays.copyOf(this.stackBuffer, length);
+        // spikes reported since the last sample: open them and give them the samples already seen
+        for (long[] spike; (spike = this.newSpikes.poll()) != null; ) {
+            if (this.spikeTraces.size() >= MAX_SPIKE_TRACES) {
+                SpikeTrace shortest = this.spikeTraces.get(0);
+                for (final SpikeTrace t : this.spikeTraces) if (t.micros < shortest.micros) shortest = t;
+                if (shortest.micros >= spike[2]) continue;
+                this.spikeTraces.remove(shortest);
+            }
+            final SpikeTrace trace = new SpikeTrace(spike, new CallTree(this.frames, this.frameIds, 64));
+            for (int i = 0; i < RING; i++) {
+                final int[] old = this.ringStack[i];
+                if (old != null && this.ringTime[i] >= trace.from && this.ringTime[i] <= trace.to) trace.tree.add(old, old.length);
+            }
+            this.spikeTraces.add(trace);
+        }
+        for (final SpikeTrace trace : this.spikeTraces) {
+            if (at >= trace.from && at <= trace.to) trace.tree.add(stack, length);
+        }
+        this.ringTime[this.ringNext] = at;
+        this.ringStack[this.ringNext] = stack;
+        this.ringNext = (this.ringNext + 1) % RING;
     }
 
     private synchronized void onAllocation(final RecordedEvent event) {
@@ -145,8 +197,11 @@ final class ProfilerSession {
         final long nanos = tickEnd - tickStart;
         if (this.ticks == this.tickMicros.length) this.tickMicros = java.util.Arrays.copyOf(this.tickMicros, this.ticks * 2);
         this.tickMicros[this.ticks] = (int) Math.min(Integer.MAX_VALUE, nanos / 1000);
-        if (nanos > 50_000_000L && this.spikes.size() < 5000) {
-            this.spikes.add(new long[] {this.ticks, (tickEnd - this.startNanos) / 1_000_000L, nanos / 1000});
+        if (nanos > 50_000_000L) {
+            final long[] spike = {this.ticks, (tickEnd - this.startNanos) / 1_000_000L, nanos / 1000,
+                this.epochNanos(tickStart) - 2_000_000L, this.epochNanos(tickEnd) + 2_000_000L};
+            if (this.spikes.size() < 5000) this.spikes.add(spike);
+            this.newSpikes.add(spike);
         }
         this.ticks++;
         this.secondTicks++;
@@ -156,6 +211,10 @@ final class ProfilerSession {
             this.snapshot(tickEnd);
         }
         return tickEnd - this.startNanos >= this.maxNanos;
+    }
+
+    private long epochNanos(final long nanoTime) {
+        return this.startMillis * 1_000_000L + (nanoTime - this.startNanos);
     }
 
     private void snapshot(final long now) {
@@ -179,8 +238,8 @@ final class ProfilerSession {
             this.secondMaxNanos / 1e6,                                // 3 MSPT max
             heap.getUsed(),                                           // 4 heap used
             heap.getCommitted(),                                      // 5 heap committed
-            this.cpuJvm,                                              // 6 CPU process (0..1)
-            this.cpuMachine,                                          // 7 CPU machine (0..1)
+            cpu(true),                                                // 6 CPU process (0..1)
+            cpu(false),                                               // 7 CPU machine (0..1)
             Bukkit.getOnlinePlayers().size(),                         // 8 players
             entities,                                                 // 9 entities
             chunks,                                                   // 10 loaded chunks
@@ -190,6 +249,31 @@ final class ProfilerSession {
         this.secondTicks = 0;
         this.secondTickNanos = 0;
         this.secondMaxNanos = 0;
+    }
+
+    private long lastCpuTime = -1;
+    private long lastCpuWall;
+
+    /**
+     * jdk.CPULoad and the OS bean both read Windows performance counters, which are broken on some machines (they
+     * return -1). The process load is then computed from the process CPU time; the machine load is reported as -1
+     * (unknown).
+     */
+    private double cpu(final boolean process) {
+        final double jfr = process ? this.cpuJvm : this.cpuMachine;
+        if (jfr > 0) return jfr;
+        if (!(ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os)) return -1;
+        final double value = process ? os.getProcessCpuLoad() : os.getCpuLoad();
+        if (value >= 0 || !process) return value < 0 ? -1 : value;
+        final long cpuTime = os.getProcessCpuTime();
+        final long wall = System.nanoTime();
+        double load = -1;
+        if (this.lastCpuTime >= 0 && cpuTime >= 0 && wall > this.lastCpuWall) {
+            load = Math.min(1, (cpuTime - this.lastCpuTime) / (double) (wall - this.lastCpuWall) / Runtime.getRuntime().availableProcessors());
+        }
+        this.lastCpuTime = cpuTime;
+        this.lastCpuWall = wall;
+        return load;
     }
 
     void close() {

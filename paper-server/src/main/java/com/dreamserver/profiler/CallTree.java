@@ -16,16 +16,24 @@ final class CallTree {
     private final List<String> frames;
     private final Object2IntOpenHashMap<String> frameIds;
     // node arrays: frame id, parent node, total samples, self samples
-    private int[] frame = new int[1024];
-    private int[] parent = new int[1024];
-    private int[] total = new int[1024];
-    private int[] self = new int[1024];
+    private int[] frame;
+    private int[] parent;
+    private int[] total;
+    private int[] self;
     private int size = 1; // node 0 is the root
     private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap edges = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
     long samples;
     long truncated;
 
     CallTree(final List<String> frames, final Object2IntOpenHashMap<String> frameIds) {
+        this(frames, frameIds, 1024);
+    }
+
+    CallTree(final List<String> frames, final Object2IntOpenHashMap<String> frameIds, final int capacity) {
+        this.frame = new int[capacity];
+        this.parent = new int[capacity];
+        this.total = new int[capacity];
+        this.self = new int[capacity];
         this.frames = frames;
         this.frameIds = frameIds;
         this.frame[0] = -1;

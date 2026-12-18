@@ -27,6 +27,22 @@ overrides:
 - **Travas:** esperas por monitores acima de 5 ms.
 - **Contexto:** versão, Java, SO, núcleos, RAM, flags da JVM (valores sensíveis escondidos), plugins, mundos, template.
 
+## Visualizador (fase 2)
+- **Diagnóstico** no topo: regras sobre o relatório (`profiler-web/diagnose.js`) com gravidade, evidência e solução
+  apontando a configuração certa (dream.yml, Paper, spigot.yml, flags da JVM). Cobre ticks, picos, GC, heap, flags,
+  CPU, distâncias, plugins pesados e pontos quentes conhecidos (hoppers, pathfinding, redstone, luz, geração...).
+- **Flame graph** em canvas: zoom por clique, busca, visão de cima para baixo e de baixo para cima, cores por dono
+  (Minecraft, Paper, DreamServer, Java, cada plugin em tom quente).
+- **Tempo por plugin e componente:** cada amostra vai para o plugin mais fundo na pilha; sem plugin, para o dono do
+  código (biblioteca como fastutil conta para quem a chamou).
+- **Picos de lag:** cada tick acima de 50 ms abre uma página com os ticks em volta, GC por perto, entidades/heap no
+  momento, o caminho dominante da thread principal e um flame graph só das amostras daquele tick (o servidor guarda
+  as amostras dos 300 maiores picos).
+- **Comparar** dois relatórios (marque dois na lista): métricas com diferença em %, plugins e métodos que mudaram.
+- Exportar JSON, links diretos para cada seção (`#/r/<id>/cpu`), layout para celular, tema claro/escuro.
+- CPU: em máquinas com os contadores de desempenho do Windows quebrados (Java devolve -1), a CPU do processo é
+  calculada pelo tempo de CPU; a da máquina aparece como indisponível.
+
 ## Custo medido
 2000 mobs + 50 cadeias de hoppers, MSPT médio de 1 min, alternando duas vezes:
 desligado 12,2 / 12,6 ms, gravando 13,0 / 12,8 ms (**≈ +4%** enquanto grava; **0** quando não grava).

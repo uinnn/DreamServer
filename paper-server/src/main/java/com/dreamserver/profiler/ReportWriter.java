@@ -51,6 +51,7 @@ final class ReportWriter {
                 trees(w, s);
                 allocations(w, s);
                 locks(w, s);
+                spikeTraces(w, s);
             }
             w.endObject();
         }
@@ -217,6 +218,25 @@ final class ReportWriter {
         list.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
         w.name(name).beginArray();
         for (int i = 0; i < Math.min(limit, list.size()); i++) w.beginArray().value(list.get(i).getKey()).value(list.get(i).getValue()).endArray();
+        w.endArray();
+    }
+
+    private static void spikeTraces(final JsonWriter w, final ProfilerSession s) throws IOException {
+        w.name("spikeTraces").beginArray();
+        for (final ProfilerSession.SpikeTrace trace : s.spikeTraces) {
+            w.beginObject();
+            w.name("tick").value(trace.tick);
+            w.name("offsetMs").value(trace.offsetMs);
+            w.name("micros").value(trace.micros);
+            w.name("samples").value(trace.tree.samples);
+            final int[][] nodes = trace.tree.export();
+            for (int k = 0; k < 4; k++) {
+                w.name(new String[] {"frame", "parent", "total", "self"}[k]).beginArray();
+                for (final int v : nodes[k]) w.value(v);
+                w.endArray();
+            }
+            w.endObject();
+        }
         w.endArray();
     }
 
