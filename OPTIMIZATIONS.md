@@ -10,7 +10,7 @@ Medições com `benchmark/` (seed fixa, 2000 mobs, sem jogadores). "Paralelo" = 
 | 13 | Boxing / alocação em hot paths | ✅ feito | `PathType.values()` era 3,5% da alocação |
 | 16 | Objetos temporários | ✅ parcial | scratch set reutilizado, `addAll` vazio, iteradores de fluido (~4,4% da alocação). `AABB`/`Vec3` são imutáveis e não podem ir para pool com segurança |
 | 14 | Deduplicar strings | ✅ feito | `-XX:+UseStringDeduplication` nos scripts: −6 MB de `byte[]` |
-| 12 | Flush consolidation | ⏭️ já no Paper | `FlushConsolidationHandler` |
+| 12 | Flush consolidation | ✅ feito, **desligado por padrão** | o Paper só junta durante leituras e durante o tick dos mundos; ver "Rede" |
 | 11 | Compressão nativa | ⏭️ já no Paper | libdeflate + cipher do Velocity |
 | 5 | Inactive tick agressivo | ⏭️ já no Paper | entity activation range + throttle de goal selector inativo |
 | 2 | Throttle de sensores/goals | ✅ via DAB | |
@@ -47,6 +47,27 @@ placas, banners, cabeças, baús), mas **não tica, não é container, não abre
 - Limitação: quebrar um bloco decorativo dropa o item normal (a marca não volta no item).
 
 Benchmark (400 cadeias de hoppers, sequencial): MSPT **5,88 → 1,47 ms (−75%)**, pico 25 → 3 ms.
+
+## Rede
+Opções `network.*`, todas desligadas por padrão. Medido com `benchmark/netbench.py`: 60 jogadores andando juntos entre 150 mobs,
+Windows, opção ligada e desligada no mesmo servidor (duas amostras de cada).
+
+| Opção | O que faz | CPU das threads de rede | Alocação |
+|---|---|---|---|
+| `send-together` | uma escrita no socket em vez de uma por pacote, fora do tick dos mundos | −45% com a barra de localização; sem ela −17%, dentro do ruído | ≈ |
+| `join-packets` | os pacotes de um envio dividem um buffer | −35% | −79% |
+| `compress-once` | o mesmo chat/scoreboard/tab é comprimido uma vez para todos | −18% (só chat, 20 mensagens/s) | ≈ |
+| **as três juntas** | | **−64%** (com a barra), **−50%** (sem a barra, com chat) | **−71% a −79%** |
+
+- Proteções: `slow.wait-over-kb` (chunks esperam quem não acompanha), `slow.drop-over-mb` (desconecta quem acumula demais),
+  `per-address.open` e `per-address.per-minute` (conexões por IP, contando pings; não valem para a própria máquina nem atrás de proxy).
+- Não feito: guardar o pacote já codificado. Codificar é ~13% da CPU de rede, quase tudo em pacotes pequenos, e plugins que mudam
+  pacotes no lugar veriam o resultado de outro jogador.
+- Não feito: menos cópias na leitura. O que chega dos jogadores é cerca de 1% dos pacotes.
+- **Barra de localização**: `locator-bar.every-ticks: 1` atualiza uma vez por tick, com a posição final, em vez de a cada movimento
+  (o jogo volta e refaz cada movimento ao validar, e enviava a ida e a volta). 80 jogadores juntos: thread principal **−60%**,
+  rede **−57%**, KB/s −36%; com `send-together` e `join-packets` já ligados, thread principal −59%, rede −33%. Valores maiores economizam mais,
+  com a barra menos suave. Quem não usa a barra pode desligar com `gamerule locator_bar false`.
 
 ## Templates de servidor
 Detalhes em [TEMPLATES.md](TEMPLATES.md). ~90 chaves próprias + pontes para qualquer gamerule e qualquer opção do Paper.

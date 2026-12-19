@@ -34,3 +34,19 @@ Useful options: `--entities 2000`, `--radius 128`, `--warmup 60`, `--duration 12
 - For live profiling of a running server use the bundled spark: `/spark profiler`.
 - **Alternate the order** for sequential runs (A, B, B, A): on this machine the second of two back-to-back runs is
   consistently ~10% slower (thermal/boost), which once made `prison` look slower than `survival` when it was not.
+
+## Network benchmark
+
+`netbench.py` logs in fake players (`NetBots.java`), who walk in circles in one place among mobs, and reports CPU time and
+allocation of the network and server threads, packets, socket reads and how fast the network thread answers a ping.
+
+```
+python benchmark/netbench.py --bots 60 --label now
+python benchmark/netbench.py --bots 60 --ab network.send-together=true --label together   # off, on, on, off in one server
+python benchmark/netbench.py --bots 60 --still --mobs 0 --talk 20 --ab network.compress-once=true --label chat
+python benchmark/netbench.py --bots 100 --jfr net.jfr                                     # with a flight recording
+```
+
+- It runs the last full build plus the changed files (see `tools/dev.py`), with a throwaway world.
+- One at a time: two at once disturb each other by more than 50%. Compare the samples, not only the average.
+- The bots never compress or encrypt and do not decode most packets; check real clients by hand.

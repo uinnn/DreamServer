@@ -1,6 +1,8 @@
 package com.dreamserver.command;
 
 import com.dreamserver.network.ChunkPacketCache;
+import com.dreamserver.network.AddressLimits;
+import com.dreamserver.network.Bandwidth;
 import com.dreamserver.network.CompressionCache;
 import com.dreamserver.network.PacketFilter;
 import com.dreamserver.template.GlobalSettings;
@@ -76,6 +78,19 @@ final class NetworkSubcommand {
             .stat("Particles", (s.networkParticlesPerTick <= 0 ? "all sent" : s.networkParticlesPerTick + " per tick") + cut(left[0]))
             .stat("Sounds", (s.networkSoundsPerTick <= 0 ? "no limit" : s.networkSoundsPerTick + " per tick") + (s.networkSkipSameSounds ? ", no repeats" : "") + cut(left[1]))
             .stat("Same score and tab", (s.networkSkipUnchanged ? "skipped" : "sent again") + cut(left[2]));
+        final long[] small = CompressionCache.smallStats(), slow = Bandwidth.slowStats();
+        card.section("Sending")
+            .statRaw("Written together", Card.bool(s.networkSendTogether))
+            .statRaw("Packets share a buffer", Card.bool(s.networkJoinPackets))
+            .statRaw("Same text compressed once", Card.bool(s.networkCompressOnce));
+        card.stat("Locator bar", s.networkLocatorTicks <= 0 ? "every movement" : s.networkLocatorTicks == 1 ? "once per tick" : "every " + s.networkLocatorTicks + " ticks");
+        if (s.networkCompressOnce) card.stat("Small packets compressed", share(small[0], small[1]));
+        card.section("Protection")
+            .stat("Slow connections", s.networkSlowWaitKb <= 0 ? "chunks do not wait" : "chunks wait over " + s.networkSlowWaitKb + " KB" + (slow[0] == 0 ? "" : " (" + slow[0] + " ticks waited)"))
+            .stat("Dropped when behind", s.networkSlowKickMb <= 0 ? "never" : "over " + s.networkSlowKickMb + " MB" + (slow[1] == 0 ? "" : " (" + slow[1] + " dropped)"))
+            .stat("Open per address", s.networkAddressOpen <= 0 ? "no limit" : s.networkAddressOpen)
+            .stat("New per address", s.networkAddressPerMinute <= 0 ? "no limit" : s.networkAddressPerMinute + " per minute")
+            .stat("Refused", AddressLimits.refused());
         card.controls("/dream network bench", "Compare levels on real chunks", "/dream network bench")
             .send(sender);
     }

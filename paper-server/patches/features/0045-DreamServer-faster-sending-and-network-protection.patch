@@ -1,0 +1,122 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Fri, 18 Dec 2026 21:25:09 -0400
+Subject: [PATCH] DreamServer faster sending and network protection
+
+
+diff --git a/net/minecraft/network/CompressionEncoder.java b/net/minecraft/network/CompressionEncoder.java
+index 2c30173c30efead32022c2f1b3a293c843e6c4f5..610b383c590ac02b2f7cffa2cadabde16aa07115 100644
+--- a/net/minecraft/network/CompressionEncoder.java
++++ b/net/minecraft/network/CompressionEncoder.java
+@@ -61,7 +61,7 @@ public class CompressionEncoder extends MessageToByteEncoder<ByteBuf> {
+             final long dreamKey = com.dreamserver.network.CompressionCache.key(uncompressed);
+             final int dreamStart = out.writerIndex();
+             if (dreamKey != 0 && com.dreamserver.network.CompressionCache.write(dreamKey, uncompressed, out)) return;
+-            final byte[] dreamRaw = dreamKey == 0 ? null : io.netty.buffer.ByteBufUtil.getBytes(uncompressed);
++            final byte[] dreamRaw = com.dreamserver.network.CompressionCache.raw(dreamKey, uncompressed);
+             // DreamServer end
+             final ByteBuf compatibleIn = com.velocitypowered.natives.util.MoreByteBufUtils.ensureCompatible(ctx.alloc(), this.compressor, uncompressed);
+             try {
+diff --git a/net/minecraft/network/Connection.java b/net/minecraft/network/Connection.java
+index 7d96587cf80c8abd8c21f6e56d258ca88edc1a63..3e277d1244a39aae435fde2a9dca3995646067fd 100644
+--- a/net/minecraft/network/Connection.java
++++ b/net/minecraft/network/Connection.java
+@@ -463,10 +463,13 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
+         if (this.channel.eventLoop().inEventLoop()) {
+             this.doSendPacket(packet, listener, flush);
+         } else {
+-            this.channel.eventLoop().execute(() -> this.doSendPacket(packet, listener, flush));
++            final boolean dreamFlush = flush && (listener != null || !com.dreamserver.network.SendTogether.hold(this)); // DreamServer - network.send-together
++            this.channel.eventLoop().execute(() -> this.doSendPacket(packet, listener, dreamFlush)); // DreamServer - network.send-together
+         }
+     }
+ 
++    public boolean dreamWaiting; // DreamServer - network.send-together: only used by the server thread
++
+     public com.dreamserver.network.@Nullable PacketFilter dreamFilter; // DreamServer - only used by the network thread
+ 
+     private void doSendPacket(final Packet<?> packet, final @Nullable ChannelFutureListener listener, final boolean flush) {
+diff --git a/net/minecraft/network/Varint21LengthFieldPrepender.java b/net/minecraft/network/Varint21LengthFieldPrepender.java
+index ce383bbade3a28113c3b3d1d9ea65f09f055f058..cfaa15d167caa7b81fe2d7fd532802e56158a8cb 100644
+--- a/net/minecraft/network/Varint21LengthFieldPrepender.java
++++ b/net/minecraft/network/Varint21LengthFieldPrepender.java
+@@ -2,13 +2,38 @@ package net.minecraft.network;
+ 
+ import io.netty.buffer.ByteBuf;
+ import io.netty.channel.ChannelHandlerContext;
+-import io.netty.channel.ChannelHandler.Sharable;
+ import io.netty.handler.codec.EncoderException;
+ import io.netty.handler.codec.MessageToByteEncoder;
+ 
+-@Sharable
++// DreamServer - network.join-packets: not @Sharable any more, there is already one per connection
+ public class Varint21LengthFieldPrepender extends MessageToByteEncoder<ByteBuf> {
+     public static final int MAX_VARINT21_BYTES = 3;
++    // DreamServer start - network.join-packets
++    private final com.dreamserver.network.JoinedFrames joined = new com.dreamserver.network.JoinedFrames();
++
++    @Override
++    public void write(final ChannelHandlerContext ctx, final Object msg, final io.netty.channel.ChannelPromise promise) throws Exception {
++        if (!this.joined.add(ctx, msg, promise)) super.write(ctx, msg, promise);
++    }
++
++    @Override
++    public void flush(final ChannelHandlerContext ctx) {
++        this.joined.write(ctx);
++        ctx.flush();
++    }
++
++    @Override
++    public void close(final ChannelHandlerContext ctx, final io.netty.channel.ChannelPromise promise) {
++        this.joined.discard();
++        ctx.close(promise);
++    }
++
++    @Override
++    public void handlerRemoved(final ChannelHandlerContext ctx) {
++        if (ctx.channel().isActive()) this.joined.write(ctx);
++        else this.joined.discard();
++    }
++    // DreamServer end - network.join-packets
+ 
+     @Override
+     protected void encode(final ChannelHandlerContext ctx, final ByteBuf msg, final ByteBuf out) {
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index 7b3906e0ee1cfe1889687f1c7b8a9ad6b29c8874..8a309e208f4b58b96e8e8a2b94f7f20d878838f6 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -1499,6 +1499,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+     @Override
+     protected boolean pollTask() {
+         boolean mayHaveMoreTasks = this.packetProcessor.executeSinglePacket() | this.pollTaskInternal(); // Paper - improve tick loop - process packets while waiting inbetween ticks
++        com.dreamserver.network.SendTogether.betweenTicks(!mayHaveMoreTasks); // DreamServer - network.send-together
+         this.mayHaveDelayedTasks = mayHaveMoreTasks;
+         return mayHaveMoreTasks;
+     }
+@@ -1673,7 +1674,9 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+         this.tickFrame.start();
+         // Paper - improve tick loop - moved into runAllTasksAtTickStart
+         this.runAllTasksAtTickStart(); // Paper - improve tick loop
++        com.dreamserver.network.SendTogether.flush(); // DreamServer - network.send-together
+         this.tickServer(sprinting ? () -> false : this::haveTime);
++        com.dreamserver.network.SendTogether.flush(); // DreamServer - network.send-together
+         // Paper start - rewrite chunk system
+         final Throwable crash = this.chunkSystemCrash;
+         if (crash != null) {
+diff --git a/net/minecraft/server/network/ServerConnectionListener.java b/net/minecraft/server/network/ServerConnectionListener.java
+index 4334279a9323c544b245eddca4e50507d937a212..5d2beaf343b379e20e82947821d52a244fc25414 100644
+--- a/net/minecraft/server/network/ServerConnectionListener.java
++++ b/net/minecraft/server/network/ServerConnectionListener.java
+@@ -84,6 +84,12 @@ public class ServerConnectionListener {
+                             new ChannelInitializer<Channel>() {
+                                 @Override
+                                 protected void initChannel(final Channel channel) {
++                                    // DreamServer start - network.per-address
++                                    if (!com.dreamserver.network.AddressLimits.accept(channel)) {
++                                        channel.close();
++                                        return;
++                                    }
++                                    // DreamServer end - network.per-address
+                                     try {
+                                         channel.config().setOption(ChannelOption.TCP_NODELAY, true);
+                                     } catch (ChannelException var5) {

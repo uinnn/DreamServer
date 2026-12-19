@@ -58,6 +58,22 @@ public final class GlobalSettings {
     public boolean networkSkipSameSounds = false;
     @Setting(value = "network.skip-unchanged", description = "Do not send scoreboard, team and tab updates that repeat what the player already sees")
     public boolean networkSkipUnchanged = false;
+    @Setting(value = "network.send-together", description = "Write what was sent to a player in one go as soon as the server thread is free, instead of one write per packet")
+    public boolean networkSendTogether = false;
+    @Setting(value = "network.compress-once", description = "Chat, scoreboard, tab list and other packets that go to many players are compressed only once")
+    public boolean networkCompressOnce = false;
+    @Setting(value = "network.join-packets", description = "Packets sent together share one buffer instead of one each; works best with network.send-together")
+    public boolean networkJoinPackets = false;
+    @Setting(value = "network.locator-bar.every-ticks", description = "Update the locator bar at most once in this many ticks, with the last position, instead of on every movement (0 = every movement; 1 looks the same)")
+    public int networkLocatorTicks = 0;
+    @Setting(value = "network.slow.wait-over-kb", description = "Chunks wait while a player still has this many KB to receive (0 = off; 1024 is a good start)")
+    public int networkSlowWaitKb = 0;
+    @Setting(value = "network.slow.drop-over-mb", description = "Disconnect a player with this many MB still to receive, they would fill the memory (0 = off; 32 is a good start)")
+    public int networkSlowKickMb = 0;
+    @Setting(value = "network.per-address.open", description = "Connections one address may have open (0 = no limit). Not used for this machine or behind a proxy")
+    public int networkAddressOpen = 0;
+    @Setting(value = "network.per-address.per-minute", description = "Connections one address may open per minute, counting pings of the server list (0 = no limit). Not used for this machine or behind a proxy")
+    public int networkAddressPerMinute = 0;
 
     // --- Storage (region files) ---
     @Setting(value = "storage.fast-deflate", description = "Region 'deflate' uses reused zlib contexts and libdeflate (Linux/macOS); same file format", restart = true)
