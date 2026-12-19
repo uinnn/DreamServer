@@ -40,6 +40,17 @@ Medido com servidores reais, um de cada vez, na ordem antigo, novo, novo, antigo
 | **Camas e locais de trabalho** (aldeões, portais, abelhas): a fila de seções usa um bitset só da área da busca, em vez de tabela hash | só a busca, nada por perto, raio 48 | 70–73 µs | **29 µs (−60%)** |
 | | só a busca, raio 128 | 763 µs | **325 µs (−57%)** |
 
+| **TNT:** exposição sem `fma` por software, e calculada uma vez para TNTs no mesmo ponto | 400 TNTs empilhadas a cada 3 s, processador sem FMA | 766–1323 ms | **10–11 ms (−99%)** |
+| **Hoppers:** uma checagem "há entidade por perto?" no lugar de duas buscas | 8192 hoppers vazios sem nada em cima | 7,7–7,9 ms | **5,4–5,6 ms (−29%)** |
+
+- TNT: quase todo o custo era o `Math.fma`, que o Java calcula com `BigDecimal` em processadores sem essa instrução (Intel anterior a
+  2013, como o Xeon E5 v2, ou máquina virtual que a esconde). Nos outros o ganho é só o das TNTs empilhadas, não medido aqui.
+  Conferido em servidor: 316 mil exposições iguais às de antes.
+- Hoppers: vale para os que não têm nenhuma entidade na mesma seção de 16 blocos; com entidade por perto o caminho é o de antes.
+  Conferido em servidor: 900 mil buscas puladas, nenhuma acharia algo.
+- **Não feito, hopper que dorme até algo mudar:** um aviso perdido (plugin que mexe no inventário, bloco trocado sem física) trava a farm.
+- **Não feito, SIMD no terreno:** o ruído é ~8% da geração, em trechos de ~6 amostras, curtos demais para vetorizar. Trocar os `ThreadLocal`
+  dele também não mudou nada. O que pesa são as regras de superfície (35%) e o aquífero (9%).
 - A busca por camas e trabalho era ~10% do tick com 500 aldeões sem nada por perto e caiu para ~6% (perfil). No tick inteiro a
   diferença ficou dentro do ruído da máquina (37–48 ms nos dois lados). Teste da ordem de visita: `SectionWalkTest`.
 - Medidos e **não feitos** por pesarem pouco: caches do pathfinding (a busca de caminho foi 0,7% do tick com 300 mobs perseguindo

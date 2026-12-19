@@ -1,0 +1,152 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Sat, 19 Dec 2026 14:18:11 -0400
+Subject: [PATCH] DreamServer faster TNT and idle hoppers
+
+
+diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
+index 5b7ed8e5067683143c99473a126e17baa531903c..20e5f55b3f94ef0352e7db74797fe83d7136c0dc 100644
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
+@@ -398,6 +398,18 @@ public final class ChunkEntitySlices {
+         }
+     }
+ 
++    // DreamServer start - one look instead of one search for each kind of entity
++    public boolean dreamMayHaveEntities(final AABB box) {
++        if (this.allEntities.count == 0) return false;
++        final int min = Mth.clamp(Mth.floor(box.minY - 4.0) >> 4, this.minSection, this.maxSection); // same as the searches
++        final int max = Mth.clamp(Mth.floor(box.maxY) >> 4, this.minSection, this.maxSection);
++        for (int section = min; section <= max; ++section) {
++            if (this.allEntities.entitiesBySection[section - this.minSection] != null) return true;
++        }
++        return false;
++    }
++    // DreamServer end - one look instead of one search for each kind of entity
++
+     private static final class BasicEntityList<E extends Entity> {
+ 
+         private static final Entity[] EMPTY = new Entity[0];
+diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
+index 99b5026d8dfa9668caf15e9ae27619d9d433b441..8a34d8f0b3c265058eaf6c689dddef7b242537e1 100644
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
+@@ -726,6 +726,31 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
+         }
+     }
+ 
++    // DreamServer start - one look instead of one search for each kind of entity
++    /** False when a search for entities in the box would find nothing, whatever their kind. */
++    public boolean dreamMayHaveEntities(final AABB box) {
++        final int minChunkX = (Mth.floor(box.minX) - 2) >> 4;
++        final int minChunkZ = (Mth.floor(box.minZ) - 2) >> 4;
++        final int maxChunkX = (Mth.floor(box.maxX) + 2) >> 4;
++        final int maxChunkZ = (Mth.floor(box.maxZ) + 2) >> 4;
++        ChunkSlicesRegion region = null;
++        int regionX = 0, regionZ = 0;
++        for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; ++chunkZ) {
++            for (int chunkX = minChunkX; chunkX <= maxChunkX; ++chunkX) {
++                if (region == null || chunkX >> REGION_SHIFT != regionX || chunkZ >> REGION_SHIFT != regionZ) {
++                    regionX = chunkX >> REGION_SHIFT;
++                    regionZ = chunkZ >> REGION_SHIFT;
++                    region = this.getRegion(regionX, regionZ);
++                    if (region == null) continue;
++                }
++                final ChunkEntitySlices chunk = region.get((chunkX & REGION_MASK) | ((chunkZ & REGION_MASK) << REGION_SHIFT));
++                if (chunk != null && chunk.dreamMayHaveEntities(box)) return true;
++            }
++        }
++        return false;
++    }
++    // DreamServer end - one look instead of one search for each kind of entity
++
+     //////// Limited ////////
+ 
+     public void getEntities(final Entity except, final AABB box, final List<Entity> into, final Predicate<? super Entity> predicate,
+diff --git a/net/minecraft/world/level/ServerExplosion.java b/net/minecraft/world/level/ServerExplosion.java
+index 167f47b7b1462b9e472685fa7a986e0bd27f9c61..c024a68db951ef4694c04c06598996d0d2f7f9c7 100644
+--- a/net/minecraft/world/level/ServerExplosion.java
++++ b/net/minecraft/world/level/ServerExplosion.java
+@@ -249,6 +249,13 @@ public class ServerExplosion implements Explosion {
+         }
+     }
+ 
++    // DreamServer start - fma is a BigDecimal on processors without it; TNT in the same place is equally exposed
++    private static final boolean DREAM_FMA = ca.spottedleaf.moonrise.common.util.FMA.isFMASupported();
++    private @Nullable AABB dreamLastBox;
++    private double dreamLastFall;
++    private float dreamLastSeen;
++    // DreamServer end
++
+     private float getSeenFraction(final Vec3 source, final Entity target,
+                                    final ca.spottedleaf.moonrise.patches.collisions.ExplosionBlockCache[] blockCache,
+                                    final BlockPos.MutableBlockPos blockPos) {
+@@ -275,16 +282,16 @@ public class ServerExplosion implements Explosion {
+         int missedRays = 0;
+ 
+         for (double dx = 0.0; dx <= 1.0; dx += incX) {
+-            final double fromX = Math.fma(dx, diffX, offX);
++            final double fromX = DREAM_FMA ? Math.fma(dx, diffX, offX) : dx * diffX + offX; // DreamServer - fma is a BigDecimal on processors without it
+             for (double dy = 0.0; dy <= 1.0; dy += incY) {
+-                final double fromY = Math.fma(dy, diffY, offY);
++                final double fromY = DREAM_FMA ? Math.fma(dy, diffY, offY) : dy * diffY + offY; // DreamServer - fma is a BigDecimal on processors without it
+                 for (double dz = 0.0; dz <= 1.0; dz += incZ) {
+                     ++totalRays;
+ 
+                     final Vec3 from = new Vec3(
+                             fromX,
+                             fromY,
+-                            Math.fma(dz, diffZ, offZ)
++                            DREAM_FMA ? Math.fma(dz, diffZ, offZ) : dz * diffZ + offZ // DreamServer - fma is a BigDecimal on processors without it
+                     );
+ 
+                     if (!this.clipsAnything(from, source, context, blockCache, blockPos)) {
+@@ -744,7 +751,20 @@ public class ServerExplosion implements Explosion {
+     }
+ 
+     // Paper start - Optimize explosions
++    // DreamServer start - TNT in the same place is equally exposed
+     private float getBlockDensity(Vec3 center, Entity entity) {
++        if (!(entity instanceof PrimedTnt)) return this.dreamBlockDensity(center, entity);
++        final AABB box = entity.getBoundingBox();
++        if (!box.equals(this.dreamLastBox) || this.dreamLastFall != entity.fallDistance) { // powder snow looks at how far it fell
++            this.dreamLastSeen = this.dreamBlockDensity(center, entity);
++            this.dreamLastBox = box;
++            this.dreamLastFall = entity.fallDistance;
++        }
++        return this.dreamLastSeen;
++    }
++
++    private float dreamBlockDensity(Vec3 center, Entity entity) {
++        // DreamServer end - TNT in the same place is equally exposed
+         if (!this.level.paperConfig().environment.optimizeExplosions) {
+             return this.getSeenFraction(center, entity, this.directMappedBlockCache, this.mutablePos); // Paper - collision optimisations
+         }
+diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+index 03da07cb17f7059401c6174fa807fe90d800222b..9b46f42d5f796159b6d647df31efea31e8c77c2c 100644
+--- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+@@ -502,7 +502,13 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+     public static boolean suckInItems(final Level level, final Hopper hopper) {
+         BlockPos blockPos = BlockPos.containing(hopper.getLevelX(), hopper.getLevelY() + 1.0, hopper.getLevelZ());
+         BlockState blockState = level.getBlockState(blockPos);
+-        Container container = getSourceContainer(level, hopper, blockPos, blockState);
++        // DreamServer start - one look for entities instead of one search for containers and another for items
++        final double dreamX = hopper.getLevelX(), dreamY = hopper.getLevelY(), dreamZ = hopper.getLevelZ();
++        final boolean dreamEntities = org.bukkit.event.inventory.HopperInventorySearchEvent.getHandlerList().getRegisteredListeners().length != 0
++            || !hopper.isGridAligned() // a minecart
++            || level.moonrise$getEntityLookup().dreamMayHaveEntities(new AABB(dreamX - 0.5, dreamY - 0.5, dreamZ - 0.5, dreamX + 0.5, dreamY + 1.5, dreamZ + 0.5));
++        Container container = dreamEntities ? getSourceContainer(level, hopper, blockPos, blockState) : getBlockContainer(level, blockPos, blockState);
++        // DreamServer end - one look for entities
+         if (container != null) {
+             Direction direction = Direction.DOWN;
+             skipPullModeEventFire = skipHopperEvents; // Paper - Perf: Optimize Hoppers
+@@ -520,7 +526,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+             boolean isBlocked = hopper.isGridAligned()
+                 && blockState.isCollisionShapeFullBlock(level, blockPos)
+                 && !blockState.is(BlockTags.DOES_NOT_BLOCK_HOPPERS);
+-            if (!isBlocked) {
++            if (dreamEntities && !isBlocked) { // DreamServer - one look for entities
+                 for (ItemEntity entity : getItemsAtAndAbove(level, hopper)) {
+                     if (addItem(hopper, entity)) {
+                         return true;
