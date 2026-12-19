@@ -113,6 +113,65 @@ deles mudar o mesmo placar que outro plugin controla pela API, deixe desligado.
 
 `/dream network` mostra quanto foi cortado de cada tipo.
 
+## Envio agrupado
+```yaml
+overrides:
+  network:
+    send-together: true   # padrão false
+    join-packets: true    # padrão false
+    compress-once: true   # padrão false
+```
+- `send-together`: fora do tick dos mundos, cada pacote era uma escrita no socket. Agora a escrita sai uma vez só, assim que a thread
+  principal fica livre. Os pacotes são preparados na hora e na mesma ordem.
+- `join-packets`: os pacotes de um mesmo envio dividem um buffer em vez de ter um cada. Os bytes são os mesmos.
+- `compress-once`: pacotes menores que 4 KB e iguais (chat, placar, tab) são comprimidos uma vez e reaproveitados para os outros
+  jogadores. O conteúdo inteiro é comparado, então vale também para o que o ViaVersion traduz.
+
+Medido com 60 bots no mesmo lugar, no Windows, com as três juntas: CPU das threads de rede −50% a −64%, alocação −71% a −79%, com
+praticamente os mesmos pacotes. Cada uma sozinha está em [OPTIMIZATIONS.md](OPTIMIZATIONS.md).
+
+## Barra de localização
+```yaml
+overrides:
+  network:
+    locator-bar:
+      every-ticks: 1   # padrão 0 (a cada movimento)
+```
+O jogo avisa todos os jogadores a cada movimento de cada um e, ao validar um passo, volta o jogador e o move de novo: a ida e a
+volta também eram enviadas. Com `1`, cada par de jogadores é atualizado uma vez por tick, com a posição final. Valores maiores
+economizam mais, com a barra menos suave. Quem não usa a barra pode desligar com `gamerule locator_bar false`.
+
+Medido com 80 bots no mesmo lugar: thread principal −60%, threads de rede −57%, KB/s −36%.
+
+## Conexões lentas
+```yaml
+overrides:
+  network:
+    slow:
+      wait-over-kb: 1024   # padrão 0 (desligado)
+      drop-over-mb: 32     # padrão 0 (desligado)
+```
+O que um jogador ainda não recebeu fica na memória do servidor. Acima de `wait-over-kb` os chunks dele esperam, e só os chunks. Acima
+de `drop-over-mb` ele é desconectado.
+
+Conferido com bots que pararam de receber: os chunks esperaram e, com limite de 1 MB, os dois foram desconectados.
+
+## Limite de conexões por endereço
+```yaml
+overrides:
+  network:
+    per-address:
+      open: 10         # padrão 0 (sem limite): abertas ao mesmo tempo
+      per-minute: 60   # padrão 0 (sem limite): novas por minuto
+```
+Conta toda conexão, inclusive pings da lista de servidores e quem nunca faz login, antes de gastar qualquer coisa com ela. No IPv6
+conta o bloco /64. Não vale para a própria máquina nem com proxy configurado (Velocity, BungeeCord ou proxy protocol), porque aí todos
+chegam com o endereço do proxy. Deixe folga: várias pessoas da mesma casa ou escola dividem um endereço.
+
+## Medir
+`benchmark/netbench.py` conecta jogadores falsos e mede CPU, alocação e latência; com `--ab` liga e desliga uma opção no mesmo servidor
+(ver [benchmark/README.md](benchmark/README.md)).
+
 ## Por que os chunks não são montados em outra thread
 Montar um chunk custa cerca de 0,03 ms depois de aquecido. Era 0,04 ms: os números de 8 bytes agora são copiados de uma vez, com
 os mesmos bytes, sempre. Para usar outra thread seria preciso copiar os blocos antes, o que custa quase o mesmo. O que pesa de

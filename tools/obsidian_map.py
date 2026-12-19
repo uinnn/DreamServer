@@ -28,7 +28,7 @@ SYSTEMS = {
     "Armazenamento": ("Como os mundos são gravados no disco: compressão rápida, zstd com dicionários, o contêiner `.dreg` "
         "sem setores, camada fria, poda de chunks e o formato Lucid.", "STORAGE", [36], ["storage."]),
     "Rede": ("O que é enviado aos jogadores: compressão, mobs distantes, ordem dos chunks, chunks compartilhados, "
-        "limite de banda e filtro de pacotes.", "NETWORK", [37, 38, 39], ["network."]),
+        "limite de banda, filtro de pacotes, envio agrupado, barra de localização e proteção contra conexões lentas e em excesso.", "NETWORK", [37, 38, 39, 45, 46], ["network."]),
     "Profiler": ("Mede o servidor por dentro: CPU, ticks, memória, rede, eventos e plugins, com página ao vivo, histórico "
         "e caixa-preta de lag.", "PROFILER", [], ["profiler."]),
     "Dados em blocos": ("Dados de plugins guardados em qualquer bloco, que acompanham o bloco.", "API", [43],
