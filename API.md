@@ -139,3 +139,84 @@ class Generators(private val plugin: JavaPlugin) : Listener {
 - Um chunk sem dados não gasta nada. Medido no servidor de teste: 1,5 µs para ler um bloco, e 55 ms para encontrar 50 mil blocos.
 - É salvo dentro dos dados do chunk, do jeito que o Paper já usa. O mundo continua abrindo no Paper, que só não usa os dados.
 - A limpeza `storage.prune-virgin` não apaga chunks em que um plugin guardou algo.
+
+# Eventos
+
+Ficam em `com.dreamserver.api.event` e são ouvidos como qualquer evento do Bukkit. **(c)** = pode ser cancelado.
+```kotlin
+@EventHandler
+fun kill(e: PlayerKillPlayerEvent) {
+    e.player.sendMessage(Component.text("Você matou ${e.victim.name} a ${e.distance.toInt()} blocos"))
+    e.assists.forEach { (helper, damage) -> helper.sendMessage(Component.text("Assistência: ${damage.toInt()} de dano")) }
+}
+
+@EventHandler
+fun chest(e: ContainerChangeEvent) = e.taken.forEach { logger.info("${e.player.name} tirou ${it.amount}x ${it.type} em ${e.inventory.location}") }
+
+@EventHandler
+fun blocks(e: BlocksChangedEvent) = e.changes
+    .filter { it.cause == BlockChange.Cause.EXPLOSION }
+    .forEach { logger.info("${it.from.material} destruído em ${it.block.location} por ${it.actor?.name}") }
+```
+
+## Jogador
+| Evento | Quando |
+|---|---|
+| `PlayerMoveBlockEvent` (c) | anda, voa ou cavalga para outro bloco; não em teleportes |
+| `PlayerChunkChangeEvent` | está em outro chunk, também por teleporte |
+| `PlayerBiomeChangeEvent` | está em outro bioma |
+| `PlayerFirstJoinEvent` | entrou pela primeira vez |
+| `PlayerLookAtEvent` | passou a olhar para outro bloco ou entidade ao alcance |
+| `PlayerStartUsingItemEvent` (c) | começou a comer, beber, mirar ou defender |
+| `PlayerConnectionQualityEvent` | o ping mudou de faixa: `GOOD`, `FAIR` (acima de uns 120 ms), `POOR` (acima de uns 250 ms) |
+
+## Combate
+| Evento | Quando |
+|---|---|
+| `PlayerCombatEnterEvent`, `PlayerCombatLeaveEvent` | entrou em combate com um jogador ou mob, ou saiu (tempo, morte, desconexão). O tempo é `combat.seconds` no `dream.yml`, padrão 10 |
+| `PlayerKillPlayerEvent` | matou outro jogador: arma, distância, dano e quem ajudou nos últimos 15 s |
+| `EntityDamagedEvent` | depois do dano, com a vida final |
+| `EntityHealthChangeEvent` | qualquer mudança de vida, com o motivo |
+| `ShieldBlockEvent` | um escudo segurou o dano, e quanto |
+
+## Itens
+| Evento | Quando |
+|---|---|
+| `PlayerItemGainEvent`, `PlayerItemLoseEvent` | tem mais ou menos de um item do que no tick anterior, com a causa provável. Mudar de lugar no inventário e gastar durabilidade não contam |
+| `ContainerChangeEvent` | fechou um baú depois de pôr ou tirar algo; conta só o que esse jogador fez |
+| `PlayerInventoryFullEvent` | o último espaço vazio foi ocupado |
+| `ArmorSetChangeEvent` | completou, trocou ou desfez um conjunto de armadura |
+| `ItemDestroyedEvent` | um item no chão foi queimado, explodido ou caiu no vazio |
+
+Causas de item: `PICKUP`, `DROP`, `CRAFT`, `TRADE`, `CONTAINER`, `USE`, `BROKEN`, `DEATH`, `CREATIVE`, e `OTHER` para plugins e comandos. Se duas coisas
+acontecem no mesmo tick, vale a última.
+
+## Blocos
+| Evento | Quando |
+|---|---|
+| `BlocksChangedEvent` | **tudo** o que mudou em um mundo no último tick, em uma lista: de, para, causa e quem fez. Resets de área ficam de fora |
+| `BlockBrokenEvent` | um jogador quebrou um bloco, com a ferramenta e os itens que caíram |
+| `BlockDataChangeEvent` (em `api.data`) | um dado de bloco foi salvo ou apagado |
+
+Causas de bloco: `PLAYER`, `EXPLOSION`, `PISTON`, `FLUID`, `FIRE`, `NATURE`, `GRAVITY`, `ENTITY`, `COMMAND`, `PLUGIN`, `OTHER` (redstone e o resto).
+
+## Mobs e mundo
+| Evento | Quando |
+|---|---|
+| `PetDeathEvent`, `PetTeleportEvent` (c) | um animal com dono morreu, ou vai se teleportar até ele |
+| `VillagerReputationChangeEvent` | a opinião de um aldeão sobre um jogador mudou |
+| `MobGoalStartEvent` | um mob começou a fazer outra coisa. Aldeões e piglins quase não usam isso. São muitos por tick |
+| `ProjectileExpiredEvent` | uma flecha ou outro projétil sumiu sem acertar nada |
+| `DayPhaseEvent` | nascer do sol, dia, pôr do sol ou noite, com a fase da lua |
+| `WorldEmptyEvent`, `WorldOccupiedEvent` | saiu o último jogador, ou entrou o primeiro |
+| `InstanceCreateEvent`, `InstanceRemoveEvent` | um mundo em memória foi criado, ou vai ser removido |
+| `AreaResetEvent` (c), `AreaRestoredEvent` | ver [MODELS.md](MODELS.md) |
+
+## Servidor
+| Evento | Quando |
+|---|---|
+| `ServerLagStartEvent`, `ServerLagEndEvent` | em um segundo, os ticks passaram de 50 ms em média, ou voltaram ao normal. A causa é um palpite: `MEMORY`, `SPIKE` (um tick enorme) ou `LOAD` |
+| `CommandExecutedEvent` | depois do comando: quem, texto, se funcionou e quanto demorou. O texto vem inteiro, inclusive senhas de plugins de login |
+
+Um evento que ninguém ouve só custa a pergunta "alguém ouve?". `PlayerLookAtEvent`, `EntityHealthChangeEvent`, `BlocksChangedEvent` e
+`MobGoalStartEvent` são os que mais trabalham quando ouvidos.

@@ -201,7 +201,14 @@ public class CraftBlock implements Block {
             updateFlags |= net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE | net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE;
         }
 
-        return level.setBlock(pos, newState, updateFlags);
+        // DreamServer start - events
+        final var dreamCause = com.dreamserver.event.BlockCause.pushPlugin();
+        try {
+            return level.setBlock(pos, newState, updateFlags);
+        } finally {
+            com.dreamserver.event.BlockCause.pop(dreamCause);
+        }
+        // DreamServer end - events
     }
 
     @Override

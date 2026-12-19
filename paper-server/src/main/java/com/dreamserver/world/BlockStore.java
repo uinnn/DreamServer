@@ -316,6 +316,7 @@ public final class BlockStore {
                 if (!data.has(key.key())) return;
                 data.remove(key.key());
                 touch(this.chunk());
+                this.tell(key.key());
                 return;
             }
             if (this.pos.getY() < this.level.getMinY() || this.pos.getY() > this.level.getMaxY()) throw new IllegalArgumentException("there are no blocks at the height " + this.pos.getY());
@@ -330,6 +331,11 @@ public final class BlockStore {
             }
             data.set(key.key(), key.dataType(), value);
             touch(chunk);
+            this.tell(key.key());
+        }
+
+        private void tell(final @Nullable NamespacedKey key) {
+            if (com.dreamserver.api.data.BlockDataChangeEvent.getHandlerList().getRegisteredListeners().length > 0) new com.dreamserver.api.data.BlockDataChangeEvent(CraftBlock.at(this.level, this.pos), key, this.place).callEvent();
         }
 
         @Override
@@ -353,6 +359,7 @@ public final class BlockStore {
             if (data.isEmpty()) return;
             data.clear();
             touch(this.chunk());
+            this.tell(null);
         }
 
         @Override

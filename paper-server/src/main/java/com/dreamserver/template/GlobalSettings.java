@@ -25,6 +25,10 @@ public final class GlobalSettings {
     @Setting(value = "pregen.pause-with-players", description = "Pre-generation only works while nobody is online")
     public boolean pregenPauseWithPlayers = false;
 
+    // --- Events for plugins (com.dreamserver.api.event) ---
+    @Setting(value = "combat.seconds", description = "How long without a hit until PlayerCombatLeaveEvent")
+    public int combatSeconds = 10;
+
     // --- Areas that go back to a model (/dream model) ---
     @Setting(value = "areas.reset-ms-per-tick", description = "Time per tick for bringing areas back; less is smoother, more is faster")
     public int areasMsPerTick = 8;

@@ -130,6 +130,7 @@ public final class Instances {
         area.z = o.z();
         final Instance instance = new Instance(name, modelName, world, key, area, chunks, (System.nanoTime() - start) / 1e6);
         ALL.put(name, instance);
+        new com.dreamserver.api.event.InstanceCreateEvent(world, name, modelName).callEvent();
         return instance;
     }
 
@@ -139,6 +140,7 @@ public final class Instances {
         if (instance == null) return "there is no world called " + name + " made from a model";
         for (final Player player : instance.world.getPlayers()) leave(player);
         if (!instance.world.getPlayers().isEmpty()) return "there are still players inside";
+        new com.dreamserver.api.event.InstanceRemoveEvent(instance.world, name, instance.model).callEvent();
         if (Bukkit.getWorld(instance.world.getUID()) != null && !Bukkit.unloadWorld(instance.world, false)) return "a plugin did not let the world go";
         ALL.remove(name);
         MemoryStorage.close(instance.key);

@@ -1,0 +1,574 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Fri, 18 Dec 2026 20:17:03 -0400
+Subject: [PATCH] DreamServer events for plugins
+
+
+diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
+index 368f4fc4bc37082484d42531399b95a976f2ec12..e17daa42401c5e6f2067de97781924b0f3e0640c 100644
+--- a/net/minecraft/commands/Commands.java
++++ b/net/minecraft/commands/Commands.java
+@@ -354,13 +354,20 @@ public class Commands {
+         // Paper end
+         final long dreamStart = com.dreamserver.profiler.DreamProfiler.commandStart(); // DreamServer - profiler
+         Profiler.get().push(() -> "/" + commandString);
++        // DreamServer start - events
++        final boolean dreamWatched = com.dreamserver.event.Events.commandsWatched();
++        final boolean[] dreamWorked = new boolean[1];
++        final CommandSourceStack dreamSource = dreamWatched ? executionContext.withCallback((success, result) -> dreamWorked[0] |= success, CommandResultCallback::chain) : executionContext;
++        final long dreamBegan = dreamWatched ? System.nanoTime() : 0L;
++        final var dreamCause = com.dreamserver.event.BlockCause.push(com.dreamserver.api.event.BlockChange.Cause.COMMAND, executionContext.getEntity());
++        // DreamServer end - events
+         ContextChain<CommandSourceStack> commandChain = finishParsing(command, executionContext);
+ 
+         try {
+             if (commandChain != null) {
+                 executeCommandInContext(
+                     executionContext,
+-                    ec -> ExecutionContext.queueInitialCommandExecution(ec, commandString, commandChain, executionContext, CommandResultCallback.EMPTY)
++                    ec -> ExecutionContext.queueInitialCommandExecution(ec, commandString, commandChain, dreamSource, CommandResultCallback.EMPTY) // DreamServer - events
+                 );
+             }
+         } catch (Throwable e) { // Paper - always gracefully handle it, no matter how bad:tm:
+@@ -389,6 +396,8 @@ public class Commands {
+         } finally {
+             Profiler.get().pop();
+             com.dreamserver.profiler.DreamProfiler.commandEnd(executionContext, commandString, dreamStart); // DreamServer - profiler
++            com.dreamserver.event.BlockCause.pop(dreamCause); // DreamServer - events
++            if (dreamWatched) com.dreamserver.event.Events.commandDone(executionContext, commandString, dreamWorked[0], dreamBegan); // DreamServer - events
+         }
+     }
+ 
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index de7543caf5303b8dc959d354a032bb6958adb790..7b3906e0ee1cfe1889687f1c7b8a9ad6b29c8874 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -1572,6 +1572,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+     protected void tickServer(final BooleanSupplier haveTime) {
+         org.spigotmc.WatchdogThread.tick(); // Spigot
+         com.dreamserver.network.ChunkPacketCache.tick(this); // DreamServer - share chunk packets between players
++        com.dreamserver.event.Events.tick(this); // DreamServer - events
+         com.dreamserver.world.ChunkJobs.tick(this); // DreamServer - pre-generation and chunk tools, also while the empty server sleeps
+         long nano = Util.getNanos();
+         int emptyTickThreshold = this.pauseWhenEmptySeconds() * 20;
+@@ -1654,6 +1655,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+         // Paper end - Server Tick Events
+         this.server.spark.tickEnd(((double)(endTime - this.currentTickStart) / 1000000D)); // Paper - spark
+         com.dreamserver.profiler.DreamProfiler.tickEnd(this.currentTickStart, endTime); // DreamServer - profiler
++        com.dreamserver.event.Events.tickEnd(this.currentTickStart, endTime); // DreamServer - events
+         profiler.push("tallying");
+         long tickTime = Util.getNanos() - nano;
+         int tickIndex = this.tickCount % 100;
+diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index ca44164edafe1d248f8cc83e9360ec58a2dc6740..f9f70f773060043aaeee55b4805a5ff9ba00b6fd 100644
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -1011,7 +1011,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+                 // do not use a mutable pos, as some random tick implementations store the input without calling immutable()!
+                 final BlockPos pos = new BlockPos((location & 15) | offsetX, ((location >>> (4 + 4)) & 15) | offsetY, ((location >>> 4) & 15) | offsetZ);
+ 
++                final var dreamCause = com.dreamserver.event.BlockCause.push(com.dreamserver.api.event.BlockChange.Cause.NATURE, null); // DreamServer - events
+                 state.randomTick((ServerLevel)(Object)this, pos, simpleRandom);
++                com.dreamserver.event.BlockCause.pop(dreamCause); // DreamServer - events
+                 if (doubleTickFluids) {
+                     final FluidState fluidState = state.getFluidState();
+                     if (fluidState.isRandomlyTicking()) {
+@@ -1382,7 +1384,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+         BlockState blockState = this.getBlockState(pos);
+         FluidState fluidState = blockState.getFluidState();
+         if (fluidState.is(type)) {
+-            fluidState.tick(this, pos, blockState);
++            final var dreamCause = com.dreamserver.event.BlockCause.push(com.dreamserver.api.event.BlockChange.Cause.FLUID, null); // DreamServer - events
++            try {
++                fluidState.tick(this, pos, blockState);
++            } finally {
++                com.dreamserver.event.BlockCause.pop(dreamCause);
++            }
+         }
+         // Paper start - rewrite chunk system
+         if ((++this.tickedBlocksOrFluids & 7L) != 0L) {
+@@ -1395,7 +1402,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+     private void tickBlock(final BlockPos pos, final Block type) {
+         BlockState state = this.getBlockState(pos);
+         if (state.is(type)) {
+-            state.tick(this, pos, this.random);
++            final var dreamCause = com.dreamserver.event.BlockCause.pushScheduled(type); // DreamServer - events
++            try {
++                state.tick(this, pos, this.random);
++            } finally {
++                com.dreamserver.event.BlockCause.pop(dreamCause);
++            }
+         }
+         // Paper start - rewrite chunk system
+         if ((++this.tickedBlocksOrFluids & 7L) != 0L) {
+@@ -1420,6 +1432,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+     public void tickNonPassenger(final Entity entity) {
+         // Paper start - log detailed entity tick information
+         ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread("Cannot tick an entity off-main");
++        final var dreamCause = com.dreamserver.event.BlockCause.push(com.dreamserver.api.event.BlockChange.Cause.ENTITY, entity); // DreamServer - events
+         try {
+             if (currentlyTickingEntity.get() == null) {
+                 currentlyTickingEntity.lazySet(entity);
+@@ -1443,6 +1456,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+         }
+         // Paper start - log detailed entity tick information
+         } finally {
++            com.dreamserver.event.BlockCause.pop(dreamCause); // DreamServer - events
+             if (currentlyTickingEntity.get() == entity) {
+                 currentlyTickingEntity.lazySet(null);
+             }
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index 4dd3ef912e7c967d10ae7b713c60b42c8d13981d..1e31378adddbff9c7a6382c785cee03ae9c2e253 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -1193,6 +1193,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+         }
+     }
+     // Paper end - Expand PlayerDeathEvent API
++    public com.dreamserver.event.@org.jspecify.annotations.Nullable PlayerWatch dreamWatch; // DreamServer - events
++
+     @Override
+     public void die(final DamageSource source) {
+         // this.gameEvent(GameEvent.ENTITY_DIE); // Paper - move below event cancellation check
+@@ -1232,6 +1234,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+             return;
+         }
+         this.gameEvent(GameEvent.ENTITY_DIE); // moved from the top of this method
++        com.dreamserver.event.Events.died(this, source); // DreamServer - events
+         // Paper end
+ 
+         // SPIGOT-943 - only call if they have an inventory open
+@@ -2808,6 +2811,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+ 
+     @Override
+     public @Nullable ItemEntity drop(final ItemStack itemStack, final boolean thrownFromHand, final Prediction prediction, final boolean callEvent, final java.util.function.@Nullable Consumer<org.bukkit.entity.Item> entityOperation) { // Paper - Extend dropItem API
++        com.dreamserver.event.PlayerWatch.of(this).mark(null, com.dreamserver.api.event.ItemCause.DROP); // DreamServer - events
+         ItemEntity entity = super.drop(itemStack, thrownFromHand, prediction, callEvent, entityOperation); // Paper - Extend dropItem API
+         if (thrownFromHand) {
+             ItemStack droppedItemStack = entity != null ? entity.getItem() : ItemStack.EMPTY;
+diff --git a/net/minecraft/server/level/ServerPlayerGameMode.java b/net/minecraft/server/level/ServerPlayerGameMode.java
+index 0ed50d2c0a90dbece83b6aded47f2d56723c9df8..7592cee86b95a364cecdb284e207339dffa5835a 100644
+--- a/net/minecraft/server/level/ServerPlayerGameMode.java
++++ b/net/minecraft/server/level/ServerPlayerGameMode.java
+@@ -360,7 +360,18 @@ public class ServerPlayerGameMode {
+         }
+     }
+ 
++    // DreamServer start - events
+     public boolean destroyBlock(final BlockPos pos) {
++        final var dreamCause = com.dreamserver.event.BlockCause.push(com.dreamserver.api.event.BlockChange.Cause.PLAYER, this.player);
++        try {
++            return this.dreamDestroyBlock(pos);
++        } finally {
++            com.dreamserver.event.BlockCause.pop(dreamCause);
++        }
++    }
++
++    private boolean dreamDestroyBlock(final BlockPos pos) {
++        // DreamServer end - events
+         BlockState state = this.level.getBlockState(pos);
+         // CraftBukkit start - fire BlockBreakEvent
+         org.bukkit.block.Block bblock = org.bukkit.craftbukkit.block.CraftBlock.at(this.level, pos);
+@@ -468,11 +479,24 @@ public class ServerPlayerGameMode {
+         }
+         // Paper end - Trigger bee_nest_destroyed trigger in the correct place
+         // CraftBukkit end
++        if (changed) com.dreamserver.event.Events.blockBroken(this.player, pos, state, destroyedWith, itemsToDrop); // DreamServer - events
+ 
+         return true;
+     }
+ 
++    // DreamServer start - events
+     public InteractionResult useItem(final ServerPlayer player, final Level level, final ItemStack itemStack, final InteractionHand hand) {
++        com.dreamserver.event.PlayerWatch.of(player).mark(com.dreamserver.api.event.ItemCause.USE, com.dreamserver.api.event.ItemCause.USE);
++        final var dreamCause = com.dreamserver.event.BlockCause.push(com.dreamserver.api.event.BlockChange.Cause.PLAYER, player);
++        try {
++            return this.dreamUseItem(player, level, itemStack, hand);
++        } finally {
++            com.dreamserver.event.BlockCause.pop(dreamCause);
++        }
++    }
++
++    private InteractionResult dreamUseItem(final ServerPlayer player, final Level level, final ItemStack itemStack, final InteractionHand hand) {
++        // DreamServer end - events
+         if (this.gameModeForPlayer == GameType.SPECTATOR) {
+             return InteractionResult.PASS;
+         }
+@@ -531,9 +555,23 @@ public class ServerPlayerGameMode {
+     public BlockPos interactPosition;
+     public InteractionHand interactHand;
+     public ItemStack interactItemStack;
++    // DreamServer start - events
+     public InteractionResult useItemOn(
+         final ServerPlayer player, final Level level, final ItemStack itemStack, final InteractionHand hand, final BlockHitResult hitResult
+     ) {
++        com.dreamserver.event.PlayerWatch.of(player).mark(com.dreamserver.api.event.ItemCause.USE, com.dreamserver.api.event.ItemCause.USE);
++        final var dreamCause = com.dreamserver.event.BlockCause.push(com.dreamserver.api.event.BlockChange.Cause.PLAYER, player);
++        try {
++            return this.dreamUseItemOn(player, level, itemStack, hand, hitResult);
++        } finally {
++            com.dreamserver.event.BlockCause.pop(dreamCause);
++        }
++    }
++
++    private InteractionResult dreamUseItemOn(
++        final ServerPlayer player, final Level level, final ItemStack itemStack, final InteractionHand hand, final BlockHitResult hitResult
++    ) {
++        // DreamServer end - events
+         BlockPos pos = hitResult.getBlockPos();
+         BlockState state = level.getBlockState(pos);
+         boolean cancelledBlock = false;
+diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+index 192728d5ea3bfbfdb372805890971eb1439d6d9a..a88241632ed270087a96e2c469f8f7465c98e33c 100644
+--- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -734,6 +734,15 @@ public class ServerGamePacketListenerImpl
+                     }
+                 }
+                 // CraftBukkit end
++                // DreamServer start - events
++                if (!com.dreamserver.event.Events.movesBlock(this.player, startX, startY, startZ, targetX, targetY, targetZ)) {
++                    vehicle.absSnapTo(oldX, oldY, oldZ, targetYRot, targetXRot);
++                    this.player.absSnapTo(startX, startY, startZ, this.player.getYRot(), this.player.getXRot());
++                    this.send(ClientboundMoveVehiclePacket.fromEntity(vehicle));
++                    vehicle.removeLatestMovementRecording();
++                    return;
++                }
++                // DreamServer end - events
+                 this.player.level().getChunkSource().move(this.player);
+                 Vec3 clientDeltaMovement = new Vec3(vehicle.getX() - oldX, vehicle.getY() - oldY, vehicle.getZ() - oldZ);
+                 this.handlePlayerKnownMovement(clientDeltaMovement);
+@@ -1749,6 +1758,12 @@ public class ServerGamePacketListenerImpl
+                         }
+                     }
+                     // Paper end
++                    // DreamServer start - events
++                    if (!com.dreamserver.event.Events.movesBlock(this.player, start.x(), start.y(), start.z(), targetX, targetY, targetZ)) {
++                        this.internalTeleport(new Location(this.player.level().getWorld(), start.x(), start.y(), start.z(), targetYRot, targetXRot));
++                        return;
++                    }
++                    // DreamServer end - events
+                     this.player.absSnapTo(targetX, targetY, targetZ, targetYRot, targetXRot);
+                     boolean isAutoSpinAttack = this.player.isAutoSpinAttack();
+                     this.clientIsFloating = oyDist >= -0.03125
+@@ -3127,8 +3142,19 @@ public class ServerGamePacketListenerImpl
+     }
+ 
+     @Override
++    // DreamServer start - events
+     public void handleContainerClick(final ServerboundContainerClickPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        com.dreamserver.event.PlayerWatch.of(this.player).clicks();
++        try {
++            this.dreamContainerClick(packet);
++        } finally {
++            com.dreamserver.event.PlayerWatch.of(this.player).clicked();
++        }
++    }
++
++    private void dreamContainerClick(final ServerboundContainerClickPacket packet) {
++        // DreamServer end - events
+         if (this.player.isImmobile()) return; // CraftBukkit
+         this.player.resetLastActionTime();
+         if (this.player.containerMenu.containerId == packet.containerId() && this.player.containerMenu.stillValidWithApi(this.player)) { // CraftBukkit // Paper - InventoryViewBuilder#validator
+@@ -3555,6 +3581,7 @@ public class ServerGamePacketListenerImpl
+     @Override
+     public void handleSetCreativeModeSlot(final ServerboundSetCreativeModeSlotPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        com.dreamserver.event.PlayerWatch.of(this.player).mark(com.dreamserver.api.event.ItemCause.CREATIVE, com.dreamserver.api.event.ItemCause.CREATIVE); // DreamServer - events
+         if (this.player.hasInfiniteMaterials()) {
+             boolean drop = packet.slotNum() < 0;
+             ItemStack itemStack = packet.itemStack();
+diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
+index 8a6e3dee078ec943ec191ef6b0a4ceaafc3a24e9..d38a56f9f35d379f2a0f78b57c6278d7dd75dca9 100644
+--- a/net/minecraft/server/players/PlayerList.java
++++ b/net/minecraft/server/players/PlayerList.java
+@@ -242,6 +242,7 @@ public abstract class PlayerList {
+ 
+         org.bukkit.event.player.PlayerJoinEvent playerJoinEvent = new org.bukkit.event.player.PlayerJoinEvent(bukkitPlayer, io.papermc.paper.adventure.PaperAdventure.asAdventure(component)); // Paper - Adventure
+         this.cserver.getPluginManager().callEvent(playerJoinEvent);
++        com.dreamserver.event.Events.joined(player); // DreamServer - events
+ 
+         if (!player.connection.isAcceptingMessages()) {
+             return;
+@@ -443,6 +444,7 @@ public abstract class PlayerList {
+             player.closeContainer(org.bukkit.event.inventory.InventoryCloseEvent.Reason.DISCONNECT); // Paper - Inventory close reason
+         }
+ 
++        com.dreamserver.event.PlayerWatch.of(player).quits(); // DreamServer - events
+         org.bukkit.event.player.PlayerQuitEvent playerQuitEvent = new org.bukkit.event.player.PlayerQuitEvent(player.getBukkitEntity(), leaveMessage, player.quitReason); // Paper - Adventure & Add API for quit reason
+         this.cserver.getPluginManager().callEvent(playerQuitEvent);
+         player.getBukkitEntity().disconnect();
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index 4ad0198db6ad5665a3df77357c99334c23eee95d..afdfc76f8e5384a0ab8bc1de7bc636a12813145d 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -5391,6 +5391,7 @@ public abstract class Entity
+         }
+         // Paper end - rewrite chunk system
+         org.bukkit.craftbukkit.event.CraftEventFactory.callEntityRemoveEvent(this, cause); // CraftBukkit
++        if (this.removalReason == null && reason.shouldDestroy()) com.dreamserver.event.Events.removed(this, cause); // DreamServer - events
+         final boolean alreadyRemoved = this.removalReason != null; // Paper - Folia schedulers
+         if (this.removalReason == null) {
+             this.removalReason = reason;
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index bfa0c16b65cf2074010902abea7c5a24d9f41ba3..8e018135c3f3f64cae5994955f1c97ecbf67b874 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -1371,7 +1371,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             }
+ 
+             if (!event.isCancelled()) {
+-                this.setHealth((float) (this.getHealth() + event.getAmount()));
++                com.dreamserver.event.Events.setHealth(this, (float) (this.getHealth() + event.getAmount()), false); // DreamServer - events
+             }
+             // CraftBukkit end
+         }
+@@ -1391,7 +1391,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             final EntityRegainHealthEvent event = new EntityRegainHealthEvent(this.getBukkitEntity(), heal, regainReason, isFastRegen);
+             if (valid) event.callEvent();
+             if (!event.isCancelled()) {
+-            this.setHealth(Math.min(this.getHealth() + (float) event.getAmount(), this.getMaxHealth()));
++            com.dreamserver.event.Events.setHealth(this, Math.min(this.getHealth() + (float) event.getAmount(), this.getMaxHealth()), false); // DreamServer - events
+             }
+             // Paper end - EntityRegainHealthEvent
+         }
+@@ -1411,7 +1411,16 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     }
+ 
+     // Paper start - Check for NaN
+-    public void setHealth(float health, final boolean clamp) { // Paper - Fix MC-17876 - add clamp parameter
++    // DreamServer start - events
++    public void setHealth(final float health, final boolean clamp) {
++        final boolean dreamWatched = this.valid && com.dreamserver.event.Events.healthWatched();
++        final float dreamBefore = dreamWatched ? this.getHealth() : 0.0F;
++        this.dreamSetHealth(health, clamp);
++        if (dreamWatched) com.dreamserver.event.Events.healthChanged(this, dreamBefore);
++    }
++
++    private void dreamSetHealth(float health, final boolean clamp) { // Paper - Fix MC-17876 - add clamp parameter
++        // DreamServer end - events
+         if (Float.isNaN(health)) { health = getMaxHealth(); if (this.valid) {
+             System.err.println("[NAN-HEALTH] " + getScoreboardName() + " had NaN health set");
+         } } // Paper end - Check for NaN
+@@ -1922,6 +1931,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+ 
+                 afterEvent.run();
+                 // Paper end
++                com.dreamserver.event.Events.died(this, source); // DreamServer - events
+ 
+                 if (sourceEntity == null || sourceEntity.killedEntity(serverLevel, this, source)) {
+                     this.gameEvent(GameEvent.ENTITY_DIE);
+@@ -2575,6 +2585,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+ 
+             // Apply blocking code
+             if (event.getDamage(DamageModifier.BLOCKING) < 0) {
++                com.dreamserver.event.Events.blocked(this, source, (float)-event.getDamage(DamageModifier.BLOCKING)); // DreamServer - events
+                 this.blockingItemEffects(level, source, originalDamage, (float)-event.getDamage(DamageModifier.BLOCKING));
+             }
+ 
+@@ -2602,11 +2613,12 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+                 }
+                 // CraftBukkit end
+                 this.getCombatTracker().recordDamage(source, dmg);
+-                this.setHealth(this.getHealth() - dmg);
++                com.dreamserver.event.Events.setHealth(this, this.getHealth() - dmg, true); // DreamServer - events
+                 // CraftBukkit start
+                 if (!human) {
+                 this.setAbsorptionAmount(this.getAbsorptionAmount() - dmg);
+                 }
++                com.dreamserver.event.Events.damaged(this, source, dmg, absorbedDamage); // DreamServer - events
+                 this.gameEvent(GameEvent.ENTITY_DAMAGE);
+                 return true;
+             } else {
+@@ -4268,6 +4280,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+         // Paper end - Prevent consuming the wrong itemstack
+         ItemStack itemStack = this.getItemInHand(hand);
+         if ((!itemStack.isEmpty() && !this.isUsingItem()) || forceUpdate) { // Paper - Prevent consuming the wrong itemstack
++            if (!forceUpdate && this instanceof ServerPlayer dreamPlayer && !com.dreamserver.event.Events.startsUsing(dreamPlayer, itemStack, hand)) return; // DreamServer - events
+             this.useItem = itemStack;
+             // Paper start - lag compensate eating
+             this.useItemRemaining = this.totalEatTimeTicks = itemStack.getUseDuration(this);
+@@ -4340,6 +4353,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     }
+ 
+     public void completeUsingItem() {
++        if (this instanceof ServerPlayer dreamPlayer) com.dreamserver.event.PlayerWatch.of(dreamPlayer).mark(com.dreamserver.api.event.ItemCause.USE, com.dreamserver.api.event.ItemCause.USE); // DreamServer - events
+         if (!this.level().isClientSide() || this.isUsingItem()) {
+             InteractionHand hand = this.getUsedItemHand();
+             if (!this.useItem.equals(this.getItemInHand(hand))) {
+@@ -4409,6 +4423,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     }
+ 
+     public void releaseUsingItem() {
++        if (this instanceof ServerPlayer dreamPlayer) com.dreamserver.event.PlayerWatch.of(dreamPlayer).mark(com.dreamserver.api.event.ItemCause.USE, com.dreamserver.api.event.ItemCause.USE); // DreamServer - events
+         ItemStack itemInUsedHand = this.getItemInHand(this.getUsedItemHand());
+         if (!this.useItem.isEmpty() && ItemStack.isSameItem(itemInUsedHand, this.useItem)) {
+             this.useItem = itemInUsedHand;
+@@ -4796,6 +4811,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     }
+ 
+     public void onEquippedItemBroken(final ItemStack brokenItem, final EquipmentSlot inSlot) {
++        if (this instanceof ServerPlayer dreamPlayer) com.dreamserver.event.PlayerWatch.of(dreamPlayer).mark(null, com.dreamserver.api.event.ItemCause.BROKEN); // DreamServer - events
+         this.level().broadcastEntityEvent(this, entityEventForEquipmentBreak(inSlot));
+         this.stopLocationBasedEffects(brokenItem, inSlot, this.attributes);
+     }
+diff --git a/net/minecraft/world/entity/Mob.java b/net/minecraft/world/entity/Mob.java
+index cdfd24a0f97d8f5b3b1ed17827ed299f5835ff5d..f05f3d8e5d471f3bf27574589cc0eea1f70de5b0 100644
+--- a/net/minecraft/world/entity/Mob.java
++++ b/net/minecraft/world/entity/Mob.java
+@@ -163,6 +163,7 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
+         super(type, level);
+         this.goalSelector = new GoalSelector();
+         this.targetSelector = new GoalSelector();
++        this.goalSelector.dreamMob = this.targetSelector.dreamMob = this; // DreamServer - events
+         this.lookControl = new StandardLookControl(this);
+         this.moveControl = new MoveControl<>(this);
+         this.jumpControl = new JumpControl(this);
+diff --git a/net/minecraft/world/entity/TamableAnimal.java b/net/minecraft/world/entity/TamableAnimal.java
+index 10d83821f37a5887876f99459faf2e475b7875b5..82fe81c7b60de2118dcbf0cf1f73d2ceba3e96d2 100644
+--- a/net/minecraft/world/entity/TamableAnimal.java
++++ b/net/minecraft/world/entity/TamableAnimal.java
+@@ -286,6 +286,7 @@ public abstract class TamableAnimal extends Animal implements OwnableEntity {
+             return false;
+         }
+         org.bukkit.Location to = event.getTo();
++        if (!com.dreamserver.event.Events.petTeleports(this, to)) return false; // DreamServer - events
+         this.snapTo(to.getX(), to.getY(), to.getZ(), to.getYaw(), to.getPitch());
+         // CraftBukkit end
+         this.navigation.stop();
+diff --git a/net/minecraft/world/entity/ai/goal/GoalSelector.java b/net/minecraft/world/entity/ai/goal/GoalSelector.java
+index 0439543fbb25ddb974550fe9dbdaa479e330937d..bbbeb493bcc4e1b1f013de384014352649dea2c3 100644
+--- a/net/minecraft/world/entity/ai/goal/GoalSelector.java
++++ b/net/minecraft/world/entity/ai/goal/GoalSelector.java
+@@ -26,6 +26,7 @@ public class GoalSelector {
+     private static final Goal.Flag[] GOAL_FLAG_VALUES = Goal.Flag.values(); // Paper - remove streams from GoalSelector
+     private final ca.spottedleaf.moonrise.common.set.OptimizedSmallEnumSet<net.minecraft.world.entity.ai.goal.Goal.Flag> goalTypes = new ca.spottedleaf.moonrise.common.set.OptimizedSmallEnumSet<>(Goal.Flag.class); // Paper - remove streams from GoalSelector
+     private int curRate; // Paper - EAR 2
++    public net.minecraft.world.entity.@org.jspecify.annotations.Nullable Mob dreamMob; // DreamServer - events
+ 
+     public void addGoal(final int prio, final Goal goal) {
+         this.availableGoals.add(new WrappedGoal(prio, goal));
+@@ -109,7 +110,9 @@ public class GoalSelector {
+                     this.lockedFlags.put(flag, goal);
+                 }
+ 
++                final boolean dreamNew = !goal.isRunning(); // DreamServer - events
+                 goal.start();
++                if (dreamNew) com.dreamserver.event.Events.goalStarted(this.dreamMob, goal.getGoal()); // DreamServer - events
+             }
+         }
+ 
+diff --git a/net/minecraft/world/entity/item/ItemEntity.java b/net/minecraft/world/entity/item/ItemEntity.java
+index 0d7a48385cb189a1b0e6674a6724da645a4093ac..80d54eb304793915208bdbf99725991c841d2847 100644
+--- a/net/minecraft/world/entity/item/ItemEntity.java
++++ b/net/minecraft/world/entity/item/ItemEntity.java
+@@ -355,6 +355,7 @@ public class ItemEntity extends Entity implements TraceableEntity {
+         this.health = (int)(this.health - damage);
+         this.gameEvent(GameEvent.ENTITY_DAMAGE, source.getEntity());
+         if (this.health <= 0) {
++            com.dreamserver.event.Events.itemDestroyed(this, source); // DreamServer - events
+             this.getItem().onDestroyed(this);
+             this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DEATH); // CraftBukkit - add Bukkit remove cause
+         }
+@@ -476,6 +477,7 @@ public class ItemEntity extends Entity implements TraceableEntity {
+             }
+             // CraftBukkit end
+             // Paper end - PlayerAttemptPickupItemEvent
++            if (player instanceof net.minecraft.server.level.ServerPlayer dreamPlayer && this.pickupDelay == 0) com.dreamserver.event.PlayerWatch.of(dreamPlayer).mark(com.dreamserver.api.event.ItemCause.PICKUP, null); // DreamServer - events
+             if (!noRoom && this.pickupDelay == 0 && (this.target == null || this.target.equals(player.getUUID())) && player.getInventory().add(itemStack)) { // Paper - Fix a full inventory saving a -1 pickup delay
+                 if (flyAtPlayer) // Paper - PlayerPickupItemEvent
+                 player.take(this, orgCount);
+diff --git a/net/minecraft/world/entity/npc/villager/Villager.java b/net/minecraft/world/entity/npc/villager/Villager.java
+index dece38c0cf6bce3bdcb19b7172226328fae995a7..d72b4a7755949a328e5ae21aa6b44844188f0a82 100644
+--- a/net/minecraft/world/entity/npc/villager/Villager.java
++++ b/net/minecraft/world/entity/npc/villager/Villager.java
+@@ -928,6 +928,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+ 
+     @Override
+     public void onReputationEventFrom(final ReputationEventType type, final Entity source) {
++        final int dreamBefore = com.dreamserver.event.Events.reputation(this, source.getUUID()); // DreamServer - events
+         if (type == ReputationEventType.ZOMBIE_VILLAGER_CURED) {
+             this.gossips.add(source.getUUID(), GossipType.MAJOR_POSITIVE, 20);
+             this.gossips.add(source.getUUID(), GossipType.MINOR_POSITIVE, 25);
+@@ -938,6 +939,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+         } else if (type == ReputationEventType.VILLAGER_KILLED) {
+             this.gossips.add(source.getUUID(), GossipType.MAJOR_NEGATIVE, 25);
+         }
++        com.dreamserver.event.Events.reputationChanged(this, source.getUUID(), type, dreamBefore); // DreamServer - events
+ 
+         Player tradingPlayer = this.getTradingPlayer();
+         if (tradingPlayer != null && tradingPlayer.getUUID().equals(source.getUUID())) {
+diff --git a/net/minecraft/world/entity/projectile/Projectile.java b/net/minecraft/world/entity/projectile/Projectile.java
+index c78bf7fecfb76463d636f662be4c72db1435c399..4921658b17fcbfa283e64b1b9cad1e511d463f97 100644
+--- a/net/minecraft/world/entity/projectile/Projectile.java
++++ b/net/minecraft/world/entity/projectile/Projectile.java
+@@ -450,7 +450,10 @@ public abstract class Projectile extends Entity implements TraceableEntity {
+     protected void onItemBreak(final ItemStack item) {
+     }
+ 
++    public boolean dreamHit; // DreamServer - events
++
+     protected void onHit(final HitResult hitResult) {
++        this.dreamHit = true; // DreamServer - events
+         HitResult.Type type = hitResult.getType();
+         if (type == HitResult.Type.ENTITY) {
+             EntityHitResult entityHitResult = (EntityHitResult)hitResult;
+diff --git a/net/minecraft/world/level/ServerExplosion.java b/net/minecraft/world/level/ServerExplosion.java
+index 75c9a12a376e1ba7bd177e4b277cc7615e51a497..56fd24c024b5d4e3ba33116ac79f30557dd6a2b2 100644
+--- a/net/minecraft/world/level/ServerExplosion.java
++++ b/net/minecraft/world/level/ServerExplosion.java
+@@ -628,7 +628,18 @@ public class ServerExplosion implements Explosion {
+         }
+     }
+ 
++    // DreamServer start - events
+     public int explode() {
++        final var dreamCause = com.dreamserver.event.BlockCause.push(com.dreamserver.api.event.BlockChange.Cause.EXPLOSION, this.getIndirectSourceEntity() != null ? this.getIndirectSourceEntity() : this.source);
++        try {
++            return this.dreamExplode();
++        } finally {
++            com.dreamserver.event.BlockCause.pop(dreamCause);
++        }
++    }
++
++    private int dreamExplode() {
++        // DreamServer end - events
+         // Paper start - collision optimisations
+         this.blockCache = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+         this.chunkPosCache = new long[CHUNK_CACHE_WIDTH * CHUNK_CACHE_WIDTH];
+diff --git a/net/minecraft/world/level/block/piston/PistonBaseBlock.java b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+index dc6d4973cdea630c0c69641ff75fa62e9eda8a8c..65968a702b9a9e642c27e4892056b9bca2413d4c 100644
+--- a/net/minecraft/world/level/block/piston/PistonBaseBlock.java
++++ b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+@@ -137,7 +137,18 @@ public class PistonBaseBlock extends DirectionalBlock {
+     }
+ 
+     @Override
++    // DreamServer start - events
+     protected boolean triggerEvent(final BlockState state, final Level level, final BlockPos pos, final int b0, final int b1) {
++        final var dreamCause = com.dreamserver.event.BlockCause.push(com.dreamserver.api.event.BlockChange.Cause.PISTON, null);
++        try {
++            return this.dreamTriggerEvent(state, level, pos, b0, b1);
++        } finally {
++            com.dreamserver.event.BlockCause.pop(dreamCause);
++        }
++    }
++
++    private boolean dreamTriggerEvent(final BlockState state, final Level level, final BlockPos pos, final int b0, final int b1) {
++        // DreamServer end - events
+         Direction direction = state.getValue(FACING);
+         // Paper start - Protect Bedrock and End Portal/Frames from being destroyed; prevent retracting when we're facing the wrong way (we were replaced before retraction could occur)
+         Direction directionQueuedAs = Direction.from3DDataValue(b1 & 7); // Paper - copied from below
+diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
+index 01e00fef38b69378f831425b2c1c6f499dc43f89..49203e530992b1c9b5fd92b12cb52f565c9ad011 100644
+--- a/net/minecraft/world/level/chunk/LevelChunk.java
++++ b/net/minecraft/world/level/chunk/LevelChunk.java
+@@ -376,6 +376,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+         this.dreamVersion++; // DreamServer - share chunk packets between players
+         com.dreamserver.world.AreaClock.changed(this, pos, oldState, state); // DreamServer - how much of an area is broken
+         if (this.dreamData != null) this.dreamData.changed(this, pos, oldState, state); // DreamServer - data of blocks
++        com.dreamserver.event.BlockCause.changed(this, pos, oldState, state); // DreamServer - events
+ 
+         Block newBlock = state.getBlock();
+         this.heightmaps.get(Heightmap.Types.MOTION_BLOCKING).update(localX, y, localZ, state);

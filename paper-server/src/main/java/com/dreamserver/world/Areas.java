@@ -501,7 +501,9 @@ public final class Areas {
             }
             boolean finished = true;
             try {
+                final var cause = com.dreamserver.event.BlockCause.pushSilent(); // AreaRestoredEvent tells about it
                 finished = job.run(deadline);
+                com.dreamserver.event.BlockCause.pop(cause);
             } catch (final RuntimeException ex) { // this area only
                 LOGGER.error("Could not reset an area with the model {}", job.area.model, ex);
             }
