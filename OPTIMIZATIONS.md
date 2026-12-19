@@ -26,6 +26,22 @@ Medições com `benchmark/` (seed fixa, 2000 mobs, sem jogadores). "Paralelo" = 
 | 10 | Stats/advancements | ⏭️ sem evidência | 0,3% da CPU; só pesa com jogadores (o benchmark ainda não tem bots) |
 | — | Watchdog busy-spin (bug) | ✅ corrigido | `WatchdogThread` ia de 3,6% das amostras de CPU para 0 |
 
+## Algoritmos trocados (mesmo resultado do jogo, sem opção para ligar)
+Medido com servidores reais, um de cada vez, na ordem antigo, novo, novo, antigo; média do tick em 35 s.
+
+| O que mudou | Cenário | Antes | Depois |
+|---|---|---|---|
+| **Empurrões:** a busca para quando já achou o que o limite de colisões e o `max_entity_cramming` podem usar | 900 vacas em 6 currais, sem cramming | 72,6–74,2 ms | **17,7–24,6 ms (−71%)** |
+| | 1100 vacas, 22 por curral (abaixo do limite de 24) | 24,1–30,4 ms | 23,9–26,2 ms (sem ganho) |
+| **Fluidos:** busca do buraco mais próximo em largura, cada bloco visitado uma vez, em vez de todos os caminhos | 289 fontes abrindo e secando a cada 2,5 s | 88–187 ms | **40–41 ms (mais de −50%)** |
+| **Ticks agendados:** um heap diz quais chunks vencem agora, em vez de olhar todos | só a coleta, 10 mil chunks esperando | 103 µs | **0,01 µs** |
+| | só a coleta, 10 mil chunks vencidos que não ticam | 440 µs | **93 µs** |
+
+- Ticks agendados quase não pesam em servidor pequeno (3–4 µs com 500 chunks); o ganho cresce com o número de chunks carregados.
+- Se dois ticks empatam em prioridade e ordem (só entre chunks vindos do disco), o desempate já dependia da tabela hash e continua arbitrário.
+- Testes: `FluidSlopeTest` (20 mil terrenos, contra a busca do jogo) e `ScheduledTicksTest` (ordem, contra um modelo que olha todos os chunks).
+  Empurrões: 420 mil buscas comparadas com a busca completa em um servidor, nenhuma diferença.
+
 ## Configuração (`dream.yml`)
 Criado no primeiro boot. Qualquer opção pode ser sobrescrita com `-Ddreamserver.<caminho>=valor`
 (ex.: `-Ddreamserver.dab.enabled=true`).

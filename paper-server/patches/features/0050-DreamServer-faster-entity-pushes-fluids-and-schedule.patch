@@ -1,0 +1,230 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Sat, 19 Dec 2026 12:41:49 -0400
+Subject: [PATCH] DreamServer faster entity pushes, fluids and scheduled ticks
+
+
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index 689d779f6cd9fcd5b6be4cd32ec20dff142eff58..e8a42e3d8820b4f3c9e8473db42943a034cc22fe 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -3923,7 +3923,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             return;
+         }
+         // Paper end - don't run getEntities if we're not going to use its result
+-        List<Entity> pushableEntities = this.level().getPushableEntities(this, this.getBoundingBox());
++        List<Entity> pushableEntities = this.dreamPushableEntities(maxCramming); // DreamServer - stop at the entities that can matter
+         if (!pushableEntities.isEmpty()) {
+             if (this.level() instanceof ServerLevel serverLevel) {
+                 // Paper - don't run getEntities if we're not going to use its result; moved up
+@@ -3957,6 +3957,28 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+         }
+     }
+ 
++    // DreamServer start - stop at the entities that can matter
++    /** The first entities of getPushableEntities: enough for the pushes of this tick and for the cramming check, which give the same result as with all of them. */
++    private List<Entity> dreamPushableEntities(final int maxCramming) {
++        final int enough = Math.max(this.level().paperConfig().collisions.maxEntityCollisions, maxCramming);
++        final List<Entity> found = new java.util.ArrayList<>();
++        final java.util.function.Predicate<Entity> pushable = EntitySelector.pushableBy(this);
++        this.level().moonrise$getEntityLookup().getEntities(this, this.getBoundingBox(), found, pushable, enough);
++        if (found.size() < enough) { // that was everything
++            ca.spottedleaf.moonrise.common.PlatformHooks.get().addToGetEntities(this.level(), this, this.getBoundingBox(), pushable, found);
++            return found;
++        }
++        if (maxCramming > 0) {
++            int count = 0; // passengers do not count for cramming, so more may be needed
++            for (int i = 0, len = found.size(); i < len; ++i) {
++                if (!found.get(i).isPassenger()) count++;
++            }
++            if (count < maxCramming) return this.level().getPushableEntities(this, this.getBoundingBox());
++        }
++        return found;
++    }
++    // DreamServer end - stop at the entities that can matter
++
+     protected void checkAutoSpinAttack(final AABB old, final AABB current) {
+         AABB minmax = old.minmax(current);
+         List<Entity> entities = this.level().getEntities(this, minmax);
+diff --git a/net/minecraft/world/level/material/FlowingFluid.java b/net/minecraft/world/level/material/FlowingFluid.java
+index 660a8785fca8dd885318e05cb19255fa493151d0..56e003749490acc54be9cda14a0f310c9472d8fd 100644
+--- a/net/minecraft/world/level/material/FlowingFluid.java
++++ b/net/minecraft/world/level/material/FlowingFluid.java
+@@ -365,6 +365,53 @@ public abstract class FlowingFluid extends Fluid {
+         return lowest;
+     }
+ 
++    // DreamServer start - breadth-first slope search
++    /**
++     * Same answer as getSlopeDistance from pass 1, which walks every path and so visits the same blocks many times; this visits each once.
++     * Distances above limit may come back as 1000: the caller has a closer hole and ignores them.
++     */
++    private int dreamSlopeDistance(
++        final LevelReader level, final BlockPos start, final Direction from, final BlockState startState, final FlowingFluid.SpreadContext context, final int limit
++    ) {
++        final int slopeFindDistance = Math.max(1, this.getSlopeFindDistance(level));
++        if (slopeFindDistance > 15) return this.getSlopeDistance(level, start, 1, from, startState, context); // does not fit in the rows below
++        final int maxPass = Math.min(slopeFindDistance, limit);
++        if (maxPass < 1) return 1000;
++
++        final int cornerX = start.getX() - slopeFindDistance;
++        final int cornerZ = start.getZ() - slopeFindDistance;
++        final int[] seen = new int[2 * slopeFindDistance + 1]; // one bit per block
++        final int maxBlocks = 2 * slopeFindDistance * (slopeFindDistance + 1) + 1;
++        final BlockPos[] positions = new BlockPos[maxBlocks];
++        final BlockState[] states = new BlockState[maxBlocks];
++        positions[0] = start;
++        states[0] = startState;
++        seen[slopeFindDistance] = 1 << slopeFindDistance;
++        int read = 0;
++        int size = 1;
++
++        for (int pass = 1; pass <= maxPass; ++pass) {
++            for (final int end = size; read < end; ++read) {
++                final BlockPos pos = positions[read];
++                for (final Direction direction : Direction.Plane.HORIZONTAL) {
++                    if (read == 0 && direction == from) continue;
++                    final int row = pos.getZ() + direction.getStepZ() - cornerZ;
++                    final int bit = 1 << (pos.getX() + direction.getStepX() - cornerX);
++                    if ((seen[row] & bit) != 0) continue;
++                    final BlockPos testPos = pos.relative(direction);
++                    final BlockState testState = context.getBlockStateIfLoaded(testPos);
++                    if (testState == null || !this.canPassThrough(level, this.getFlowing(), pos, states[read], direction, testPos, testState, testState.getFluidState())) continue;
++                    if (context.isHole(testPos)) return pass;
++                    seen[row] |= bit;
++                    positions[size] = testPos;
++                    states[size++] = testState;
++                }
++            }
++        }
++        return 1000;
++    }
++    // DreamServer end - breadth-first slope search
++
+     private boolean isWaterHole(
+         final BlockGetter level, final BlockPos topPos, final BlockState topState, final BlockPos bottomPos, final BlockState bottomState
+     ) {
+@@ -441,7 +488,7 @@ public abstract class FlowingFluid extends Fluid {
+                     if (context.isHole(testPos)) {
+                         distance = 0;
+                     } else {
+-                        distance = this.getSlopeDistance(level, testPos, 1, direction.getOpposite(), testState, context);
++                        distance = this.dreamSlopeDistance(level, testPos, direction.getOpposite(), testState, context, lowest); // DreamServer - breadth-first slope search
+                     }
+ 
+                     if (distance < lowest) {
+diff --git a/net/minecraft/world/ticks/LevelTicks.java b/net/minecraft/world/ticks/LevelTicks.java
+index 198bf21a0a685fa1832da0c4004cccc3c08ecd67..1170f7e79cfb7c829965eb81e9c642bf99b3e3b9 100644
+--- a/net/minecraft/world/ticks/LevelTicks.java
++++ b/net/minecraft/world/ticks/LevelTicks.java
+@@ -33,6 +33,10 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+     private final LongPredicate tickCheck;
+     private final Long2ObjectMap<LevelChunkTicks<T>> allContainers = new Long2ObjectOpenHashMap<>();
+     private final Long2LongMap nextTickForContainer = Util.make(new Long2LongOpenHashMap(), m -> m.defaultReturnValue(Long.MAX_VALUE));
++    // DreamServer start - only look at the chunks that are due
++    private final com.dreamserver.util.DueTimes dreamDue = new com.dreamserver.util.DueTimes(); // has the time in nextTickForContainer of every chunk that is not in dreamWaiting, and old ones
++    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet dreamWaiting = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); // due, but the chunk is not ticking
++    // DreamServer end - only look at the chunks that are due
+     private final Queue<LevelChunkTicks<T>> containersToTick = new PriorityQueue<>(CONTAINER_DRAIN_ORDER);
+     private final Queue<ScheduledTick<T>> toRunThisTick = new ArrayDeque<>();
+     private final List<ScheduledTick<T>> alreadyRunThisTick = new ArrayList<>();
+@@ -52,7 +56,7 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+         this.allContainers.put(posKey, container);
+         ScheduledTick<T> nextTick = container.peek();
+         if (nextTick != null) {
+-            this.nextTickForContainer.put(posKey, nextTick.triggerTick());
++            this.dreamSetNextTick(posKey, nextTick.triggerTick()); // DreamServer - only look at the chunks that are due
+         }
+ 
+         container.setOnTickAdded(this.chunkScheduleUpdater);
+@@ -62,6 +66,7 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+         long chunkKey = pos.pack();
+         LevelChunkTicks<T> removedContainer = this.allContainers.remove(chunkKey);
+         this.nextTickForContainer.remove(chunkKey);
++        this.dreamWaiting.remove(chunkKey); // DreamServer - only look at the chunks that are due
+         if (removedContainer != null) {
+             removedContainer.setOnTickAdded(null);
+         }
+@@ -98,30 +103,53 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+     }
+ 
+     private void sortContainersToTick(final long currentTick) {
+-        ObjectIterator<Entry> it = Long2LongMaps.fastIterator(this.nextTickForContainer);
+-
+-        while (it.hasNext()) {
+-            Entry entry = it.next();
+-            long chunkPos = entry.getLongKey();
+-            long nextTick = entry.getLongValue();
+-            if (nextTick <= currentTick) {
+-                LevelChunkTicks<T> candidateContainer = this.allContainers.get(chunkPos);
+-                if (candidateContainer == null) {
+-                    it.remove();
+-                } else {
+-                    ScheduledTick<T> scheduledTick = candidateContainer.peek();
+-                    if (scheduledTick == null) {
+-                        it.remove();
+-                    } else if (scheduledTick.triggerTick() > currentTick) {
+-                        entry.setValue(scheduledTick.triggerTick());
+-                    } else if (this.tickCheck.test(chunkPos)) {
+-                        it.remove();
+-                        this.containersToTick.add(candidateContainer);
+-                    }
++        // DreamServer start - only look at the chunks that are due, instead of at every chunk with something scheduled
++        if (!this.dreamWaiting.isEmpty()) {
++            final it.unimi.dsi.fastutil.longs.LongIterator waiting = this.dreamWaiting.iterator();
++            while (waiting.hasNext()) {
++                final long chunkPos = waiting.nextLong();
++                if (this.tickCheck.test(chunkPos)) {
++                    waiting.remove();
++                    this.dreamCollect(chunkPos, currentTick);
+                 }
+             }
+         }
++        while (this.dreamDue.hasDue(currentTick)) {
++            final long nextTick = this.dreamDue.firstTime();
++            final long chunkPos = this.dreamDue.pollKey();
++            if (this.nextTickForContainer.get(chunkPos) != nextTick) continue; // changed since
++            if (this.tickCheck.test(chunkPos)) {
++                this.dreamCollect(chunkPos, currentTick);
++            } else {
++                this.dreamWaiting.add(chunkPos);
++            }
++        }
++    }
++
++    private void dreamCollect(final long chunkPos, final long currentTick) {
++        final long known = this.nextTickForContainer.get(chunkPos);
++        if (known == Long.MAX_VALUE) return; // nothing left
++        final LevelChunkTicks<T> container = this.allContainers.get(chunkPos);
++        final ScheduledTick<T> scheduledTick = container == null ? null : container.peek();
++        if (known > currentTick || scheduledTick != null && scheduledTick.triggerTick() > currentTick) {
++            final long nextTick = known > currentTick ? known : scheduledTick.triggerTick();
++            this.nextTickForContainer.put(chunkPos, nextTick);
++            this.dreamDue.add(nextTick, chunkPos); // it was taken out of dreamDue or dreamWaiting
++            return;
++        }
++        this.nextTickForContainer.remove(chunkPos);
++        if (scheduledTick != null) this.containersToTick.add(container);
++    }
++
++    private void dreamSetNextTick(final long chunkPos, final long nextTick) {
++        if (this.nextTickForContainer.put(chunkPos, nextTick) == nextTick) return;
++        this.dreamDue.add(nextTick, chunkPos);
++        if (this.dreamDue.size() > 4 * this.nextTickForContainer.size() + 64) { // mostly old times
++            this.dreamDue.clear();
++            for (final Entry entry : this.nextTickForContainer.long2LongEntrySet()) this.dreamDue.add(entry.getLongValue(), entry.getLongKey());
++        }
+     }
++    // DreamServer end - only look at the chunks that are due
+ 
+     private void drainContainers(final long currentTick, final int maxTicksToProcess) {
+         LevelChunkTicks<T> topContainer;
+@@ -147,7 +175,7 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+     }
+ 
+     private void updateContainerScheduling(final ScheduledTick<T> nextTick) {
+-        this.nextTickForContainer.put(ChunkPos.pack(nextTick.pos()), nextTick.triggerTick());
++        this.dreamSetNextTick(ChunkPos.pack(nextTick.pos()), nextTick.triggerTick()); // DreamServer - only look at the chunks that are due
+     }
+ 
+     private void drainFromCurrentContainer(
