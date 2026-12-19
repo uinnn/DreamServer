@@ -30,6 +30,7 @@ export function idDate(id) {
   return new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +t.slice(0, 2), +t.slice(2, 4), +t.slice(4, 6));
 }
 export const isAuto = (id) => id.endsWith("-auto");
+export const isBackground = (id) => id.endsWith("-bg");
 export const isMemory = (id) => id.endsWith("-mem");
 export const short = (id) => String(id).replace(/^minecraft:/, "");
 export const simple = (cls) => String(cls).replace(/\/0x[0-9a-f]+/, "").split(".").pop();

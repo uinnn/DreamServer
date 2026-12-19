@@ -244,6 +244,14 @@ public final class DreamProfiler {
                 LOGGER.error("Time profiles and setting tests turned off after an error", ex);
             }
         }
+        if (!backgroundBlocked) {
+            try {
+                background(tickStart, tickEnd);
+            } catch (final RuntimeException ex) { // never reaches the game
+                backgroundBlocked = true;
+                LOGGER.error("Recording in the background turned off after an error", ex);
+            }
+        }
         final boolean wanted = GlobalSettings.INSTANCE.profilerBoxEnabled && !blackBoxBlocked;
         BlackBox box = blackBox;
         if (wanted != (box != null)) { // first tick, or dream.yml changed
@@ -258,6 +266,57 @@ public final class DreamProfiler {
                 LOGGER.error("Lag black box turned off after an error", ex);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ recording in the background
+
+    static final String BACKGROUND_SUFFIX = "-bg";
+    private static final long WORTH_KEEPING = 60_000_000_000L;
+    /** Recording since the server started (profiler.background.*); gives way to a recording by hand and to a memory analysis. */
+    private static @Nullable ProfilerSession background; // server thread
+    private static boolean backgroundSeen; // somebody was online meanwhile
+    private static boolean backgroundBlocked;
+
+    private static void background(final long tickStart, final long tickEnd) {
+        final GlobalSettings s = GlobalSettings.INSTANCE;
+        final boolean wanted = s.profilerBackground && session == null && MemoryAnalyzer.status() == null && !stopping;
+        if (background == null) {
+            if (!wanted) return;
+            final ProfilerSession created = new ProfilerSession(ProfilerSession.BACKGROUND, Math.max(1, s.profilerBackgroundIntervalMs), Math.max(1, s.profilerBackgroundMinutes) * 60L);
+            if (s.profilerBackgroundExact) timings = created.timings = new ServerTimings(s.profilerStageDepth, s.profilerInstrumentEvery);
+            background = created;
+            backgroundSeen = false;
+            return;
+        }
+        backgroundSeen |= net.minecraft.server.MinecraftServer.getServer().getPlayerCount() > 0;
+        if (!wanted) endBackground("another recording started", null);
+        else if (background.tick(tickStart, tickEnd)) endBackground("time limit", null);
+    }
+
+    /** Ends it and writes what is worth keeping; the next one begins by itself. Null when nothing is written. */
+    private static @Nullable String endBackground(final String reason, final @Nullable Consumer<String> written) {
+        final ProfilerSession ended = background;
+        if (ended == null) return null;
+        background = null;
+        if (ended.timings != null && timings == ended.timings) timings = null;
+        if (written == null && (!backgroundSeen || ended.elapsedNanos() < WORTH_KEEPING)) { // an empty server has nothing to show
+            Thread.ofPlatform().name("DreamProfiler-close").daemon(true).start(ended::close);
+            return null;
+        }
+        ended.stopReason = reason;
+        return write(ended, BACKGROUND_SUFFIX, written);
+    }
+
+    /** Writes what was recorded in the background until now; {@code written} gets the id, on another thread. False when it is off or just began. */
+    public static boolean saveBackground(final long leastSeconds, final Consumer<String> written) {
+        final ProfilerSession current = background;
+        return current != null && current.elapsedNanos() >= leastSeconds * 1_000_000_000L && endBackground("opened", written) != null;
+    }
+
+    /** Seconds of the recording in the background, or -1 when there is none. */
+    public static long backgroundSeconds() {
+        final ProfilerSession current = background;
+        return current == null ? -1 : current.elapsedNanos() / 1_000_000_000L;
     }
 
     /** State of the black box for /dream profiler status; null when it is off. */
@@ -293,8 +352,12 @@ public final class DreamProfiler {
         session = null;
         timings = null;
         if (current.stopReason == null) current.stopReason = "stopped";
+        return write(current, "", null);
+    }
+
+    private static String write(final ProfilerSession current, final String suffix, final @Nullable Consumer<String> written) {
         current.plugins = PluginFacts.collect();
-        final String id = LocalDateTime.now().format(ID);
+        final String id = LocalDateTime.now().format(ID) + suffix;
         // JFR flush + writing take ~0.1-1 s: never on the server thread
         writer = Thread.ofPlatform().name("DreamProfiler-writer").daemon(false).start(() -> {
             final long t0 = System.nanoTime();
@@ -304,6 +367,7 @@ public final class DreamProfiler {
                 final Path file = ReportWriter.write(current, FOLDER, id);
                 LOGGER.info("Profiler report {} written ({} KB, {} ms)", file, Files.size(file) / 1024, (System.nanoTime() - t0) / 1_000_000L);
                 prune();
+                if (written != null) written.accept(id);
             } catch (final Exception ex) {
                 LOGGER.error("Could not write the profiler report", ex);
             }
@@ -318,9 +382,12 @@ public final class DreamProfiler {
     public static void shutdown() {
         stopping = true;
         final ProfilerSession current = session;
-        if (current != null) {
-            current.stopReason = "server stopping";
-            stop();
+        final boolean saved = current == null && endBackground("server stopping", null) != null;
+        if (current != null || saved) {
+            if (current != null) {
+                current.stopReason = "server stopping";
+                stop();
+            }
             final Thread writer = DreamProfiler.writer;
             if (writer != null) {
                 try {
@@ -366,8 +433,13 @@ public final class DreamProfiler {
         int manual = 0;
         int automatic = 0;
         int memory = 0;
+        int own = 0;
         for (final String id : reports()) {
             final boolean auto = id.endsWith(BlackBox.SUFFIX);
+            if (id.endsWith(BACKGROUND_SUFFIX)) {
+                if (++own > Math.max(1, GlobalSettings.INSTANCE.profilerBackgroundKeep)) Files.deleteIfExists(FOLDER.resolve(id + ".json.gz"));
+                continue;
+            }
             final int kept = auto ? ++automatic : id.endsWith(MemoryAnalyzer.SUFFIX) ? ++memory : ++manual;
             final int limit = auto ? GlobalSettings.INSTANCE.profilerBoxKeepReports : GlobalSettings.INSTANCE.profilerKeepReports;
             if (kept > Math.max(1, limit)) Files.deleteIfExists(FOLDER.resolve(id + ".json.gz"));

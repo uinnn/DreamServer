@@ -11,8 +11,8 @@ import org.bukkit.configuration.file.YamlConfiguration;
 public record Template(String id, String name, String description, List<String> parents,
                        Map<String, Object> settings, Map<String, Map<String, Object>> worlds, File file) {
 
-    public static Template load(final File file) {
-        final YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+    public static Template load(final File file) throws java.io.IOException {
+        final YamlConfiguration yaml = SettingsFile.read(file);
         final String id = file.getName().substring(0, file.getName().length() - ".yml".length());
         final List<String> parents = yaml.isList("extends") ? yaml.getStringList("extends")
             : yaml.isString("extends") ? List.of(yaml.getString("extends")) : List.of();
@@ -23,8 +23,9 @@ public record Template(String id, String name, String description, List<String> 
                 worlds.put(world, flatten(worldsSection.getConfigurationSection(world)));
             }
         }
-        return new Template(id, yaml.getString("name", id), yaml.getString("description", ""), parents,
-            flatten(yaml.getConfigurationSection("settings")), worlds, file);
+        final Map<String, Object> settings = flatten(yaml.getConfigurationSection("settings"));
+        settings.remove("paper-world.entities.spawning.item-despawn-rate"); // written by older versions of prison; Paper has no such option
+        return new Template(id, yaml.getString("name", id), yaml.getString("description", ""), parents, settings, worlds, file);
     }
 
     /** Nested YAML sections become dotted keys: {@code block-ticks: {crop-growth: false}} -> {@code block-ticks.crop-growth}. */
@@ -34,7 +35,7 @@ public record Template(String id, String name, String description, List<String> 
             return out;
         }
         for (final Map.Entry<String, Object> entry : section.getValues(true).entrySet()) {
-            if (!(entry.getValue() instanceof ConfigurationSection)) {
+            if (entry.getValue() != null && !(entry.getValue() instanceof ConfigurationSection)) {
                 out.put(entry.getKey(), entry.getValue());
             }
         }

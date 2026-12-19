@@ -1,11 +1,11 @@
 package com.dreamserver.config;
 
+import com.dreamserver.template.SettingsFile;
 import com.dreamserver.template.Template;
 import com.dreamserver.template.TemplateManager;
 import java.io.File;
 import java.io.IOException;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.bukkit.configuration.ConfigurationSection;
@@ -37,26 +37,14 @@ public final class DreamConfig {
     private DreamConfig() {
     }
 
+    /** Throws when dream.yml or the active template cannot be read: going on without them could even convert the worlds. */
     public static void load() {
-        final YamlConfiguration config = YamlConfiguration.loadConfiguration(FILE);
-        config.options().setHeader(List.of(
-            "DreamServer configuration.",
-            "template: name of a file in templates/ (without .yml). Templates can extend other templates.",
-            "overrides: settings that win over the template, e.g. block-ticks: {crop-growth: false}",
-            "worlds: per-world overrides, e.g. worlds: {world_nether: {entities: {spawning: {monsters: true}}}}",
-            "Every setting with its description: /dream template settings. Defaults are vanilla behaviour.",
-            "Any setting can also be set with -Ddreamserver.<key>=<value>."
-        ));
-        if (!config.isSet("template")) {
-            config.set("template", "vanilla");
+        final YamlConfiguration config;
+        try {
+            config = SettingsFile.read(FILE);
+        } catch (final IOException ex) {
+            throw new IllegalStateException(ex.getMessage(), ex);
         }
-        if (!config.isConfigurationSection("overrides")) {
-            config.createSection("overrides");
-        }
-        if (!config.isConfigurationSection("worlds")) {
-            config.createSection("worlds");
-        }
-
         // Legacy (before templates): dab.* at the top level -> overrides.ai.dab.*
         final ConfigurationSection legacyDab = config.getConfigurationSection("dab");
         if (legacyDab != null) {
@@ -69,6 +57,7 @@ public final class DreamConfig {
         }
 
         final Map<String, Object> overrides = Template.flatten(config.getConfigurationSection("overrides"));
+        final Map<String, Object> written = new LinkedHashMap<>(overrides); // without the -D properties
         for (final String key : System.getProperties().stringPropertyNames()) {
             if (key.startsWith("dreamserver.") && !NON_SETTING_PROPERTIES.contains(key)) {
                 String setting = key.substring("dreamserver.".length());
@@ -87,12 +76,8 @@ public final class DreamConfig {
             }
         }
 
-        try {
-            config.save(FILE);
-        } catch (final IOException ex) {
-            LOGGER.warn("Could not save {}", FILE, ex);
-        }
         TemplateManager.load(config.getString("template", "vanilla"), overrides, worlds);
+        TemplateManager.writeDream(FILE, config, config.getString("template", "vanilla"), written, worlds);
         com.dreamserver.world.DreamApi.install(); // before any plugin
         LOGGER.info("Loaded {} (template: {})", FILE.getName(), TemplateManager.activeTemplate());
         TemplateManager.logSummary();
@@ -105,7 +90,7 @@ public final class DreamConfig {
 
     /** Changes the active template in dream.yml (used by /dream template use). */
     public static void setTemplate(final String template) throws IOException {
-        final YamlConfiguration config = YamlConfiguration.loadConfiguration(FILE);
+        final YamlConfiguration config = SettingsFile.read(FILE);
         config.set("template", template);
         config.save(FILE);
     }

@@ -88,6 +88,18 @@ public final class GlobalSettings {
     public boolean zstdAutoTrain = true;
     @Setting(value = "storage.container", description = "anvil (vanilla .mca, 4 KiB sectors) or dream (.dreg, no sectors, ~40% smaller); converted at startup", restart = true)
     public String regionContainer = "anvil";
+    @Setting(value = "profiler.spark", description = "The Spark profiler that comes with Paper, with its own recording in the background and /spark. false leaves only the Dream Profiler", restart = true)
+    public boolean spark = true;
+    @Setting(value = "profiler.background.enabled", description = "Dream Profiler: record by itself from the start of the server, lightly and all the time; /dream profiler open shows it")
+    public boolean profilerBackground = true;
+    @Setting(value = "profiler.background.minutes", description = "Background recording: length of each report; then the next one begins")
+    public int profilerBackgroundMinutes = 30;
+    @Setting(value = "profiler.background.keep-reports", description = "Background recording: reports kept (separate from profiler.keep-reports)")
+    public int profilerBackgroundKeep = 12;
+    @Setting(value = "profiler.background.sample-interval-ms", description = "Background recording: CPU sample period in ms")
+    public int profilerBackgroundIntervalMs = 20;
+    @Setting(value = "profiler.background.exact", description = "Background recording: also time entities, chunks, plugins and packets exactly, like a recording by hand (costs about 2% more)")
+    public boolean profilerBackgroundExact = false;
     @Setting(value = "profiler.sample-interval-ms", description = "Dream Profiler: CPU sample period in ms (lower = more detail, more overhead)")
     public int profilerIntervalMs = 10;
     @Setting(value = "profiler.instrument", description = "Dream Profiler: exact timings inside the server while recording (tick stages, entities, block entities, chunks, plugins, chunk IO)")

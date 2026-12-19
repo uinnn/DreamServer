@@ -41,6 +41,7 @@ public final class SparksFly {
     public SparksFly(final Server server) {
         this.mainThreadTaskQueue = new ConcurrentLinkedQueue<>();
         this.logger = Logger.getLogger(ID);
+        if (com.dreamserver.template.GlobalSettings.INSTANCE.spark) // DreamServer - profiler.spark
         this.logger.log(Level.INFO, "This server bundles the spark profiler. For more information please visit https://docs.papermc.io/paper/profiling");
         this.spark = PaperSparkModule.create(Compatibility.VERSION_1_0, server, this.logger, new PaperScheduler() {
             @Override
@@ -118,6 +119,7 @@ public final class SparksFly {
     }
 
     private void enable() {
+        if (!com.dreamserver.template.GlobalSettings.INSTANCE.spark) return; // DreamServer - profiler.spark
         if (!this.enabled) {
             if (GlobalConfiguration.get().spark.enabled) {
                 this.enabled = true;
@@ -151,6 +153,7 @@ public final class SparksFly {
     }
 
     private void registerCommand(final Server server) {
+        if (!com.dreamserver.template.GlobalSettings.INSTANCE.spark) return; // DreamServer - profiler.spark
         server.getCommandMap().register(COMMAND_NAME, "paper", new CommandImpl(COMMAND_NAME, this.spark.getPermissions()));
     }
 

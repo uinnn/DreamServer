@@ -22,7 +22,15 @@ public final class PaperBootstrap {
 
         getStartupVersionMessages().forEach(LOGGER::info);
         com.dreamserver.JvmFlagsCheck.run(LOGGER); // DreamServer - warn about untuned JVM flags
-        com.dreamserver.config.DreamConfig.load(); // DreamServer - load dream.yml
+        // DreamServer start - load dream.yml
+        try {
+            com.dreamserver.config.DreamConfig.load();
+        } catch (final IllegalStateException ex) { // never start with other settings than the owner's: the worlds could be converted
+            LOGGER.error("The server did not start, to protect your worlds and settings. {}", ex.getMessage());
+            LOGGER.error("Usually it is a line with the wrong spaces at its start, or a missing space after ':'. Fix it and start again.");
+            System.exit(1);
+        }
+        // DreamServer end
         com.dreamserver.profiler.ProfilerWeb.start(); // DreamServer - profiler viewer
 
         Main.main(options);

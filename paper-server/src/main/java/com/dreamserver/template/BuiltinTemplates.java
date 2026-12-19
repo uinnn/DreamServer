@@ -122,8 +122,6 @@ final class BuiltinTemplates {
                   armor-stands:
                     tick: false
                     do-collision-entity-lookups: false
-                  spawning:
-                    item-despawn-rate: 1200
             """);
         TEMPLATES.put("rankup", """
             name: Rankup
@@ -232,8 +230,7 @@ final class BuiltinTemplates {
                 continue;
             }
             try {
-                Files.writeString(file.toPath(), "# Built-in DreamServer template. Edit freely: it is never overwritten once it exists.\n"
-                    + "# Copy it to a new file to make your own template (extends: <name> inherits from another one).\n" + entry.getValue(), StandardCharsets.UTF_8);
+                Files.writeString(file.toPath(), "# dream-format: 0\n" + entry.getValue(), StandardCharsets.UTF_8); // SettingsFile adds the explanations
             } catch (final IOException ex) {
                 LOGGER.warn("Could not write {}", file, ex);
             }

@@ -179,14 +179,14 @@ final class SiteTuning {
         if (item == null || current(key) == null) throw new Refused(key + " não pode ser mudado pelo site");
         notTemporary(key);
         final Object value = text == null ? null : parse(item, text);
-        final YamlConfiguration config = YamlConfiguration.loadConfiguration(CONFIG);
+        final YamlConfiguration config = com.dreamserver.template.SettingsFile.read(CONFIG);
         final String path = "overrides." + key;
         final Object before = config.get(path);
         final String shownBefore = String.valueOf(current(key));
         write(config, path, value);
         final String shownAfter = String.valueOf(current(key));
         if (value != null && !shownAfter.equalsIgnoreCase(String.valueOf(value))) { // refused by Paper, or fixed by a -Ddreamserver property
-            write(YamlConfiguration.loadConfiguration(CONFIG), path, before);
+            write(com.dreamserver.template.SettingsFile.read(CONFIG), path, before);
             throw new Refused(key + ": o servidor não aceitou " + value + " (continua " + shownAfter + ")");
         }
         final JsonObject entry = new JsonObject();
@@ -217,7 +217,7 @@ final class SiteTuning {
             final Item item = ITEMS.get(key);
             if (item == null) throw new Refused(key + " não pode ser mudado pelo site");
             notTemporary(key);
-            final YamlConfiguration config = YamlConfiguration.loadConfiguration(CONFIG);
+            final YamlConfiguration config = com.dreamserver.template.SettingsFile.read(CONFIG);
             final Object now = config.get("overrides." + key);
             final String expected = entry.has("set") ? entry.get("set").getAsString() : null;
             if (!java.util.Objects.equals(now == null ? null : String.valueOf(now), expected)) throw new Refused(key + " foi mudado de novo depois disso; desfaça a mudança mais recente primeiro");

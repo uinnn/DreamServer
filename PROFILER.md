@@ -18,6 +18,31 @@ overrides:
 - Relatórios em `profiler/<id>.json.gz` (os 30 mais novos ficam; `profiler.keep-reports`).
 - O token de acesso fica em `profiler/.token`; apague o arquivo para gerar outro.
 
+### Gravação automática
+O profiler começa a gravar quando o servidor liga, sem comando nenhum: amostras de CPU a cada 20 ms, ticks, memória e travadas.
+`/dream profiler open` salva o que foi gravado até ali e mostra o link. A cada 30 minutos um relatório é fechado e outro começa; com o
+servidor vazio, nada é salvo. Uma gravação com `start` pausa a automática, que volta depois.
+```yaml
+overrides:
+  profiler:
+    background:
+      enabled: true            # padrão true
+      minutes: 30
+      keep-reports: 12         # os relatórios terminam em -bg e não contam em profiler.keep-reports
+      sample-interval-ms: 20
+      exact: false             # true mede também mobs, chunks, plugins e pacotes (uns 2% a mais)
+```
+
+### Desligar o Spark
+O Spark do Paper também grava sozinho desde o início. Para ficar só com o Dream Profiler:
+```yaml
+overrides:
+  profiler:
+    spark: false               # padrão true; precisa reiniciar
+```
+O `/spark` deixa de existir, e plugins que leem dados do Spark param de recebê-los. Vale também o `spark.enabled` do
+`paper-global.yml`: o Spark só liga se os dois permitirem.
+
 ### Host sem porta extra
 O site pode abrir na própria porta do jogo. `bind` e `port` deixam de valer e nenhuma outra porta fica aberta:
 ```yaml

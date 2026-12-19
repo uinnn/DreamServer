@@ -30,6 +30,8 @@ public final class TemplateManager {
     private static final Map<String, Template> TEMPLATES = new TreeMap<>();
     private static String activeTemplate = "vanilla";
     private static List<String> chain = List.of();
+    /** What the active template says, with its parents and without dream.yml. */
+    private static Map<String, Object> templateValues = new LinkedHashMap<>();
     private static Map<String, Object> resolved = new LinkedHashMap<>();
     private static Map<String, Map<String, Object>> resolvedWorlds = new LinkedHashMap<>();
     private static final List<String> WARNINGS = new ArrayList<>();
@@ -42,8 +44,9 @@ public final class TemplateManager {
     }
 
     public static synchronized void load(final String templateName, final Map<String, Object> overrides, final Map<String, Map<String, Object>> worldOverrides) {
-        WARNINGS.clear();
         BuiltinTemplates.writeMissing(DIRECTORY);
+        final Map<String, Template> before = new TreeMap<>(TEMPLATES);
+        final List<String> problems = new ArrayList<>();
         TEMPLATES.clear();
         final File[] files = DIRECTORY.listFiles((dir, name) -> name.endsWith(".yml"));
         if (files != null) {
@@ -52,10 +55,17 @@ public final class TemplateManager {
                     final Template template = Template.load(file);
                     TEMPLATES.put(template.id(), template);
                 } catch (final Exception ex) {
-                    WARNINGS.add("could not read " + file.getName() + ": " + ex.getMessage());
+                    problems.add(ex.getMessage());
+                    if (file.getName().equals(templateName + ".yml")) { // the one in use
+                        TEMPLATES.clear();
+                        TEMPLATES.putAll(before);
+                        throw new IllegalStateException(ex.getMessage(), ex);
+                    }
                 }
             }
         }
+        WARNINGS.clear();
+        WARNINGS.addAll(problems);
 
         String name = templateName == null || templateName.isBlank() ? "vanilla" : templateName;
         if (!TEMPLATES.containsKey(name)) {
@@ -75,6 +85,7 @@ public final class TemplateManager {
             settings.putAll(template.settings());
             template.worlds().forEach((world, values) -> worlds.computeIfAbsent(world, w -> new LinkedHashMap<>()).putAll(values));
         }
+        templateValues = new LinkedHashMap<>(settings);
         settings.putAll(overrides);
         settings.putAll(temporary);
         worldOverrides.forEach((world, values) -> worlds.computeIfAbsent(world, w -> new LinkedHashMap<>()).putAll(values));
@@ -88,6 +99,24 @@ public final class TemplateManager {
         final GlobalSettings global = new GlobalSettings();
         SettingsRegistry.apply(global, true, settings, WARNINGS);
         copyGlobal(global);
+    }
+
+    /** Writes dream.yml and the templates again, with every setting explained and the values their owner chose. */
+    public static synchronized void writeDream(final File file, final org.bukkit.configuration.file.YamlConfiguration yaml, final String template, final Map<String, Object> overrides, final Map<String, Map<String, Object>> worlds) {
+        SettingsFile.write(file, SettingsFile.dream(template, TEMPLATES.keySet(), overrides, worlds, templateValues, SettingsFile.notes(yaml, "overrides", overrides.keySet())));
+        for (final Template each : TEMPLATES.values()) {
+            final List<String> order = new ArrayList<>();
+            final int warnings = WARNINGS.size();
+            linearize(each.id(), new ArrayDeque<>(), order);
+            while (WARNINGS.size() > warnings) WARNINGS.remove(WARNINGS.size() - 1); // only those of the active one matter
+            final Map<String, Object> inherited = new LinkedHashMap<>();
+            for (final String id : order) if (!id.equals(each.id())) inherited.putAll(TEMPLATES.get(id).settings());
+            try {
+                SettingsFile.write(each.file(), SettingsFile.template(each, inherited, SettingsFile.notes(SettingsFile.read(each.file()), "settings", each.settings().keySet())));
+            } catch (final java.io.IOException ex) {
+                LOGGER.warn("Could not write {}", each.file(), ex);
+            }
+        }
     }
 
     /** Depth-first, parents before children, each template once; cycles are reported and cut. */
@@ -230,12 +259,26 @@ public final class TemplateManager {
 
     /** Reloads dream.yml and templates, then re-applies every loaded world. */
     public static void reload(final MinecraftServer server) {
-        DreamConfig.load();
+        problem = null;
+        try {
+            DreamConfig.load();
+        } catch (final IllegalStateException ex) { // everything stays as it was
+            problem = ex.getMessage();
+            LOGGER.error("Nothing was reloaded. {}", ex.getMessage());
+            return;
+        }
         for (final ServerLevel level : server.getAllLevels()) {
             applyWorld(level);
             applyGamerules(level);
             level.dreamRefreshAllBlockEntityTickers();
         }
+    }
+
+    private static @org.jspecify.annotations.Nullable String problem;
+
+    /** Why the last reload did nothing, or null. */
+    public static @org.jspecify.annotations.Nullable String problem() {
+        return problem;
     }
 
     /** Replaces the temporary values and applies them now (server thread). */

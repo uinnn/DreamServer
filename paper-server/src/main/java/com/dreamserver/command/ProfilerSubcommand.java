@@ -25,7 +25,7 @@ final class ProfilerSubcommand {
             case "start" -> start(sender, args.length > 2 ? parse(args[2]) : 0);
             case "stop" -> stop(sender);
             case "memory" -> memory(sender, args.length > 2 ? parse(args[2]) : 0);
-            case "open" -> open(sender, DreamProfiler.reports().stream().findFirst().orElse(null));
+            case "open" -> open(sender);
             case "status" -> status(sender);
             default -> Card.error(sender, "Usage: /dream profiler <start [minutes]|stop|status|open|memory [minutes]>");
         }
@@ -77,6 +77,7 @@ final class ProfilerSubcommand {
 
     private static void stop(final CommandSender sender) {
         final String id = DreamProfiler.stop();
+        if (id == null && background(sender, 5)) return;
         if (id == null) {
             Card.error(sender, "The profiler is not running. Use /dream profiler start.");
             return;
@@ -91,6 +92,18 @@ final class ProfilerSubcommand {
             .stat("File", "profiler/" + id + ".json.gz");
         link(card, id);
         card.send(sender);
+    }
+
+    /** Saves what is being recorded in the background and shows it as soon as it is written. */
+    private static boolean background(final CommandSender sender, final int leastSeconds) {
+        if (!DreamProfiler.saveBackground(leastSeconds, id -> net.minecraft.server.MinecraftServer.getServer().execute(() -> open(sender, id)))) return false;
+        Card.line(sender, ACCENT, ICON, "Saving what was recorded in the background, the link comes in a moment...");
+        return true;
+    }
+
+    private static void open(final CommandSender sender) {
+        final String latest = DreamProfiler.reports().stream().findFirst().orElse(null);
+        if (!background(sender, latest == null ? 5 : 60)) open(sender, latest);
     }
 
     private static void open(final CommandSender sender, final @Nullable String id) {
@@ -113,13 +126,16 @@ final class ProfilerSubcommand {
         final DreamProfiler.Status status = DreamProfiler.status();
         final Card card = Card.of(ACCENT, ICON, "Dream Profiler", status == null ? "idle" : "recording");
         if (status == null) {
-            card.description("Not recording. Start a session while the lag happens.")
+            final long background = DreamProfiler.backgroundSeconds();
+            card.description(background < 0 ? "Not recording. Start a session while the lag happens." : "Recording in the background. Start a session for exact timings of mobs, chunks and plugins.")
+                .section("Background")
+                .stat("State", background < 0 ? "off" : "recording for " + (background < 120 ? background + " s" : background / 60 + " min"), background < 0 ? Card.DIM : Card.GOOD)
                 .section("Reports")
                 .stat("Saved", DreamProfiler.reports().size())
                 .statRaw("Viewer", Card.bool(ProfilerWeb.enabled()))
                 .controls(
                     "/dream profiler start [min]", "Start recording", "/dream profiler start ",
-                    "/dream profiler open", "Open the latest report", "/dream profiler open");
+                    "/dream profiler open", "See what was recorded", "/dream profiler open");
         } else {
             card.section("Session")
                 .stat("Started by", status.startedBy(), Card.WHITE)

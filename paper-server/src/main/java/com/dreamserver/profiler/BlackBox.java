@@ -144,6 +144,7 @@ final class BlackBox {
     private void open() {
         try {
             final RecordingStream opened = new RecordingStream();
+            ProfilerSession.withoutGameEvents(opened);
             opened.setReuse(true);
             opened.setOrdered(false);
             opened.setMaxSize(32L << 20);

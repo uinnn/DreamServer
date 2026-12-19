@@ -1,0 +1,514 @@
+; What every setting does, written as comments into dream.yml and templates/*.yml, in this order.
+; "[key]" starts a setting or a section; each line below it is one comment. A test fails when a setting has no text here.
+
+[network]
+REDE: o que é enviado aos jogadores. Economiza CPU e internet. Tudo vem desligado, igual ao Paper.
+
+[network.send-together]
+Junta tudo o que um jogador vai receber e envia de uma vez, em vez de um envio por pacote.
+true: menos CPU de rede, principalmente com muita gente junta. O jogador não percebe diferença. Recomendado.
+false: como no Paper.
+[network.join-packets]
+Os pacotes de um mesmo envio dividem um espaço de memória, em vez de ter um cada.
+true: bem menos memória criada e menos CPU de rede. Rende mais com send-together ligado. Recomendado.
+false: como no Paper.
+[network.compress-once]
+Chat, placar, tab e outros textos iguais para todos são comprimidos uma vez só, e não uma vez por jogador.
+true: menos CPU de rede em servidores com muito chat ou placar animado. Recomendado.
+false: cada jogador tem a sua compressão, como no Paper.
+[network.skip-unchanged]
+Não reenvia placar, times e tab quando nada mudou. Muitos plugins repetem isso várias vezes por segundo.
+true: menos pacotes. Recomendado, a não ser que dois plugins mexam no mesmo placar, um deles por pacotes.
+false: tudo é reenviado, mesmo igual.
+[network.max-kb-per-second]
+Limite de internet por jogador, em KB por segundo. Só os chunks esperam; movimento, combate e chat nunca atrasam.
+0: sem limite. O menor limite aceito é 32.
+Aumentar: o terreno aparece mais rápido. Diminuir: gasta menos internet, e o terreno demora mais a aparecer.
+Um bom começo é 1000.
+[network.uncompressed-for]
+Conexões que não são comprimidas. Comprimir gasta CPU e não ajuda quando o proxy está na mesma máquina.
+none: comprime para todos. loopback: não comprime para esta máquina (proxy local). private: nem para a rede local.
+[network.locator-bar]
+A barra que mostra a direção dos outros jogadores.
+[network.locator-bar.every-ticks]
+De quantos em quantos ticks a barra é atualizada (20 ticks = 1 segundo).
+0: a cada movimento, como no jogo normal. É o mais pesado com muitos jogadores juntos.
+1: uma vez por tick. Parece igual e economiza muita CPU. Recomendado.
+Aumentar: economiza mais, e os pontos na barra andam aos pulinhos.
+[network.entities]
+Envio dos mobs.
+[network.entities.far-distance]
+Mobs a mais desta distância (em blocos) de todos os jogadores são enviados menos vezes.
+0: desligado. Um bom começo é 32.
+Aumentar: mais mobs continuam com movimento perfeito. Diminuir: economiza mais, e mobs distantes andam menos lisos.
+[network.entities.far-factor]
+Quantas vezes menos os mobs distantes são enviados. Só vale com far-distance ligado.
+2: metade dos envios. Aumentar: economiza mais, com movimento mais travado de longe.
+[network.chunks]
+Envio do terreno.
+[network.chunks.look-first]
+Carrega e envia primeiro os chunks para onde o jogador está olhando.
+true: o terreno à frente aparece antes. Não gasta menos, só muda a ordem. false: do mais perto ao mais longe.
+[network.chunks.share]
+Jogadores que precisam do mesmo chunk recebem o mesmo pacote, montado e comprimido uma vez só.
+true: muito menos trabalho em spawn, minas e eventos. Desligue se um plugin mudar pacotes para um jogador só (alguns usos do ProtocolLib).
+false: cada jogador tem o seu, como no Paper.
+[network.chunks.share-seconds]
+Por quantos segundos um chunk pronto fica guardado para o próximo jogador. Só vale com share ligado.
+Aumentar: mais chance de reaproveitar, com mais memória usada. Diminuir: o contrário.
+[network.chunks.share-mb]
+Memória para os chunks guardados, em MB. Na prática pode usar até o dobro.
+Aumentar: guarda mais chunks. Diminuir: libera memória, e os mais antigos são refeitos quando alguém precisar.
+[network.particles]
+Partículas.
+[network.particles.max-per-tick]
+Máximo de partículas que um jogador recebe por tick. O que passar não é enviado.
+0: sem limite. Diminuir: menos internet e menos lag no jogo de quem vê, mas efeitos grandes de plugins podem falhar. Um bom começo é 100.
+[network.sounds]
+Sons.
+[network.sounds.max-per-tick]
+Máximo de sons que um jogador recebe por tick. Música, jukebox, voz e interface sempre tocam.
+0: sem limite. Diminuir: menos barulho e pacotes em farms, com risco de faltar algum som. Um bom começo é 20.
+[network.sounds.skip-same]
+Não envia o mesmo som duas vezes no mesmo tick e no mesmo lugar (2 blocos).
+true: evita som alto e repetido em farms. false: todos são enviados.
+[network.slow]
+Proteção contra conexões lentas, que deixam dados acumulados na memória do servidor.
+[network.slow.wait-over-kb]
+Com mais do que isto (em KB) ainda por receber, os chunks do jogador esperam. Só os chunks.
+0: desligado. Um bom começo é 1024. Aumentar: tolera mais atraso, usando mais memória. Diminuir: segura os chunks mais cedo.
+[network.slow.drop-over-mb]
+Com mais do que isto (em MB) ainda por receber, o jogador é desconectado.
+0: nunca desconecta. Um bom começo é 32. Diminuir: protege mais a memória, mas pode derrubar quem tem internet ruim.
+[network.per-address]
+Limite de conexões por endereço IP, contra bots. Não vale para a própria máquina nem quando o servidor usa proxy.
+[network.per-address.open]
+Quantas conexões o mesmo IP pode ter abertas ao mesmo tempo.
+0: sem limite. Deixe folga: pessoas da mesma casa ou escola dividem o IP. Um bom começo é 10.
+[network.per-address.per-minute]
+Quantas conexões o mesmo IP pode abrir por minuto, contando quem só vê o servidor na lista.
+0: sem limite. Diminuir: barra mais bots, com risco de recusar jogadores reais. Um bom começo é 60.
+
+[ai]
+INTELIGÊNCIA DOS MOBS.
+[ai.dab]
+Mobs longe dos jogadores pensam menos vezes (DAB). É um dos maiores ganhos em servidores com muitos mobs.
+[ai.dab.enabled]
+true: mobs distantes decidem o que fazer com menos frequência. Perto dos jogadores nada muda. Recomendado.
+false: todos pensam sempre, como no Paper. Use se uma farm longe dos jogadores depender do comportamento exato.
+[ai.dab.start-distance]
+A partir de quantos blocos do jogador mais próximo os mobs começam a pensar menos.
+Aumentar: mais mobs ficam com comportamento normal, com menos economia. Diminuir: economiza mais.
+[ai.dab.max-tick-interval]
+O maior intervalo entre um pensamento e outro, em ticks (20 = 1 segundo).
+Aumentar: economiza mais, e mobs muito distantes ficam mais lentos para reagir. Diminuir: reagem melhor.
+[ai.dab.activation-dist-mod]
+Quão rápido o intervalo cresce com a distância. A conta é: distância x distância, dividida por 2 elevado a este número.
+Aumentar: o intervalo cresce devagar, com menos economia. Diminuir: cresce rápido, com mais economia.
+
+[profiler]
+PROFILER: mostra o que está pesando no servidor. Comando: /dream profiler.
+[profiler.spark]
+O Spark, o profiler que vem com o Paper. Ele também começa a gravar sozinho quando o servidor liga.
+true: o Spark e o /spark funcionam, ao lado do Dream Profiler.
+false: o Spark não liga e o /spark não existe; sobra só o Dream Profiler, sem duas gravações ao mesmo tempo.
+Atenção: plugins que leem dados do Spark (alguns placeholders, por exemplo) deixam de receber esses dados.
+[profiler.background]
+Gravação automática do Dream Profiler, desde que o servidor liga. Para ver: /dream profiler open.
+[profiler.background.enabled]
+true: grava sempre, de forma leve. Quando der lag, o que aconteceu já está gravado.
+false: só grava quando você usar /dream profiler start.
+Uma gravação feita por você pausa esta, que volta sozinha depois.
+[profiler.background.minutes]
+De quantos em quantos minutos um relatório é fechado e outro começa. Com o servidor vazio, nada é salvo.
+Aumentar: relatórios mais longos, que usam mais memória enquanto gravam. Diminuir: mais relatórios, cada um mais curto.
+[profiler.background.keep-reports]
+Quantos relatórios automáticos ficam guardados; os mais antigos são apagados. Não conta os que você gravou.
+Aumentar: mais história para consultar, com mais disco. Com 30 minutos, 12 relatórios são 6 horas.
+[profiler.background.sample-interval-ms]
+De quantos em quantos milissegundos o servidor anota o que está fazendo.
+Aumentar: mais leve e menos detalhado. Diminuir: mais detalhado e mais pesado. Evite abaixo de 10.
+[profiler.background.exact]
+Mede também o tempo exato de cada mob, chunk, plugin e pacote, como na gravação feita por você.
+true: relatório completo, mas custa uns 2% a mais do tick, o tempo todo. false: só CPU, ticks, memória e travadas.
+[profiler.web]
+O site onde os relatórios aparecem. Sem ele, os relatórios ficam só como arquivos na pasta profiler/.
+[profiler.web.enabled]
+true: o servidor abre o site, e /dream profiler open mostra o link. false: sem site.
+[profiler.web.game-port]
+Abre o site na mesma porta do Minecraft. É para hosts que não dão outra porta, como no Pterodactyl.
+true: bind e port deixam de valer. Quem joga não é afetado. false: o site usa bind e port.
+[profiler.web.bind]
+Quem pode acessar o site, quando game-port está desligado.
+127.0.0.1: só quem está na própria máquina. 0.0.0.0: qualquer um com o link.
+[profiler.web.port]
+A porta do site, quando game-port está desligado. Precisa estar liberada na host.
+[profiler.web.public-url]
+O endereço que aparece no link. default: descobre sozinho.
+Escreva algo como http://123.45.67.89:25565 só se o link sair errado.
+[profiler.web.controls]
+true: o site ganha botões para começar e parar gravações. Quem tiver o link pode usar. false: só pelo comando.
+[profiler.web.edit]
+true: dá para mudar configurações de desempenho pelo site, com desfazer. Quem tiver o link pode usar.
+false: o site só mostra. É o mais seguro.
+[profiler.black-box]
+Caixa-preta: lembra dos últimos segundos e escreve um relatório sozinha quando o servidor trava.
+[profiler.black-box.enabled]
+true: cada lag forte vira um relatório com o que aconteceu antes e durante. Recomendado. false: desligada.
+[profiler.black-box.spike-ms]
+Um tick com esta duração (em ms) já gera um relatório. O normal é até 50.
+0: ignora ticks isolados. Aumentar: só travadas maiores contam. Diminuir: mais relatórios.
+[profiler.black-box.low-tps]
+TPS abaixo disto, por alguns segundos seguidos, gera um relatório. O TPS normal é 20.
+0: ignora TPS baixo. Aumentar: mais sensível. Diminuir: só lag mais grave conta.
+[profiler.black-box.low-tps-seconds]
+Por quantos segundos seguidos o TPS precisa ficar baixo.
+Aumentar: ignora quedas curtas. Diminuir: reage mais cedo.
+[profiler.black-box.freeze-seconds]
+Servidor parado no mesmo tick por este tempo gera um relatório sem esperar destravar. 0: desligado.
+Diminuir: pega congelamentos mais curtos.
+[profiler.black-box.seconds-before]
+Quantos segundos de antes do lag entram no relatório. Aumentar: mais contexto, com um pouco mais de memória.
+[profiler.black-box.seconds-after]
+Quantos segundos continua gravando depois que o lag começa. Aumentar: relatório mais completo, que demora mais para sair.
+[profiler.black-box.deep]
+true: se o lag continuar, mede mobs, chunks e plugins com exatidão até fechar o relatório. false: só as amostras de CPU.
+[profiler.black-box.sample-interval-ms]
+Intervalo das amostras de CPU, em ms. Aumentar: mais leve. Diminuir: mais detalhe e mais peso.
+[profiler.black-box.cooldown-minutes]
+Tempo mínimo entre dois relatórios. Aumentar: evita vários relatórios do mesmo problema. Diminuir: registra mais lags seguidos.
+[profiler.black-box.keep-reports]
+Quantos relatórios da caixa-preta ficam guardados. Aumentar: mais história, com mais disco.
+[profiler.black-box.notify]
+true: avisa no chat os operadores online, com o link do relatório. false: grava em silêncio.
+[profiler.history]
+Histórico: um resumo por minuto e uma lista do que mudou, para comparar dias e semanas no site.
+[profiler.history.enabled]
+true: guarda TPS, memória, jogadores, quedas e mudanças de plugins. Ocupa uns 3 MB em 30 dias. false: desligado.
+[profiler.history.days]
+Quantos dias o histórico guarda. Aumentar: compara períodos mais longos, com mais disco.
+[profiler.sample-interval-ms]
+Nas gravações feitas por você: intervalo das amostras de CPU, em ms.
+Aumentar: mais leve e menos detalhado. Diminuir: mais detalhado e mais pesado.
+[profiler.instrument]
+true: mede o tempo exato de mobs, chunks, plugins e pacotes enquanto você grava. false: gravação mais leve, sem essas abas.
+[profiler.instrument-every]
+Mede 1 tick a cada tantos. 1: todos, exato e mais pesado. 4: um quarto do custo, com as mesmas médias.
+Aumentar: mais leve e menos preciso.
+[profiler.stage-depth]
+Em quantos níveis cada etapa do tick é dividida. Aumentar: mais detalhe e mais custo. Diminuir: mais simples e leve.
+[profiler.max-minutes]
+Uma gravação feita por você para sozinha depois deste tempo, em minutos.
+[profiler.keep-reports]
+Quantas das suas gravações ficam guardadas. As mais antigas são apagadas.
+
+[storage]
+MUNDO NO DISCO: tamanho e velocidade dos arquivos. Faça backup do mundo antes de mudar container, chunk-format ou prune-virgin.
+[storage.container]
+O tipo de arquivo do mundo. A troca é feita ao ligar o servidor, e dá para voltar.
+anvil: os .mca normais, que abrem no Paper e em ferramentas como o MCA Selector.
+dream: arquivos .dreg, uns 40% menores. Só o DreamServer lê.
+[storage.chunk-format]
+Como cada chunk é gravado.
+nbt: o formato normal. lucid: salva e carrega muito mais rápido e ocupa menos. Precisa de container: dream.
+Antes de mudar a versão do Minecraft, volte para nbt e ligue o servidor uma vez. O anti-xray do Paper desativa o lucid.
+[storage.fast-deflate]
+true: jeito mais rápido de ler e gravar o formato normal, com arquivos iguais aos do Paper. false: o código original.
+[storage.deflate-level]
+Força da compressão quando region-file-compression=deflate no server.properties. De 1 a 9.
+Aumentar: arquivos menores e mais CPU ao salvar. Diminuir: o contrário.
+[storage.zstd-level]
+Força da compressão quando region-file-compression=zstd no server.properties. De 1 a 22.
+3 já é ótimo. Aumentar: arquivos menores e mais CPU ao salvar; 6 economiza uns 10%. Carregar não muda.
+[storage.zstd-dictionary]
+Dicionário que melhora o zstd, aprendido com o seu próprio mundo.
+auto: usa o mais novo. none: sem dicionário. Ou o número de um dicionário. Nunca apague a pasta zstd-dictionaries.
+[storage.zstd-auto-train]
+true: cria o dicionário sozinho quando o zstd está ligado e ainda não existe um. false: só com /dream region train.
+[storage.zstd-train-samples]
+Quantos chunks são lidos para criar o dicionário. Aumentar: pode comprimir um pouco melhor e demora mais.
+[storage.convert-on-startup]
+Reescreve o mundo inteiro nesta compressão ao ligar o servidor. Use uma vez e volte para none.
+none: não mexe. deflate: formato normal. zstd: formato rápido, que só o DreamServer lê.
+[storage.save]
+O que deixar de salvar, para economizar disco.
+[storage.save.drop-light]
+true: não salva a luz. Arquivos uns 18% menores junto com drop-heightmaps, mas cada chunk gasta CPU para refazer a luz ao carregar.
+false: salva a luz, como no Paper. Melhor para quem tem disco sobrando.
+[storage.save.drop-heightmaps]
+true: não salva os mapas de altura, que são refeitos ao carregar. false: salva, como no Paper.
+[storage.save.lean-entities]
+true: não salva dados de mobs que são iguais ao padrão. O ganho é pequeno, uns 4% dos arquivos de entidades. false: salva tudo.
+[storage.cold-tier]
+Comprime mais as regiões que ninguém usa há dias. Precisa de container: dream.
+[storage.cold-tier.enabled]
+true: ao ligar, regiões paradas ficam menores e carregam na mesma velocidade. false: desligado.
+[storage.cold-tier.idle-hours]
+Há quantas horas a região precisa estar sem mudanças. Aumentar: mexe só no que está parado há mais tempo.
+[storage.cold-tier.zstd-level]
+Força da compressão dessas regiões. 19: pequeno. 22: o menor possível, bem mais lento.
+[storage.cold-tier.max-seconds]
+Tempo máximo gasto nisso cada vez que o servidor liga. O resto fica para a próxima. Aumentar: termina antes, e o servidor demora mais a ligar.
+[storage.prune-virgin]
+CUIDADO: apaga do disco os chunks onde nenhum jogador ficou por perto. Eles são gerados de novo quando alguém chega.
+[storage.prune-virgin.enabled]
+true: economiza disco. Construções feitas por WorldEdit ou plugins em áreas sem jogadores por perto podem SUMIR.
+false: nada é apagado. Recomendado em mapas prontos, prison, rankup e lobby.
+[storage.prune-virgin.max-inhabited-ticks]
+Quanto tempo de jogadores por perto um chunk ainda pode ter e ser apagado, em ticks. 0: só os nunca visitados. 1200: até 1 minuto.
+Aumentar: apaga mais, inclusive lugares por onde alguém passou.
+[storage.prune-virgin.keep-spawn-radius]
+Chunks a até esta distância do spawn nunca são apagados. Aumentar: protege uma área maior.
+[storage.prune-virgin.max-seconds]
+Tempo máximo gasto nisso cada vez que o servidor liga.
+
+[pregen]
+PRÉ-GERAÇÃO DO MAPA: usada pelo /dream pregen.
+[pregen.max-mspt]
+Com jogadores online, gera mais devagar quando o tick médio passa disto, em ms. O limite para 20 TPS é 50.
+Aumentar: gera mais rápido, com mais risco de lag. Diminuir: mais cuidadoso e mais lento.
+[pregen.max-in-flight]
+Quantos chunks são gerados ao mesmo tempo. 0: decide pelo número de processadores.
+Aumentar: mais rápido, com mais CPU e memória.
+[pregen.auto-resume]
+true: continua sozinha depois de reiniciar. false: você retoma com /dream pregen resume.
+[pregen.pause-with-players]
+true: só trabalha com o servidor vazio. false: trabalha sempre, recuando quando há lag.
+
+[areas]
+ÁREAS E MINAS: usadas pelo /dream model.
+[areas.reset-ms-per-tick]
+Quanto de cada tick (em ms) pode ser usado para restaurar áreas e minas.
+Aumentar: a mina volta mais rápido, com risco de lag. Diminuir: mais suave e mais demorado.
+
+[combat]
+COMBATE: só serve para plugins que usam os eventos do DreamServer.
+[combat.seconds]
+Segundos sem bater nem apanhar até o jogador ser considerado fora de combate.
+
+[players]
+JOGADORES: regras que valem para o servidor inteiro.
+[players.advancements]
+true: conquistas funcionam. false: ninguém ganha conquistas, e o servidor não gasta CPU conferindo.
+[players.statistics]
+true: conta estatísticas (blocos quebrados, mortes...). false: não conta; placares e plugins que usam estatísticas param.
+[players.recipe-unlocks]
+true: receitas são liberadas no livro conforme o jogador pega itens. false: nada é liberado. Dá para fabricar do mesmo jeito.
+[players.hunger]
+true: a fome diminui. false: a barra de fome nunca cai.
+[players.fall-damage]
+true: cair machuca. false: jogadores não levam dano de queda.
+[players.item-durability]
+true: ferramentas e armaduras gastam. false: nunca gastam nem quebram.
+[players.item-pickup]
+true: jogadores pegam itens do chão. false: não pegam.
+[players.damage]
+true: jogadores levam dano. false: não levam nenhum, a não ser do vazio e do /kill.
+[players.xp-orbs]
+true: bolinhas de experiência aparecem. false: não aparecem, e essa experiência se perde.
+
+[block-ticks]
+CRESCIMENTO E MUDANÇAS NATURAIS DOS BLOCOS. Desligar o que não usa economiza CPU.
+[block-ticks.random-ticks]
+Chave geral. true: vale cada opção abaixo. false: NADA disto acontece, não importa o que as outras digam.
+[block-ticks.crop-growth]
+Trigo, cenoura, batata, abóbora, melancia, fungo do Nether, cacau e frutinhas. true: crescem. false: ficam paradas.
+[block-ticks.sapling-growth]
+Mudas. true: viram árvores com o tempo. false: só com farinha de osso.
+[block-ticks.plant-growth]
+Cana, cacto, bambu, alga, trepadeira, coro e cogumelos. true: crescem. false: ficam como estão.
+[block-ticks.grass-spread]
+Grama, micélio e nílio. true: se espalham e morrem no escuro. false: não mudam.
+[block-ticks.leaf-decay]
+Folhas sem tronco por perto. true: somem com o tempo. false: ficam para sempre.
+[block-ticks.ice-and-snow-melt]
+Gelo e neve perto de luz. true: derretem. false: nunca derretem.
+[block-ticks.copper-oxidation]
+Cobre. true: fica verde com o tempo. false: mantém a cor.
+[block-ticks.farmland-moisture]
+Terra arada. true: seca sem água e volta a ser terra. false: fica como está.
+[block-ticks.amethyst-growth]
+Ametista. true: os cristais crescem. false: não crescem.
+[block-ticks.dripstone]
+Estalactites. true: crescem e pingam, enchendo caldeirões. false: ficam paradas.
+[block-ticks.eggs]
+Ovos de tartaruga e de farejador. true: chocam. false: nunca chocam.
+[block-ticks.fluid-random-ticks]
+Lava que põe fogo em blocos por perto. true: acontece. false: a lava não inicia incêndios.
+[block-ticks.disabled-blocks]
+Outros blocos que você quer parar, pelo nome. Exemplo: [minecraft:sugar_cane, minecraft:vine]
+
+[block-physics]
+FÍSICA DOS BLOCOS.
+[block-physics.water-flow]
+true: a água escorre. false: fica parada onde foi colocada.
+[block-physics.lava-flow]
+true: a lava escorre. false: fica parada.
+[block-physics.fire-spread]
+true: o fogo se espalha e queima blocos. false: não se espalha nem destrói.
+[block-physics.gravity]
+true: areia, cascalho, bigorna e concreto em pó caem. false: flutuam.
+[block-physics.precipitation-effects]
+true: chuva e neve acumulam neve, congelam água e enchem caldeirões. false: são só visuais.
+[block-physics.lightning]
+true: tempestades soltam raios. false: sem raios.
+[block-physics.explosion-block-damage]
+true: TNT, creepers e cristais quebram blocos. false: as explosões só machucam.
+[block-physics.farmland-trampling]
+true: pular na terra arada estraga a plantação. false: não estraga.
+[block-physics.coral-death]
+true: coral morre fora da água. false: continua colorido.
+
+[block-entities]
+BLOCOS QUE TRABALHAM: funis, fornalhas, geradores de mobs...
+[block-entities.ticking]
+Chave geral. true: vale cada opção abaixo. false: NENHUM desses blocos trabalha.
+[block-entities.hoppers]
+true: funis movem itens. false: param. Costumam ser os blocos mais pesados do servidor.
+[block-entities.furnaces]
+true: fornalhas, fornos e defumadores funcionam. false: não assam nada.
+[block-entities.brewing-stands]
+true: suportes de poções funcionam. false: não fazem poções.
+[block-entities.beacons]
+true: sinalizadores dão efeitos. false: não dão.
+[block-entities.spawners]
+true: geradores criam mobs. false: ficam parados.
+[block-entities.campfires]
+true: fogueiras assam comida. false: não assam.
+[block-entities.disabled-ticking]
+Outros tipos que você quer parar, pelo nome. Exemplo: [minecraft:sculk_sensor, minecraft:conduit]
+[block-entities.decorative-types]
+Tipos que viram só enfeite: aparecem, mas não abrem, não guardam itens e não gastam CPU. Exemplo: [minecraft:hopper]
+
+[entities]
+MOBS E ITENS NO CHÃO.
+[entities.ai]
+Quais mobs pensam e andam. Sem inteligência, o mob fica parado, mas ainda leva dano e aparece.
+[entities.ai.monsters]
+true: monstros andam e atacam. false: ficam parados.
+[entities.ai.animals]
+true: animais andam e se comportam. false: ficam parados.
+[entities.ai.ambient]
+true: morcegos voam. false: ficam parados.
+[entities.ai.water]
+true: peixes, lulas e golfinhos nadam. false: ficam parados.
+[entities.ai.villagers]
+true: aldeões e vendedores trabalham e andam. false: ficam parados. São dos mobs mais pesados.
+[entities.ai.golems]
+true: golens andam e defendem. false: ficam parados.
+[entities.ai.disabled-types]
+Outros mobs sem inteligência, pelo nome. Exemplo: [minecraft:zombie]
+[entities.spawning]
+Quais mobs nascem sozinhos. Não afeta geradores, ovos, comandos e plugins.
+[entities.spawning.monsters]
+true: monstros nascem no escuro. false: não nascem.
+[entities.spawning.animals]
+true: animais nascem sozinhos. false: não nascem.
+[entities.spawning.ambient]
+true: morcegos nascem. false: não nascem.
+[entities.spawning.water]
+true: mobs aquáticos nascem. false: não nascem.
+[entities.spawning.disabled-types]
+Outros mobs que não devem nascer sozinhos, pelo nome. Exemplo: [minecraft:creeper, minecraft:phantom]
+[entities.limits]
+Limite por chunk, contra lag. O que é criado por comando ou plugin nunca é barrado.
+[entities.limits.items-per-chunk]
+Máximo de itens no chão em um chunk. O que passar SOME. -1: sem limite. Um bom começo é 400.
+Diminuir: protege mais contra lag, com risco de perder itens de jogadores em farms.
+[entities.limits.xp-orbs-per-chunk]
+Máximo de bolinhas de experiência em um chunk. -1: sem limite. Um bom começo é 100.
+[entities.limits.mobs-per-chunk]
+Máximo de mobs em um chunk, para os que nascem, procriam ou saem de geradores. -1: sem limite. Um bom começo é 120.
+Diminuir: menos lag, e farms grandes de animais param de crescer antes.
+[entities.breeding]
+true: animais procriam. false: não procriam.
+[entities.chicken-eggs]
+true: galinhas botam ovos. false: não botam.
+[entities.sheep-eat-grass]
+true: ovelhas comem grama e recuperam a lã. false: não comem, e a lã tosquiada não volta.
+[entities.enderman-block-pickup]
+true: endermen pegam e colocam blocos. false: não mexem nos blocos.
+[entities.push]
+true: mobs e jogadores se empurram. false: passam uns pelos outros. Economiza CPU com muitos mobs juntos.
+[entities.portal-travel]
+true: mobs, itens e carrinhos atravessam portais. false: só jogadores atravessam.
+[entities.mob-fall-damage]
+true: mobs levam dano de queda. false: não levam. Farms que matam por queda deixam de funcionar.
+
+[world]
+MUNDO.
+[world.block-drops]
+true: blocos quebrados soltam itens. false: não soltam nada.
+[world.weather-cycle]
+true: o clima muda sozinho. false: fica como está.
+[world.nether-portals]
+true: portais do Nether podem ser acesos e usados. false: não funcionam.
+[world.end-portals]
+true: portais do End funcionam. false: não funcionam.
+[world.raids]
+true: invasões de vilas acontecem. false: não acontecem.
+[world.view-distance]
+Até quantos chunks os jogadores veem neste mundo. -1: usa o server.properties.
+Aumentar: veem mais longe, com mais memória e internet. Diminuir: mais leve.
+[world.simulation-distance]
+Até quantos chunks dos jogadores o mundo funciona (mobs, plantas, funis). -1: usa o server.properties.
+Aumentar: mais coisas funcionam longe, com muito mais CPU. Diminuir: é um dos ajustes que mais reduzem lag.
+[world.difficulty]
+peaceful, easy, normal ou hard. default: não muda a do mundo.
+[world.pvp]
+true: jogadores podem se atacar. false: não podem. default: usa o server.properties.
+[world.fixed-time]
+Trava a hora do dia. -1: o dia passa normalmente. 6000: sempre meio-dia. 18000: sempre meia-noite.
+[world.spawners]
+Grupos e visitantes que aparecem sozinhos.
+[world.spawners.phantoms]
+true: phantoms atacam quem não dorme. false: não aparecem.
+[world.spawners.patrols]
+true: patrulhas de saqueadores aparecem. false: não aparecem.
+[world.spawners.wandering-traders]
+true: o vendedor ambulante aparece. false: não aparece.
+[world.spawners.cats]
+true: gatos nascem em vilas e cabanas. false: não nascem.
+[world.spawners.village-sieges]
+true: zumbis atacam vilas à noite. false: não atacam.
+[world.spawn-limits]
+Quantos mobs podem existir por jogador, antes de parar de nascer. -1: usa o bukkit.yml.
+[world.spawn-limits.monsters]
+Monstros. Aumentar: mais monstros e mais lag. Diminuir: menos monstros, farms rendem menos.
+[world.spawn-limits.animals]
+Animais. Aumentar: mais animais. Diminuir: menos.
+[world.spawn-limits.water-animals]
+Lulas e golfinhos. Aumentar: mais. Diminuir: menos.
+[world.spawn-limits.water-ambient]
+Peixes. Aumentar: mais. Diminuir: menos.
+[world.spawn-limits.ambient]
+Morcegos. Aumentar: mais. Diminuir: menos. 0: nenhum, e ninguém sente falta.
+[world.ticks-per-spawn]
+De quantos em quantos ticks o servidor tenta criar mobs. -1: usa o bukkit.yml.
+[world.ticks-per-spawn.monsters]
+Monstros. Aumentar: tenta menos vezes, com menos CPU e monstros demorando mais a nascer. Diminuir: o contrário.
+[world.ticks-per-spawn.animals]
+Animais. Aumentar: tenta menos vezes. Diminuir: tenta mais.
+[world.disabled-structures]
+Estruturas que não são geradas em chunks novos, pelo nome. Exemplo: [minecraft:village_plains, minecraft:mansion]
+
+[gamerules]
+REGRAS DO JOGO (gamerules): aplicadas toda vez que o servidor liga ou recarrega. Escreva a regra e o valor, um por linha.
+Exemplo:
+    keep_inventory: true
+    random_tick_speed: 3
+
+[paper-world]
+OPÇÕES DO PAPER POR MUNDO: qualquer opção do paper-world-defaults.yml, com os mesmos nomes. O que estiver aqui vence aquele arquivo.
+A lista completa, com explicação, está em docs.papermc.io. Exemplo:
+    collisions:
+      max-entity-collisions: 2
+    misc:
+      redstone-implementation: alternate-current
+Nesse exemplo, cada mob empurra no máximo 2 outros (o normal é 8) e a redstone usa um modo mais leve.
+
+[paper-global]
+OPÇÕES DO PAPER PARA O SERVIDOR: qualquer opção do paper-global.yml, com os mesmos nomes. Exemplo:
+    misc:
+      compression-level: 4
+Nesse exemplo, a compressão da rede gasta cerca de metade do tempo com 4% a mais de internet (o normal é 6; de 1 a 9).

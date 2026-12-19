@@ -37,6 +37,7 @@ DreamServer é um fork do [Paper](https://github.com/PaperMC/Paper) com melhoria
 
 ## Templates (ver TEMPLATES.md)
 - Novo interruptor = um campo com `@Setting("categoria.nome")` em `WorldSettings` (por mundo) ou `GlobalSettings` (servidor) + um gancho `// DreamServer - template ...` no código do jogo.
+- Toda opção nova precisa de um texto em `paper-server/src/main/resources/dream-settings.txt` (vai para o `dream.yml` e os templates); um teste falha sem ele.
 - O valor padrão do campo é SEMPRE o comportamento vanilla/Paper (o template `vanilla` não muda nada). Valores "não mexer" usam `-1` ou `"default"`.
 - Ganchos em código que só existe nos patches de feature do Paper (ex.: Moonrise) causam conflito no `fixupSourcePatches`: prefira pontos de entrada vanilla (`BlockStateBase.tick`, `FluidState.tick`, etc.).
 - Rode `fixupSourcePatches` e `rebuildPatches` em chamadas separadas e nunca com a saída cortada (pipe para `head`/`tail`): interromper o `rebuildPatches` apaga os patches.

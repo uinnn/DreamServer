@@ -28,6 +28,8 @@ final class ProfilerSession {
     final long startMillis;
     final long startNanos;
     private final long endNanos; // 0 while recording
+    /** Started by the server itself, always on. */
+    static final String BACKGROUND = "server";
     final String startedBy;
     final long maxNanos;
     final int intervalMillis;
@@ -102,13 +104,15 @@ final class ProfilerSession {
         this.frameIds.defaultReturnValue(-1);
         this.series = new SecondSeries(this.startNanos);
         this.stream = new RecordingStream();
+        withoutGameEvents(this.stream);
         this.stream.setReuse(true);
         this.stream.setOrdered(false);
         this.stream.enable("jdk.ExecutionSample").withPeriod(Duration.ofMillis(intervalMillis));
         // only class and thread are used: walking the stack of every allocation sample would be the expensive part
         this.stream.enable("jdk.ObjectAllocationSample").with("throttle", "500/s").withoutStackTrace();
         this.stream.enable("jdk.GarbageCollection");
-        this.stream.enable("jdk.CPULoad").withPeriod(Duration.ofSeconds(1));
+        // Windows machines with broken performance counters print a warning every second for this; the CPU of the process is known without it
+        if (!startedBy.equals(BACKGROUND) || !System.getProperty("os.name", "").startsWith("Windows")) this.stream.enable("jdk.CPULoad").withPeriod(Duration.ofSeconds(1));
         this.stream.enable("jdk.JavaMonitorEnter").withThreshold(Duration.ofMillis(5)).withoutStackTrace();
         this.stream.onEvent("jdk.ExecutionSample", this::onSample);
         this.stream.onEvent("jdk.ObjectAllocationSample", this::onAllocation);
@@ -133,6 +137,13 @@ final class ProfilerSession {
         this.frameIds.defaultReturnValue(-1);
         this.series = new SecondSeries(startNanos);
         this.stream = null;
+    }
+
+    /** The game's own events are on for every recording and cost a string and a map lookup for each packet; nothing here reads them. */
+    static void withoutGameEvents(final RecordingStream stream) {
+        for (final String event : new String[] {"NetworkSummary", "PacketSent", "PacketReceived", "ServerTickTime", "ChunkGeneration", "ChunkRegionRead", "ChunkRegionWrite", "StructureGeneration", "LoadWorld", "ClientFps"}) {
+            stream.disable("minecraft." + event);
+        }
     }
 
     static String frameName(final RecordedFrame frame) {

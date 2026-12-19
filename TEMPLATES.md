@@ -21,6 +21,13 @@ Também vale `-Ddreamserver.<chave>=<valor>` na linha de comando (ex.: `-Ddreams
 
 **Prioridade:** padrão (vanilla) < templates pais < template ativo < `overrides` < seção `worlds` do template < `worlds` do `dream.yml`.
 
+**Todas as opções estão no próprio arquivo.** O servidor escreve no `dream.yml` e nos templates cada opção que existe, com a explicação
+do que muda ao ligar, desligar, aumentar ou diminuir. As que você não escolheu ficam com `#` na frente, mostrando o valor em uso: para
+mudar, apague o `#` e troque o valor. Seus valores e os comentários no fim das linhas deles ficam; o arquivo de antes deste formato vira
+`dream.yml.old`.
+
+**Erro de digitação:** o servidor não liga (ou não recarrega) e diz a linha, em vez de ignorar o arquivo. Nada é sobrescrito.
+
 ## Criando templates
 Qualquer `.yml` em `templates/` é um template; o nome do arquivo é o id.
 ```yaml
@@ -38,7 +45,7 @@ worlds:
       ai:
         monsters: false
 ```
-Os templates embutidos são escritos uma vez e nunca sobrescritos: edite à vontade.
+Os valores dos templates embutidos são escritos uma vez e nunca trocados: edite à vontade.
 
 ## Comandos (`dreamserver.command.dream`, op)
 | Comando | O que faz |
@@ -90,7 +97,7 @@ Use `/dream template settings` para a lista viva com descrições. Resumo:
 - `gamerules.<nome>: valor` — qualquer gamerule, por mundo.
 - `paper-world.<caminho>` — qualquer opção de `paper-world-defaults.yml` (ex.: `paper-world.misc.redstone-implementation: alternate-current`).
 - `paper-global.<caminho>` — qualquer opção de `paper-global.yml`.
-  Exemplos úteis: `paper-world.entities.spawning.item-despawn-rate: 1200` (itens somem em 1 min),
+  (O tempo até um item no chão sumir não é do Paper: fica em `item-despawn-rate`, no `spigot.yml`.) Exemplos úteis:
   `paper-world.tick-rates.hopper-transfer: 8`, `paper-world.collisions.max-entity-collisions: 2`,
   `paper-world.entities.armor-stands.tick: false`.
   Os valores são aplicados na memória (os arquivos do Paper não são alterados) e voltam ao original quando o template deixa de defini-los.

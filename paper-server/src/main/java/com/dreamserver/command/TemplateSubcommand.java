@@ -36,6 +36,7 @@ final class TemplateSubcommand {
             case "use" -> use(sender, args);
             case "reload" -> {
                 TemplateManager.reload(MinecraftServer.getServer());
+                if (failed(sender)) return;
                 Card.line(sender, Card.TEMPLATE, "item/book", "Reloaded. Active template: " + TemplateManager.activeTemplate()
                     + (TemplateManager.warnings().isEmpty() ? "" : " (" + TemplateManager.warnings().size() + " warning(s) in console)"));
             }
@@ -141,6 +142,13 @@ final class TemplateSubcommand {
             + ". Settings marked (restart) in /dream template settings take full effect after a restart.");
     }
 
+    /** Tells why nothing was reloaded. */
+    private static boolean failed(final CommandSender sender) {
+        if (TemplateManager.problem() == null) return false;
+        Card.error(sender, "Nothing was reloaded. " + TemplateManager.problem());
+        return true;
+    }
+
     private static void settings(final CommandSender sender, final String filter) {
         final Card card = Card.of(Card.TEMPLATE, "item/comparator", "Settings", filter.isEmpty() ? "every template key" : "matching " + filter);
         String group = "";
@@ -223,7 +231,13 @@ final class TemplateSubcommand {
         }
         final String world = unset ? (args.length > 3 ? args[3] : null) : (args.length > 4 ? args[4] : null);
         final File file = new File(System.getProperty("dreamserver.config", "dream.yml"));
-        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        final YamlConfiguration config;
+        try {
+            config = com.dreamserver.template.SettingsFile.read(file);
+        } catch (final java.io.IOException ex) {
+            Card.error(sender, ex.getMessage());
+            return;
+        }
         final String path = (world == null ? "overrides." : "worlds." + world + ".") + key;
         if (unset) {
             config.set(path, null);
@@ -246,6 +260,7 @@ final class TemplateSubcommand {
             return;
         }
         TemplateManager.reload(MinecraftServer.getServer());
+        if (failed(sender)) return;
         Card.line(sender, Card.TEMPLATE, "item/comparator", (unset ? "Removed " : "Set ") + path + (unset ? "" : " = " + args[3]) + " (dream.yml) and reloaded.");
     }
 

@@ -39,6 +39,10 @@ def compile_changed():
     changed = [str(p) for s in SOURCES for p in s.rglob("*.java") if p.stat().st_mtime > since]
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
+    resources = ROOT / "paper-server/src/main/resources"
+    for source, target in [(p, OUT / p.relative_to(resources)) for p in resources.glob("*.txt")] + [(p, OUT / "profiler-web" / p.name) for p in (ROOT / "profiler-web").glob("*.*")]:
+        target.parent.mkdir(exist_ok=True)
+        shutil.copy(source, target)
     if changed:
         args = OUT.parent / "dev-args.txt"
         quote = lambda s: '"' + s.replace("\\", "/") + '"'

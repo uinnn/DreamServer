@@ -1,5 +1,5 @@
 // Dream Profiler viewer. No dependencies: the server serves these files from its jar. This file only finds the page to show.
-import { esc, bytes, dur, fmt, idDate, isAuto, isMemory, pill } from "./util.js";
+import { esc, bytes, dur, fmt, idDate, isAuto, isBackground, isMemory, pill } from "./util.js";
 import { api, readToken, report } from "./net.js";
 import { renderReport } from "./report.js";
 import { renderMemory } from "./memory.js";
@@ -11,7 +11,7 @@ import { renderPlan } from "./plan.js";
 import { renderWeek } from "./week.js";
 
 const $app = document.getElementById("app"), $crumbs = document.getElementById("crumbs"), $tip = document.getElementById("tip");
-const ID = /^\d{8}-\d{6}(-auto|-mem)?$/;
+const ID = /^\d{8}-\d{6}(-auto|-mem|-bg)?$/;
 
 document.getElementById("theme").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -62,17 +62,17 @@ async function route() {
 // ---------------------------------------------------------------- list
 let kind = "all";
 function renderList(data) {
-  const kinds = { all: ["Todos", () => true], manual: ["Gravações", (r) => !isAuto(r.id) && !isMemory(r.id)], auto: ["Caixa-preta", (r) => isAuto(r.id)], memory: ["Memória", (r) => isMemory(r.id)] };
+  const kinds = { all: ["Todos", () => true], manual: ["Gravações", (r) => !isAuto(r.id) && !isMemory(r.id) && !isBackground(r.id)], background: ["Automáticas", (r) => isBackground(r.id)], auto: ["Caixa-preta", (r) => isAuto(r.id)], memory: ["Memória", (r) => isMemory(r.id)] };
   const running = data.running ? `<div class="finding good"><span class="dot" aria-hidden="true">●</span><div><div class="ftitle">Gravando agora</div><div class="muted">Iniciada por ${esc(data.running.startedBy)} · ${dur(data.running.elapsedSeconds * 1000)} · ${fmt(data.running.ticks, 0)} ticks. Pare em <a href="#/live">Ao vivo</a> ou com <code>/dream profiler stop</code>.</div></div></div>` : "";
   if (!data.reports.length) {
-    $app.innerHTML = `<div class="stack">${running}<div class="card empty"><p><b>Nenhum relatório ainda.</b></p><p>Grave com <code>/dream profiler start</code>, espere o lag e pare com <code>/dream profiler stop</code>.<br>Ou ligue a caixa-preta (<code>profiler.black-box.enabled</code>), que grava sozinha.</p></div></div>`;
+    $app.innerHTML = `<div class="stack">${running}<div class="card empty"><p><b>Nenhum relatório ainda.</b></p><p>Use <code>/dream profiler open</code> para ver o que já foi gravado sozinho, ou grave com <code>/dream profiler start</code>, espere o lag e pare com <code>/dream profiler stop</code>.<br>Ou ligue a caixa-preta (<code>profiler.black-box.enabled</code>), que grava sozinha.</p></div></div>`;
     return;
   }
   const list = data.reports.filter((r) => kinds[kind][1](r)), days = new Map();
   for (const r of list) { const d = idDate(r.id).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); if (!days.has(d)) days.set(d, []); days.get(d).push(r); }
   $app.innerHTML = `<div class="report-head"><div><div class="muted small">Relatórios</div><div class="rtitle">${data.reports.length} salvos</div></div><div class="seg" id="kinds">${Object.entries(kinds).map(([k, [label, f]]) => `<button type="button" data-k="${k}" class="${k === kind ? "on" : ""}">${label} ${data.reports.filter(f).length}</button>`).join("")}</div></div>
     <div class="stack">${running}${[...days].map(([day, rs]) => `<div class="card"><h2>${esc(day)}</h2><div class="list">${rs.map((r) => `<div class="report">${isMemory(r.id) ? `<span class="nobox"></span>` : `<input type="checkbox" value="${r.id}" aria-label="Escolher para comparar">`}
-      <a href="#/r/${r.id}"><b>${idDate(r.id).toLocaleTimeString("pt-BR")}</b> ${isAuto(r.id) ? pill("caixa-preta", "warn") : isMemory(r.id) ? pill("memória", "info") : pill("gravação")}</a><span class="muted">${bytes(r.size)}</span></div>`).join("")}</div></div>`).join("") || `<div class="card empty">Nenhum relatório deste tipo.</div>`}</div>
+      <a href="#/r/${r.id}"><b>${idDate(r.id).toLocaleTimeString("pt-BR")}</b> ${isAuto(r.id) ? pill("caixa-preta", "warn") : isMemory(r.id) ? pill("memória", "info") : isBackground(r.id) ? pill("automática") : pill("gravação")}</a><span class="muted">${bytes(r.size)}</span></div>`).join("")}</div></div>`).join("") || `<div class="card empty">Nenhum relatório deste tipo.</div>`}</div>
     <div class="dock" id="dock" hidden><span></span><button class="btn primary" id="compare" type="button">Comparar</button></div>`;
   document.querySelectorAll("#kinds button").forEach((b) => b.addEventListener("click", () => { kind = b.dataset.k; renderList(data); }));
   const boxes = [...$app.querySelectorAll("input[type=checkbox]")], picked = [], dock = document.getElementById("dock");
