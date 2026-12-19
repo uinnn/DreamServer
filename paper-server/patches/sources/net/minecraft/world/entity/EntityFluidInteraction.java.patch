@@ -12,3 +12,30 @@
                              }
                          }
                      }
+@@ -137,7 +_,7 @@
+     }
+ 
+     private EntityFluidInteraction.Tracker getOrCreateTrackerFor(final Holder<Fluid> fluidType) {
+-        for (EntityFluidInteraction.Tracker tracker : this.fluidTrackers) {
++        for (int dreamIndex = 0, dreamSize = this.fluidTrackers.size(); dreamIndex < dreamSize; ++dreamIndex) { final EntityFluidInteraction.Tracker tracker = this.fluidTrackers.get(dreamIndex); // DreamServer - indexed loop, no iterator allocation
+             if (tracker.fluidType.equals(fluidType)) {
+                 return tracker;
+             }
+@@ -168,7 +_,7 @@
+     public double getFluidHeight(final TagKey<Fluid> fluid) {
+         double height = 0.0;
+ 
+-        for (EntityFluidInteraction.Tracker tracker : this.fluidTrackers) {
++        for (int dreamIndex = 0, dreamSize = this.fluidTrackers.size(); dreamIndex < dreamSize; ++dreamIndex) { final EntityFluidInteraction.Tracker tracker = this.fluidTrackers.get(dreamIndex); // DreamServer - indexed loop, no iterator allocation
+             if (tracker.height > height && tracker.fluidType.is(fluid)) {
+                 height = tracker.height;
+             }
+@@ -182,7 +_,7 @@
+     }
+ 
+     public boolean isEyeInFluid(final TagKey<Fluid> fluid) {
+-        for (EntityFluidInteraction.Tracker tracker : this.fluidTrackers) {
++        for (int dreamIndex = 0, dreamSize = this.fluidTrackers.size(); dreamIndex < dreamSize; ++dreamIndex) { final EntityFluidInteraction.Tracker tracker = this.fluidTrackers.get(dreamIndex); // DreamServer - indexed loop, no iterator allocation
+             if (tracker.eyesInside && tracker.fluidType.is(fluid)) {
+                 return true;
+             }

@@ -1,0 +1,93 @@
+{
+  "label": "tpl-survival",
+  "time": "2026-12-15T20:25:07",
+  "commit": "71edd0386c",
+  "jar": "templates.jar",
+  "params": {
+    "entities": 2000,
+    "radius": 128,
+    "warmup": 45,
+    "duration": 60,
+    "memory": "2G",
+    "jvm_args": "",
+    "hoppers": 100,
+    "redstone": 0,
+    "command": [],
+    "template": "survival"
+  },
+  "startup_s": 30.82,
+  "entities_alive": 2176,
+  "mspt_avg": 18.742,
+  "mspt_p95_of_5s_avg": 21.1,
+  "mspt_max": 61.8,
+  "tps_estimate": 20.0,
+  "alloc_mb_per_s": 44.0,
+  "gc_count": 28,
+  "gc_pause_total_ms": 586.3,
+  "gc_pause_avg_ms": 20.939,
+  "gc_pause_max_ms": 77.972,
+  "heap_after_gc_avg_mb": 195.9,
+  "heap_after_gc_max_mb": 478,
+  "samples": [
+    [
+      25.2,
+      17.6,
+      61.8
+    ],
+    [
+      21.1,
+      16.4,
+      37.2
+    ],
+    [
+      19.3,
+      16.0,
+      28.0
+    ],
+    [
+      19.2,
+      16.0,
+      25.1
+    ],
+    [
+      18.4,
+      15.6,
+      24.3
+    ],
+    [
+      20.7,
+      16.1,
+      46.6
+    ],
+    [
+      18.8,
+      15.4,
+      31.9
+    ],
+    [
+      17.3,
+      14.0,
+      25.3
+    ],
+    [
+      16.5,
+      13.4,
+      27.6
+    ],
+    [
+      17.4,
+      12.7,
+      31.2
+    ],
+    [
+      15.4,
+      12.9,
+      20.1
+    ],
+    [
+      15.6,
+      13.1,
+      26.4
+    ]
+  ]
+}

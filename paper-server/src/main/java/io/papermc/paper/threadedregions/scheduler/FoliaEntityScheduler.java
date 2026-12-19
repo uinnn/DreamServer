@@ -164,7 +164,9 @@ public final class FoliaEntityScheduler implements EntityScheduler {
 
             try {
                 if (!retired) {
+                    final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
                     this.run.accept(this);
+                    com.dreamserver.profiler.DreamProfiler.taskEnd(this.plugin, this.run.getClass(), dreamStart); // DreamServer - profiler
                 } else {
                     if (this.retired != null) {
                         this.retired.run();

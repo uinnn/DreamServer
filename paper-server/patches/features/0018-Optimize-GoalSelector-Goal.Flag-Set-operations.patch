@@ -140,10 +140,10 @@ index 66839736d997f5c911dfd9cf251b0d4406172782..0439543fbb25ddb974550fe9dbdaa479
  
      public void setControlFlag(final Goal.Flag flag, final boolean enabled) {
 diff --git a/net/minecraft/world/entity/ai/goal/WrappedGoal.java b/net/minecraft/world/entity/ai/goal/WrappedGoal.java
-index 95d8a70deba7da2b5471afd8c70eeefa2db37ea3..0203405b8abefa82cf9cafd9bc0ab2a3ee866240 100644
+index bb4d27a4a8d0b95941506e8dd31d5db4554e5f6b..d208a0d31cb266406c6ca2bb2ea4c27d6ab02cc6 100644
 --- a/net/minecraft/world/entity/ai/goal/WrappedGoal.java
 +++ b/net/minecraft/world/entity/ai/goal/WrappedGoal.java
-@@ -69,7 +69,7 @@ public class WrappedGoal extends Goal {
+@@ -85,7 +85,7 @@ public class WrappedGoal extends Goal {
      }
  
      @Override

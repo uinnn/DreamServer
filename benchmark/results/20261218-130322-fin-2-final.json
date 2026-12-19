@@ -1,0 +1,93 @@
+{
+  "label": "fin-2-final",
+  "time": "2026-12-18T13:03:22",
+  "commit": "e367e11cc9",
+  "jar": "final.jar",
+  "params": {
+    "entities": 2000,
+    "radius": 128,
+    "warmup": 30,
+    "duration": 60,
+    "memory": "2G",
+    "jvm_args": "",
+    "hoppers": 0,
+    "redstone": 0,
+    "command": [],
+    "template": null
+  },
+  "startup_s": 25.89,
+  "entities_alive": 2200,
+  "mspt_avg": 22.6,
+  "mspt_p95_of_5s_avg": 26.1,
+  "mspt_max": 86.8,
+  "tps_estimate": 20.0,
+  "alloc_mb_per_s": 41.8,
+  "gc_count": 28,
+  "gc_pause_total_ms": 720.41,
+  "gc_pause_avg_ms": 25.729,
+  "gc_pause_max_ms": 216.844,
+  "heap_after_gc_avg_mb": 193.8,
+  "heap_after_gc_max_mb": 548,
+  "samples": [
+    [
+      44.0,
+      19.9,
+      86.8
+    ],
+    [
+      26.1,
+      22.3,
+      34.5
+    ],
+    [
+      23.7,
+      19.8,
+      33.7
+    ],
+    [
+      21.0,
+      18.4,
+      27.5
+    ],
+    [
+      20.5,
+      18.0,
+      26.0
+    ],
+    [
+      20.3,
+      18.0,
+      28.6
+    ],
+    [
+      19.8,
+      17.8,
+      25.5
+    ],
+    [
+      20.5,
+      17.8,
+      39.7
+    ],
+    [
+      20.6,
+      17.9,
+      33.3
+    ],
+    [
+      18.9,
+      16.4,
+      25.9
+    ],
+    [
+      16.5,
+      12.2,
+      42.7
+    ],
+    [
+      19.3,
+      12.7,
+      36.2
+    ]
+  ]
+}

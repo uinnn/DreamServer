@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/chunk/status/ChunkStep.java
++++ b/net/minecraft/world/level/chunk/status/ChunkStep.java
+@@ -25,10 +_,14 @@
+             String stepName = this.targetStatus.getName();
+ 
+             try (Zone var5 = Profiler.get().zone(stepName)) {
++                final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
+                 ProfiledDuration profiledDuration = JvmProfiler.INSTANCE.onChunkGenerate(chunk.getPos(), context.level().dimension(), stepName);
+                 return this.task
+                     .doWork(context, this, cache, chunk)
+-                    .thenApply(newCenterChunk -> this.completeChunkGeneration(newCenterChunk, profiledDuration));
++                    .thenApply(newCenterChunk -> { // DreamServer start - profiler chunk generation
++                        com.dreamserver.profiler.DreamProfiler.chunkStepEnd(context.level(), chunk.getPos(), stepName, dreamStart);
++                        return this.completeChunkGeneration(newCenterChunk, profiledDuration);
++                    }); // DreamServer end - profiler chunk generation
+             }
+         } else {
+             return this.task.doWork(context, this, cache, chunk);

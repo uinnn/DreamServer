@@ -175,7 +175,9 @@ public class FoliaGlobalRegionScheduler implements GlobalRegionScheduler {
             }
 
             try {
+                final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
                 this.run.accept(this);
+                com.dreamserver.profiler.DreamProfiler.taskEnd(this.plugin, this.run.getClass(), dreamStart); // DreamServer - profiler
             } catch (final Throwable throwable) {
                 this.plugin.getLogger().log(Level.WARNING, "Global task for " + this.plugin.getDescription().getFullName() + " generated an exception", throwable);
             } finally {

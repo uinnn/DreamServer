@@ -8,6 +8,14 @@
          }
  
          this.nextId = nextId;
+@@ -73,6 +_,7 @@
+     }
+ 
+     public void tick(final ServerLevel level) {
++        if (!level.dreamSettings.raids) return; // DreamServer - template raids
+         this.tick++;
+         Iterator<Raid> raidIterator = this.raidMap.values().iterator();
+ 
 @@ -132,11 +_,23 @@
          }
  

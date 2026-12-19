@@ -1,0 +1,49 @@
+--- a/net/minecraft/world/entity/ai/goal/WrappedGoal.java
++++ b/net/minecraft/world/entity/ai/goal/WrappedGoal.java
+@@ -19,12 +_,24 @@
+ 
+     @Override
+     public boolean canUse() {
+-        return this.goal.canUse();
++        // DreamServer start - profiler mob AI
++        final long dreamStart = com.dreamserver.profiler.DreamProfiler.aiStart();
++        if (dreamStart == 0L) return this.goal.canUse();
++        final boolean dreamResult = this.goal.canUse();
++        com.dreamserver.profiler.DreamProfiler.aiEnd("goal", this.goal.getClass(), true, dreamStart);
++        return dreamResult;
++        // DreamServer end - profiler mob AI
+     }
+ 
+     @Override
+     public boolean canContinueToUse() {
+-        return this.goal.canContinueToUse();
++        // DreamServer start - profiler mob AI
++        final long dreamStart = com.dreamserver.profiler.DreamProfiler.aiStart();
++        if (dreamStart == 0L) return this.goal.canContinueToUse();
++        final boolean dreamResult = this.goal.canContinueToUse();
++        com.dreamserver.profiler.DreamProfiler.aiEnd("goal", this.goal.getClass(), true, dreamStart);
++        return dreamResult;
++        // DreamServer end - profiler mob AI
+     }
+ 
+     @Override
+@@ -36,7 +_,9 @@
+     public void start() {
+         if (!this.isRunning) {
+             this.isRunning = true;
++            final long dreamStart = com.dreamserver.profiler.DreamProfiler.aiStart(); // DreamServer - profiler
+             this.goal.start();
++            com.dreamserver.profiler.DreamProfiler.aiEnd("goal", this.goal.getClass(), false, dreamStart); // DreamServer - profiler
+         }
+     }
+ 
+@@ -60,7 +_,9 @@
+ 
+     @Override
+     public void tick() {
++        final long dreamStart = com.dreamserver.profiler.DreamProfiler.aiStart(); // DreamServer - profiler
+         this.goal.tick();
++        com.dreamserver.profiler.DreamProfiler.aiEnd("goal", this.goal.getClass(), false, dreamStart); // DreamServer - profiler
+     }
+ 
+     @Override

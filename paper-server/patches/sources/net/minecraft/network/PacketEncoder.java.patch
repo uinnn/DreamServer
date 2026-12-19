@@ -14,6 +14,14 @@
              this.protocolInfo.codec().encode(output, packet);
              int writtenBytes = output.readableBytes();
              if (LOGGER.isDebugEnabled()) {
+@@ -36,6 +_,7 @@
+             }
+ 
+             JvmProfiler.INSTANCE.onPacketSent(this.protocolInfo.id(), packetId, ctx.channel().remoteAddress(), writtenBytes);
++            com.dreamserver.profiler.DreamProfiler.packet(ctx.channel(), packetId, writtenBytes, true); // DreamServer - profiler
+         } catch (Throwable t) {
+             LOGGER.error("Error sending packet {}", packetId, t);
+             if (packet.isSkippable()) {
 @@ -44,7 +_,33 @@
  
              throw t;

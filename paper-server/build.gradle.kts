@@ -139,6 +139,7 @@ dependencies {
         isTransitive = false
     }
     implementation("io.netty:netty-codec-haproxy:4.2.16.Final") // Add support for proxy protocol
+    implementation("com.github.luben:zstd-jni:1.5.7-3") // DreamServer - zstd region compression
     implementation("org.apache.logging.log4j:log4j-iostreams:2.26.0")
     implementation("org.ow2.asm:asm-commons:9.11.1")
     implementation("org.spongepowered:configurate-yaml:4.2.0")
@@ -167,6 +168,14 @@ dependencies {
     implementation("me.lucko:spark-paper:1.10.191")
 }
 
+// DreamServer start - Dream Profiler viewer, served by the server from the jar
+tasks.processResources {
+    from(rootProject.file("profiler-web")) {
+        into("profiler-web")
+    }
+}
+// DreamServer end - Dream Profiler viewer
+
 tasks.jar {
     manifest {
         val git = Git(rootProject.layout.projectDirectory.path)
@@ -179,14 +188,14 @@ tasks.jar {
         val gitBranch = git.exec(providers, "rev-parse", "--abbrev-ref", "HEAD").get().trim()
         attributes(
             "Main-Class" to "org.bukkit.craftbukkit.Main",
-            "Implementation-Title" to "Paper",
+            "Implementation-Title" to "DreamServer",
             "Implementation-Version" to implementationVersion,
             "Implementation-Vendor" to date,
-            "Specification-Title" to "Paper",
+            "Specification-Title" to "DreamServer",
             "Specification-Version" to project.version,
             "Specification-Vendor" to "Paper Team",
-            "Brand-Id" to "papermc:paper",
-            "Brand-Name" to "Paper",
+            "Brand-Id" to "dreamserver:dreamserver",
+            "Brand-Name" to "Dream",
             "Build-Number" to (build ?: ""),
             "Build-Time" to buildTime.toString(),
             "Git-Branch" to gitBranch,
@@ -197,6 +206,41 @@ tasks.jar {
         }
     }
 }
+
+// DreamServer start - swap java.util collections for FastUtil in the server jar (see tools/fastutil-converter)
+val fastUtilConverter = configurations.register("fastUtilConverter")
+dependencies {
+    fastUtilConverter("org.ow2.asm:asm-analysis:9.11.1")
+}
+interface ExecService {
+    @get:Inject
+    val exec: ExecOperations
+}
+if (providers.gradleProperty("dream.fastutil").getOrElse("true").toBoolean()) {
+    tasks.jar {
+        val converter = rootProject.layout.projectDirectory.file("tools/fastutil-converter/FastUtilConverter.java").asFile
+        val asm: FileCollection = files(fastUtilConverter)
+        val libraries: FileCollection = files(configurations.runtimeClasspath)
+        val launcher = javaToolchains.launcherFor(java.toolchain)
+        val report = layout.buildDirectory.file("reports/fastutil-converter.txt")
+        val execService = objects.newInstance<ExecService>()
+        inputs.files(converter, asm, libraries)
+        outputs.file(report)
+        doLast {
+            val jar = outputs.files.files.single { it.extension == "jar" }
+            val converted = temporaryDir.resolve("converted.jar")
+            val arguments = temporaryDir.resolve("java-args.txt")
+            val words = listOf("-cp", asm.files.joinToString(File.pathSeparator), converter.path, jar.path, converted.path,
+                report.get().asFile.path, "list,hash,identity") + libraries.files.filter { it.extension == "jar" }.map { it.path }
+            report.get().asFile.parentFile.mkdirs()
+            arguments.writeText(words.joinToString("\n") { "\"" + it.replace("\\", "/") + "\"" })
+            execService.exec.exec { commandLine(launcher.get().executablePath.asFile.path, "@$arguments") }
+            converted.copyTo(jar, overwrite = true)
+            converted.delete()
+        }
+    }
+}
+// DreamServer end - swap java.util collections for FastUtil
 
 // Compile tests with -parameters for better junit parameterized test names
 tasks.compileTestJava {

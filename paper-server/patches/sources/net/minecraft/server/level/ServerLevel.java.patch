@@ -245,13 +245,15 @@
              this.chunkSource.chunkScanner(),
              this.registryAccess(),
              server.getStructureTemplateManager(),
-@@ -302,11 +_,19 @@
+@@ -302,11 +_,21 @@
  
          this.sleepStatus = new SleepStatus();
          this.gameEventDispatcher = new GameEventDispatcher(this);
 -        this.waypointManager = new ServerWaypointManager();
 +        this.waypointManager = new ServerWaypointManager(this); // Paper - optimize ServerWaypointManager with locator bar disabled
          this.environmentAttributes = EnvironmentAttributeSystem.builder().addDefaultLayers(this).build();
++        com.dreamserver.template.TemplateManager.loadWorld(this); // DreamServer - templates
++        com.dreamserver.template.TemplateManager.applyGamerules(this); // DreamServer - templates
          this.uncachedBiomeResolver = this.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(this.getChunkSource().randomState());
          this.updateSkyBrightness();
 -    }
@@ -276,6 +278,14 @@
      }
  
      @Override
+@@ -359,6 +_,7 @@
+     public void tick(final BooleanSupplier haveTime) {
+         ProfilerFiller profiler = Profiler.get();
+         this.handlingTick = true;
++        com.dreamserver.template.TemplateManager.tickWorld(this); // DreamServer - templates
+         this.environmentAttributes().invalidateTickCache();
+         TickRateManager tickRateManager = this.tickRateManager();
+         boolean runs = tickRateManager.runsNormally();
 @@ -373,11 +_,26 @@
          int percentage = this.getGameRules().get(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
          if (this.sleepStatus.areEnoughSleeping(percentage) && this.sleepStatus.areEnoughDeepSleeping(percentage, this.players)) {
@@ -339,13 +349,20 @@
          }
  
          profiler.push("entityManagement");
-@@ -487,7 +_,7 @@
+@@ -487,13 +_,14 @@
              long time = this.levelData.getGameTime() + 1L;
              this.serverLevelData.setGameTime(time);
              Profiler.get().push("scheduledFunctions");
 -            this.server.getScheduledEvents().tick(this.server, time);
 +            this.scheduledEvents.tick(this.server, time); // Paper - per-level scheduledEvents
              Profiler.get().pop();
+         }
+     }
+ 
+     public void tickCustomSpawners(final boolean spawnEnemies) {
+         for (CustomSpawner spawner : this.customSpawners) {
++            if (!this.dreamSettings.allowsCustomSpawner(spawner)) continue; // DreamServer - template custom spawners
+             spawner.tick(this, spawnEnemies);
          }
      }
 @@ -510,11 +_,13 @@
@@ -362,7 +379,30 @@
  
          profiler.popPush("tickBlocks");
          if (tickSpeed > 0) {
-@@ -555,12 +_,12 @@
+@@ -548,19 +_,35 @@
+         profiler.pop();
+     }
+ 
++    public com.dreamserver.template.WorldSettings dreamSettings = new com.dreamserver.template.WorldSettings(); // DreamServer - templates
++
++    // DreamServer start - templates
++    public void dreamRefreshAllBlockEntityTickers() {
++        for (final java.util.PrimitiveIterator.OfLong it = this.chunkSource.fullChunks.keyIterator(); it.hasNext();) {
++            final long key = it.nextLong();
++            final LevelChunk chunk = this.chunkSource.getChunkNow(ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(key), ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(key));
++            if (chunk == null) continue;
++            for (final net.minecraft.world.level.block.entity.BlockEntity blockEntity : new java.util.ArrayList<>(chunk.getBlockEntities().values())) {
++                chunk.dreamRefreshBlockEntityTicker(blockEntity);
++            }
++        }
++    }
++    // DreamServer end - templates
++
+     public void tickThunder(final LevelChunk chunk) {
++        if (!this.dreamSettings.lightning) return; // DreamServer - template lightning
+         ChunkPos chunkPos = chunk.getPos();
+         boolean raining = this.isRaining();
+         int minX = chunkPos.getMinBlockX();
          int minZ = chunkPos.getMinBlockZ();
          ProfilerFiller profiler = Profiler.get();
          profiler.push("thunder");
@@ -395,7 +435,12 @@
                  }
              }
          }
-@@ -590,7 +_,7 @@
+@@ -586,11 +_,12 @@
+ 
+     @VisibleForTesting
+     public void tickPrecipitation(final BlockPos pos) {
++        if (!this.dreamSettings.precipitationEffects) return; // DreamServer - template precipitation effects
+         BlockPos topPos = this.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos);
          BlockPos belowPos = topPos.below();
          Biome biome = this.getBiome(topPos).value();
          if (biome.shouldFreeze(this, belowPos)) {
@@ -445,6 +490,14 @@
          if (center.getY() == this.getMinY() - 1) {
              center = center.above(2);
          }
+@@ -718,6 +_,7 @@
+     }
+ 
+     private void advanceWeatherCycle() {
++        if (!this.dreamSettings.weatherCycle) return; // DreamServer - template weather cycle
+         boolean wasRaining = this.isRaining();
+         if (this.canHaveWeather()) {
+             WeatherData weatherData = this.getWeatherData();
 @@ -758,8 +_,8 @@
                  weatherData.setThunderTime(thunderTime);
                  weatherData.setRainTime(rainTime);
@@ -517,7 +570,7 @@
      }
  
      public void resetEmptyTime() {
-@@ -832,17 +_,44 @@
+@@ -832,17 +_,46 @@
          }
      }
  
@@ -542,12 +595,14 @@
 +            }
 +            // Paper end - log detailed entity tick information
          ProfilerFiller profiler = Profiler.get();
++        final long dreamStart = com.dreamserver.profiler.DreamProfiler.entityStart(entity); // DreamServer - profiler
          profiler.push(entity.typeHolder()::getRegisteredName);
          profiler.incrementCounter("tickNonPassenger");
          entity.commonTick();
          entity.tick();
 +        entity.postTick(); // CraftBukkit
          profiler.pop();
++        com.dreamserver.profiler.DreamProfiler.entityEnd(entity, dreamStart); // DreamServer - profiler
  
          for (Entity passenger : entity.getPassengers()) {
              this.tickPassenger(entity, passenger);
@@ -586,7 +641,7 @@
          if (sync) {
              savedDataStorage.saveAndJoin();
          } else {
-@@ -966,18 +_,40 @@
+@@ -966,18 +_,41 @@
  
      @Override
      public boolean addFreshEntity(final Entity entity) {
@@ -597,6 +652,7 @@
 +
 +    @Override
 +    public boolean addFreshEntity(final Entity entity, final org.bukkit.event.entity.CreatureSpawnEvent.@Nullable SpawnReason reason) {
++        if (!com.dreamserver.entity.ChunkEntityLimits.allow(this, entity, reason)) return false; // DreamServer - template per-chunk entity limits
 +        return this.addEntity(entity, reason);
 +        // CraftBukkit end
      }

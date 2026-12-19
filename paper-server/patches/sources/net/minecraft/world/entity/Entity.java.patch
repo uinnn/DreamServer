@@ -194,6 +194,18 @@
      public boolean isSpectator() {
          return false;
      }
+@@ -383,6 +_,11 @@
+         this.requiresPrecisePosition = requiresPrecisePosition;
+     }
+ 
++    // DreamServer start - dynamic activation of brain
++    public int dreamDabInterval = 1;
++    public int dreamDabNextRecompute;
++    // DreamServer end - dynamic activation of brain
++
+     @Override
+     public int getId() {
+         if (this.id == 0) {
 @@ -401,7 +_,7 @@
      }
  
@@ -1624,7 +1636,12 @@
          }
  
          if (this instanceof WaypointTransmitter waypoint && this.level instanceof ServerLevel serverLevel) {
-@@ -3322,6 +_,7 @@
+@@ -3318,10 +_,12 @@
+     }
+ 
+     public boolean canUsePortal(final boolean ignorePassenger) {
++        if (!(this instanceof net.minecraft.world.entity.player.Player) && this.level() instanceof net.minecraft.server.level.ServerLevel dreamLevel && !dreamLevel.dreamSettings.entityPortalTravel) return false; // DreamServer - template entity portal travel
+         return (ignorePassenger || !this.isPassenger()) && this.isAlive();
      }
  
      public boolean canTeleport(final Level from, final Level to) {

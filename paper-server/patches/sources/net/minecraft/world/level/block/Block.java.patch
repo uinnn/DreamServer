@@ -99,7 +99,7 @@
      public static void dropResources(
          final BlockState state,
          final Level level,
-@@ -399,10 +_,11 @@
+@@ -399,14 +_,16 @@
          final @Nullable BlockEntity blockEntity,
          final @Nullable Entity breaker,
          final ItemStack tool
@@ -112,6 +112,11 @@
          }
      }
  
+     public static void popResource(final Level level, final BlockPos pos, final ItemStack itemStack) {
++        if (level instanceof ServerLevel dreamLevel && !dreamLevel.dreamSettings.blockDrops) return; // DreamServer - template block drops
+         double halfHeight = EntityTypes.ITEM.getHeight() / 2.0;
+         RandomSource random = level.getRandom();
+         double x = pos.getX() + 0.5 + Mth.nextDouble(random, -0.25, 0.25);
 @@ -435,13 +_,25 @@
          if (level instanceof ServerLevel serverLevel && !itemStack.isEmpty() && serverLevel.getGameRules().get(GameRules.BLOCK_DROPS)) {
              ItemEntity entity = entityFactory.get();

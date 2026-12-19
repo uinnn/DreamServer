@@ -1,0 +1,26 @@
+codec                                            MiB    ratio  compress us decompress us
+deflate (vanilla, new zlib per chunk)           8.75     6.26       1529.5        183.1
+deflate (reused zlib, level 6)                  8.75     6.26       1501.5        148.4
+deflate (Java, level 6)                         8.75     6.26       1499.2        148.7
+gzip                                            8.77     6.25       1529.3        196.9
+lz4 (vanilla)                                  14.59     3.75        214.2        111.7
+none                                           54.75     1.00         17.8          9.0
+zstd level 1                                    9.94     5.51        143.2         63.2
+zstd level 3                                    9.56     5.72        209.7         65.7
+zstd level 6                                    8.71     6.29        574.7         62.1
+zstd level 9                                    8.62     6.35        939.8         59.3
+zstd level 1 + dictionary                       9.20     5.95        171.8         66.3
+zstd level 3 + dictionary                       8.87     6.17        261.2         70.8
+zstd level 6 + dictionary                       7.81     7.01        762.5         64.9
+zstd level 9 + dictionary                       7.63     7.17       1376.7         60.3
+zstd level 1 + dictionary 16 KiB                9.29     5.89        180.4         64.4
+zstd level 3 + dictionary 16 KiB                8.96     6.11        233.8         65.7
+zstd level 6 + dictionary 16 KiB                8.01     6.84        644.4         61.2
+zstd level 1 + dictionary 32 KiB                9.20     5.95        174.4         65.3
+zstd level 3 + dictionary 32 KiB                8.90     6.15        243.2         67.2
+zstd level 6 + dictionary 32 KiB                7.90     6.93        732.7         63.5
+zstd level 1 + dictionary 64 KiB                9.19     5.96        171.6         66.0
+zstd level 3 + dictionary 64 KiB                8.88     6.17        260.6         69.2
+zstd level 6 + dictionary 64 KiB                7.85     6.97        755.7         65.2
+(NBT parse / NBT write, no compression)        54.75     1.00        112.2        173.5
+1500 chunks measured, 54.75 MiB uncompressed. Times are per chunk; NBT row: write / parse.

@@ -1,0 +1,189 @@
+{
+  "label": "all-bar",
+  "commit": "fa21a45134",
+  "bots": 60,
+  "mobs": 150,
+  "settings": [],
+  "ab": [
+    "network.send-together=true",
+    "network.join-packets=true",
+    "network.compress-once=true"
+  ],
+  "lost": {
+    "off": 0,
+    "on": 0,
+    "change_%": 0,
+    "spread_%": 0,
+    "samples": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  "network_cpu_ms_per_s": {
+    "off": 1965.25,
+    "on": 705.32,
+    "change_%": -64.1,
+    "spread_%": 5.7,
+    "samples": [
+      [
+        2020.9,
+        1909.6
+      ],
+      [
+        668.0,
+        742.6
+      ]
+    ]
+  },
+  "network_alloc_mb_per_s": {
+    "off": 71.03,
+    "on": 20.42,
+    "change_%": -71.3,
+    "spread_%": 16.8,
+    "samples": [
+      [
+        77.0,
+        65.1
+      ],
+      [
+        20.5,
+        20.3
+      ]
+    ]
+  },
+  "server_cpu_ms_per_s": {
+    "off": 559.22,
+    "on": 585.81,
+    "change_%": 4.8,
+    "spread_%": 4.1,
+    "samples": [
+      [
+        570.7,
+        547.7
+      ],
+      [
+        584.8,
+        586.8
+      ]
+    ]
+  },
+  "server_alloc_mb_per_s": {
+    "off": 71.51,
+    "on": 71.3,
+    "change_%": -0.3,
+    "spread_%": 3.5,
+    "samples": [
+      [
+        72.8,
+        70.2
+      ],
+      [
+        71.4,
+        71.2
+      ]
+    ]
+  },
+  "packets_per_s": {
+    "off": 274675.11,
+    "on": 274125.17,
+    "change_%": -0.2,
+    "spread_%": 16.2,
+    "samples": [
+      [
+        296871.0,
+        252479.2
+      ],
+      [
+        275273.0,
+        272977.4
+      ]
+    ]
+  },
+  "kb_per_s": {
+    "off": 5030.39,
+    "on": 5008.42,
+    "change_%": -0.4,
+    "spread_%": 11.9,
+    "samples": [
+      [
+        5330.4,
+        4730.4
+      ],
+      [
+        4987.1,
+        5029.8
+      ]
+    ]
+  },
+  "reads_per_s": {
+    "off": 56522.27,
+    "on": 6686.93,
+    "change_%": -88.2,
+    "spread_%": 4.8,
+    "samples": [
+      [
+        57874.5,
+        55170.1
+      ],
+      [
+        6609.9,
+        6764.0
+      ]
+    ]
+  },
+  "network_us_per_packet": {
+    "off": 7.19,
+    "on": 2.57,
+    "change_%": -64.2,
+    "spread_%": 10.5,
+    "samples": [
+      [
+        6.8,
+        7.6
+      ],
+      [
+        2.4,
+        2.7
+      ]
+    ]
+  },
+  "ping_p50_us": {
+    "off": 1359.5,
+    "on": 1035,
+    "change_%": -23.9,
+    "spread_%": 1.8,
+    "samples": [
+      [
+        1347,
+        1372
+      ],
+      [
+        1108,
+        962
+      ]
+    ]
+  },
+  "ping_p99_us": {
+    "off": 31795.5,
+    "on": 5224.5,
+    "change_%": -83.6,
+    "spread_%": 12.2,
+    "samples": [
+      [
+        29855,
+        33736
+      ],
+      [
+        8418,
+        2031
+      ]
+    ]
+  },
+  "mspt": 28.6
+}

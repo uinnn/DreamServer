@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Fri, 18 Dec 2026 21:46:34 -0400
+Subject: [PATCH] DreamServer locator bar once per tick
+
+
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index 30574c4107ce1f7a8a25270feeb5b456e63b5cf1..f120cf9cd49e3c40ec0d360203742769d01876d9 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -1848,6 +1848,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+             tickable.run();
+         }
+ 
++        for (ServerLevel level : this.getAllLevels()) level.getWaypointManager().dreamTick(this.tickCount); // DreamServer - network.locator-bar.every-ticks
+         profiler.popPush("send chunks");
+ 
+         for (ServerPlayer player : this.playerList.getPlayers()) {
+diff --git a/net/minecraft/server/waypoints/ServerWaypointManager.java b/net/minecraft/server/waypoints/ServerWaypointManager.java
+index b9748a392c9f76e61a1b673085b4dd74c007c70d..3c9a20398b3e2b24ea482737cdffea089b1b8362 100644
+--- a/net/minecraft/server/waypoints/ServerWaypointManager.java
++++ b/net/minecraft/server/waypoints/ServerWaypointManager.java
+@@ -27,6 +27,34 @@ public class ServerWaypointManager implements WaypointManager<WaypointTransmitte
+     }
+     // Paper end - optimize ServerWaypointManager with locator bar disabled
+ 
++    // DreamServer start - network.locator-bar.every-ticks: who moved is remembered, and everything is sent once with the last position
++    private final Set<WaypointTransmitter> dreamMoved = new java.util.LinkedHashSet<>();
++    private final Set<ServerPlayer> dreamMovedPlayers = new HashSet<>();
++
++    private static boolean dreamLater() {
++        return com.dreamserver.template.GlobalSettings.INSTANCE.networkLocatorTicks > 0;
++    }
++
++    public void dreamTick(final int tick) {
++        if (this.dreamMoved.isEmpty() && this.dreamMovedPlayers.isEmpty()) return;
++        final int every = com.dreamserver.template.GlobalSettings.INSTANCE.networkLocatorTicks;
++        if (every > 1 && tick % every != 0) return;
++        if (this.locatorBarEnabled) {
++            final WaypointTransmitter[] all = this.waypoints.toArray(new WaypointTransmitter[0]), moved = this.dreamMoved.toArray(new WaypointTransmitter[0]);
++            for (final ServerPlayer player : this.players.toArray(new ServerPlayer[0])) {
++                final Map<WaypointTransmitter, WaypointTransmitter.Connection> row = this.connections.row(player);
++                for (final WaypointTransmitter waypoint : this.dreamMovedPlayers.contains(player) ? all : moved) { // each pair only once
++                    final WaypointTransmitter.Connection connection = row.get(waypoint);
++                    if (connection != null) this.updateConnection(player, waypoint, connection);
++                    else this.createConnection(player, waypoint);
++                }
++            }
++        }
++        this.dreamMoved.clear();
++        this.dreamMovedPlayers.clear();
++    }
++    // DreamServer end - network.locator-bar.every-ticks
++
+     @Override
+     public void trackWaypoint(final WaypointTransmitter waypoint) {
+         this.waypoints.add(waypoint);
+@@ -41,6 +69,7 @@ public class ServerWaypointManager implements WaypointManager<WaypointTransmitte
+     public void updateWaypoint(final WaypointTransmitter waypoint) {
+         if (!this.locatorBarEnabled) return; // Paper - optimize ServerWaypointManager with locator bar disabled
+         if (this.waypoints.contains(waypoint)) {
++            if (dreamLater()) { this.dreamMoved.add(waypoint); return; } // DreamServer - network.locator-bar.every-ticks
+             Map<ServerPlayer, WaypointTransmitter.Connection> playerConnection = Tables.transpose(this.connections).row(waypoint);
+             SetView<ServerPlayer> potentialPlayers = Sets.difference(this.players, playerConnection.keySet());
+ 
+@@ -59,6 +88,7 @@ public class ServerWaypointManager implements WaypointManager<WaypointTransmitte
+         this.connections.column(waypoint).forEach((player, connection) -> connection.disconnect());
+         Tables.transpose(this.connections).row(waypoint).clear();
+         this.waypoints.remove(waypoint);
++        this.dreamMoved.remove(waypoint); // DreamServer - network.locator-bar.every-ticks
+     }
+ 
+     public void addPlayer(final ServerPlayer player) {
+@@ -77,6 +107,7 @@ public class ServerWaypointManager implements WaypointManager<WaypointTransmitte
+ 
+     public void updatePlayer(final ServerPlayer player) {
+         if (!this.locatorBarEnabled) return; // Paper - optimize ServerWaypointManager with locator bar disabled
++        if (dreamLater() && this.players.contains(player)) { this.dreamMovedPlayers.add(player); return; } // DreamServer - network.locator-bar.every-ticks
+         Map<WaypointTransmitter, WaypointTransmitter.Connection> waypointConnections = this.connections.row(player);
+         SetView<WaypointTransmitter> potentialWaypoints = Sets.difference(this.waypoints, waypointConnections.keySet());
+ 
+@@ -96,6 +127,7 @@ public class ServerWaypointManager implements WaypointManager<WaypointTransmitte
+         });
+         this.untrackWaypoint(player);
+         this.players.remove(player);
++        this.dreamMovedPlayers.remove(player); // DreamServer - network.locator-bar.every-ticks
+     }
+ 
+     public void breakAllConnections() {

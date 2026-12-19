@@ -135,7 +135,7 @@
      }
  
      @Override
-@@ -332,8 +_,17 @@
+@@ -332,21 +_,94 @@
          this.target = input.read("Owner", UUIDUtil.CODEC).orElse(null);
          this.thrower = EntityReference.read(input, "Thrower");
          this.setItem(input.read("Item", ItemStack.CODEC).orElse(ItemStack.EMPTY));
@@ -154,7 +154,10 @@
          }
      }
  
-@@ -343,10 +_,73 @@
+     @Override
+     public void playerTouch(final Player player) {
++        if (!com.dreamserver.template.GlobalSettings.INSTANCE.itemPickup) return; // DreamServer - template item pickup
+         if (!this.level().isClientSide()) {
              ItemStack itemStack = this.getItem();
              Item item = itemStack.getItem();
              int orgCount = itemStack.getCount();

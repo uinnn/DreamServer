@@ -1,0 +1,70 @@
+--- a/net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager.java
++++ b/net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager.java
+@@ -46,6 +_,13 @@
+     private static final FileToIdConverter RESOURCE_STRUCTURE_LISTER = new FileToIdConverter("structure", ".nbt");
+     public static final FileToIdConverter RESOURCE_TEXT_STRUCTURE_LISTER = new FileToIdConverter("structure", ".snbt");
+     public final Map<Identifier, Optional<StructureTemplate>> structureRepository = new ConcurrentHashMap<>();
++    // DreamServer start - expire idle templates loaded from datapacks/disk
++    // Only templates that can be reloaded unchanged are tracked here; templates put through store()
++    // (structure blocks, plugins) are pinned and never expire.
++    private static final long DREAM_TEMPLATE_IDLE_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(Long.getLong("dreamserver.structureTemplateIdleMinutes", 5L));
++    private final Map<Identifier, Long> dreamLastAccess = new ConcurrentHashMap<>();
++    private final java.util.Set<Identifier> dreamPinned = ConcurrentHashMap.newKeySet();
++    // DreamServer end - expire idle templates loaded from datapacks/disk
+     public final ResourceManagerTemplateSource resourceManagerSource;
+     private final List<TemplateSource> sources;
+     private final TemplatePathFactory worldTemplates;
+@@ -87,13 +_,33 @@
+         }
+ 
+         StructureTemplate template = new StructureTemplate();
++        this.dreamPinned.add(id); // DreamServer - created templates may not exist on disk, never expire them
++        this.dreamLastAccess.remove(id); // DreamServer
+         this.structureRepository.put(id, Optional.of(template));
+         return template;
+     }
+ 
+     public Optional<StructureTemplate> get(final Identifier id) {
+-        return this.structureRepository.computeIfAbsent(id, this::tryLoad);
+-    }
++        final Optional<StructureTemplate> template = this.structureRepository.computeIfAbsent(id, this::tryLoad);
++        if (!this.dreamPinned.contains(id)) this.dreamLastAccess.put(id, System.nanoTime()); // DreamServer - expire idle templates
++        return template;
++    }
++
++    // DreamServer start - expire idle templates loaded from datapacks/disk
++    public int dreamExpireIdleTemplates() {
++        final long now = System.nanoTime();
++        int removed = 0;
++        for (final Map.Entry<Identifier, Long> entry : this.dreamLastAccess.entrySet()) {
++            if (now - entry.getValue() > DREAM_TEMPLATE_IDLE_NANOS
++                && this.dreamLastAccess.remove(entry.getKey(), entry.getValue())
++                && !this.dreamPinned.contains(entry.getKey())) {
++                this.structureRepository.remove(entry.getKey());
++                ++removed;
++            }
++        }
++        return removed;
++    }
++    // DreamServer end - expire idle templates loaded from datapacks/disk
+ 
+     public Stream<Identifier> listTemplates() {
+         return this.sources.stream().flatMap(TemplateSource::list).distinct();
+@@ -116,6 +_,8 @@
+     public void onResourceManagerReload(final ResourceManager resourceManager) {
+         this.resourceManagerSource.setResourceManager(resourceManager);
+         this.structureRepository.clear();
++        this.dreamLastAccess.clear(); // DreamServer - expire idle templates
++        this.dreamPinned.clear(); // DreamServer - expire idle templates
+     }
+ 
+     public boolean save(final Identifier id) {
+@@ -170,6 +_,8 @@
+     }
+ 
+     public void remove(final Identifier id) {
++        this.dreamPinned.remove(id); // DreamServer
++        this.dreamLastAccess.remove(id); // DreamServer
+         this.structureRepository.remove(id);
+     }
+ }

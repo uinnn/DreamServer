@@ -1,0 +1,93 @@
+{
+  "label": "fin-1-baseline-bundler",
+  "time": "2026-12-18T13:01:19",
+  "commit": "e367e11cc9",
+  "jar": "baseline-bundler.jar",
+  "params": {
+    "entities": 2000,
+    "radius": 128,
+    "warmup": 30,
+    "duration": 60,
+    "memory": "2G",
+    "jvm_args": "",
+    "hoppers": 0,
+    "redstone": 0,
+    "command": [],
+    "template": null
+  },
+  "startup_s": 29.35,
+  "entities_alive": 2220,
+  "mspt_avg": 25.308,
+  "mspt_p95_of_5s_avg": 35.6,
+  "mspt_max": 85.3,
+  "tps_estimate": 20.0,
+  "alloc_mb_per_s": 41.6,
+  "gc_count": 28,
+  "gc_pause_total_ms": 766.69,
+  "gc_pause_avg_ms": 27.382,
+  "gc_pause_max_ms": 234.186,
+  "heap_after_gc_avg_mb": 184.4,
+  "heap_after_gc_max_mb": 494,
+  "samples": [
+    [
+      46.8,
+      24.7,
+      85.3
+    ],
+    [
+      35.6,
+      22.7,
+      62.7
+    ],
+    [
+      27.5,
+      18.9,
+      42.6
+    ],
+    [
+      26.1,
+      18.7,
+      45.5
+    ],
+    [
+      21.4,
+      17.6,
+      33.0
+    ],
+    [
+      21.1,
+      17.5,
+      33.5
+    ],
+    [
+      20.0,
+      15.1,
+      26.7
+    ],
+    [
+      29.9,
+      17.4,
+      61.4
+    ],
+    [
+      22.7,
+      17.3,
+      57.4
+    ],
+    [
+      18.9,
+      14.2,
+      34.7
+    ],
+    [
+      15.6,
+      12.4,
+      22.9
+    ],
+    [
+      18.1,
+      13.9,
+      38.3
+    ]
+  ]
+}

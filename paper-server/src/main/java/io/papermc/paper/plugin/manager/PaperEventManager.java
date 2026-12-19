@@ -42,12 +42,15 @@ class PaperEventManager {
 
         HandlerList handlers = event.getHandlers();
         RegisteredListener[] listeners = handlers.getRegisteredListeners();
+        final long dreamEvent = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
 
         for (RegisteredListener registration : listeners) {
             if (!registration.getPlugin().isEnabled()) {
                 continue;
             }
 
+            final boolean dreamCancelled = dreamEvent != 0L && com.dreamserver.profiler.DreamProfiler.eventCancelled(event); // DreamServer - profiler
+            final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
             try {
                 registration.callEvent(event);
             } catch (AuthorNagException ex) {
@@ -70,7 +73,9 @@ class PaperEventManager {
                     this.callEvent(new ServerExceptionEvent(new ServerEventException(msg, ex, registration.getPlugin(), registration.getListener(), event)));
                 }
             }
+            com.dreamserver.profiler.DreamProfiler.listenerEnd(registration, event, dreamStart, dreamCancelled); // DreamServer - profiler
         }
+        com.dreamserver.profiler.DreamProfiler.eventEnd(event, dreamEvent); // DreamServer - profiler
     }
 
     public void registerEvents(@NotNull Listener listener, @NotNull Plugin plugin) {

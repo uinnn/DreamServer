@@ -1608,6 +1608,7 @@ public class CraftEventFactory {
     public static void handleInventoryCloseEvent(net.minecraft.world.entity.player.Player human, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
         InventoryCloseEvent event = new InventoryCloseEvent(human.containerMenu.getBukkitView(), reason); // Paper
         human.level().getCraftServer().getPluginManager().callEvent(event);
+        if (human instanceof net.minecraft.server.level.ServerPlayer dreamPlayer) com.dreamserver.event.PlayerWatch.of(dreamPlayer).closes(); // DreamServer - events
         human.containerMenu.transferTo(human.inventoryMenu, human.getBukkitEntity());
     }
 

@@ -322,7 +322,7 @@
      }
  
      public static List<ItemEntity> getItemsAtAndAbove(final Level level, final Hopper hopper) {
-@@ -374,6 +_,7 @@
+@@ -374,10 +_,12 @@
      }
  
      private static @Nullable Container getBlockContainer(final Level level, final BlockPos pos, final BlockState state) {
@@ -330,3 +330,8 @@
          Block block = state.getBlock();
          if (block instanceof WorldlyContainerHolder worldlyContainerHolder) {
              return worldlyContainerHolder.getContainer(state, level, pos);
+         } else if (state.hasBlockEntity() && level.getBlockEntity(pos) instanceof Container container) {
++            if (((BlockEntity) container).dreamDecorative) return null; // DreamServer - decorative block entities are not containers
+             if (container instanceof ChestBlockEntity && block instanceof ChestBlock chestBlock) {
+                 container = ChestBlock.getContainer(chestBlock, state, level, pos, true);
+             }

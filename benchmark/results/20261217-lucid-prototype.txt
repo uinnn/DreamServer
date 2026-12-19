@@ -1,0 +1,5 @@
+Lucid prototype: /dream region lucidbench 2000 (1340 full chunks of the run/ world), Windows
+                 encode    decode   raw       zstd3
+NBT (current)    454 us    447 us   62.5 MiB  10.0 MiB
+Lucid             85 us     50 us   55.0 MiB   9.0 MiB
+=> save 5.4x, load 9.0x faster, disk -10%; every block, biome, light array and the rest of the NBT verified equal.

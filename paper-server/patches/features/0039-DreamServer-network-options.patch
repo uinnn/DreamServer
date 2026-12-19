@@ -1,0 +1,116 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Fri, 18 Dec 2026 15:57:29 -0400
+Subject: [PATCH] DreamServer network options
+
+network.uncompressed-for, network.entities.far-distance and
+network.chunks.look-first; all off by default.
+
+diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+index 45c927417d34ddd48c92116efd9b5777bfc52e35..28f09df8823e9315f5aaa1c93283af9bb5c8a265 100644
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+@@ -400,6 +400,7 @@ public final class RegionizedPlayerChunkLoader {
+             final int diff2X = c2x - centerX;
+             final int diff2Z = c2z - centerZ;
+ 
++            if (PlayerChunkLoaderData.this.dreamLookX != 0.0 || PlayerChunkLoaderData.this.dreamLookZ != 0.0) return Double.compare(PlayerChunkLoaderData.this.dreamOrder(diff1X, diff1Z), PlayerChunkLoaderData.this.dreamOrder(diff2X, diff2Z)); // DreamServer - network.chunks.look-first
+             return Integer.compare(
+                 (diff1X * diff1X) + (diff1Z * diff1Z),
+                 (diff2X * diff2X) + (diff2Z * diff2Z)
+@@ -414,6 +415,42 @@ public final class RegionizedPlayerChunkLoader {
+ 
+         private volatile boolean removed;
+ 
++        // DreamServer start - network.chunks.look-first
++        private static final int DREAM_TURN_TICKS = 4;
++        /** Where the player looked when the queues were last ordered; (0, 0) = plain distance. Only changes together with the queues. */
++        private double dreamLookX, dreamLookZ;
++        private int dreamTurnWait;
++
++        /** Distance, up to twice as far for what is behind. The nearest chunks count the same on every side. */
++        private double dreamOrder(final int dx, final int dz) {
++            final double distance = dx * dx + dz * dz;
++            if (distance <= 9.0) return distance;
++            final double ahead = (dx * this.dreamLookX + dz * this.dreamLookZ) / Math.sqrt(distance); // 1 = ahead, -1 = behind
++            final double factor = 1.5 - 0.5 * ahead;
++            return distance * factor * factor;
++        }
++
++        private void dreamTurn() {
++            final boolean wanted = com.dreamserver.template.GlobalSettings.INSTANCE.networkLookFirst;
++            final boolean ordered = this.dreamLookX != 0.0 || this.dreamLookZ != 0.0;
++            if ((!wanted && !ordered) || --this.dreamTurnWait > 0) return;
++            this.dreamTurnWait = DREAM_TURN_TICKS;
++            final double yaw = Math.toRadians(this.player.getYRot()), x = wanted ? -Math.sin(yaw) : 0.0, z = wanted ? Math.cos(yaw) : 0.0;
++            if (wanted && ordered && x * this.dreamLookX + z * this.dreamLookZ > 0.85) return; // turned less than 30 degrees
++            final LongHeapPriorityQueue[] queues = {this.sendQueue, this.tickingQueue, this.generatingQueue, this.genQueue, this.loadingQueue, this.loadQueue};
++            final LongArrayList[] chunks = new LongArrayList[queues.length];
++            for (int i = 0; i < queues.length; ++i) { // emptied with the old order, filled again with the new one
++                chunks[i] = new LongArrayList(queues[i].size());
++                while (!queues[i].isEmpty()) chunks[i].add(queues[i].dequeueLong());
++            }
++            this.dreamLookX = x;
++            this.dreamLookZ = z;
++            for (int i = 0; i < queues.length; ++i) {
++                for (int k = 0, len = chunks[i].size(); k < len; ++k) queues[i].enqueue(chunks[i].getLong(k));
++            }
++        }
++        // DreamServer end - network.chunks.look-first
++
+         public PlayerChunkLoaderData(final ServerLevel world, final ServerPlayer player) {
+             this.world = world;
+             this.player = player;
+@@ -664,6 +701,7 @@ public final class RegionizedPlayerChunkLoader {
+             if (this.removed) {
+                 throw new IllegalStateException("Ticking removed player chunk loader");
+             }
++            this.dreamTurn(); // DreamServer - network.chunks.look-first
+             // update rate limits
+             final double loadRate = this.getMaxChunkLoadRate();
+             final double genRate = this.getMaxChunkGenRate();
+diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
+index a2317244b127d3f450cb7fd70c0f1ac9029c4e8e..798bb2cfa81aa58f676504561c73f50f58f6298a 100644
+--- a/net/minecraft/server/level/ServerEntity.java
++++ b/net/minecraft/server/level/ServerEntity.java
+@@ -75,6 +75,7 @@ public class ServerEntity {
+     private List<Entity> lastPassengers = com.google.common.collect.ImmutableList.of(); // Paper - optimize passenger checks
+     private boolean wasRiding;
+     private boolean wasOnGround;
++    private int dreamSkipped; // DreamServer - network.entities.far-distance: updates left out in a row
+     private @Nullable List<SynchedEntityData.DataValue<?>> trackedDataValues;
+     private final Set<net.minecraft.server.network.ServerPlayerConnection> trackedPlayers; // Paper
+     // Paper start - Rework map holder tracking
+@@ -159,7 +160,18 @@ public class ServerEntity {
+             this.entity.syncPosition = false;
+         }
+ 
+-        if (this.forceStateResync || this.entity.needsSync || this.updateInterval.test(this.tickCount) || this.entity.getEntityData().isDirty()) { // Paper - fix desync when a player is added to the tracker
++        // DreamServer start - network.entities.far-distance
++        final boolean dreamUrgent = this.forceStateResync || this.entity.needsSync || this.entity.getEntityData().isDirty();
++        boolean dreamSend = dreamUrgent || this.updateInterval.test(this.tickCount);
++        if (dreamSend) {
++            if (!dreamUrgent && com.dreamserver.network.NetworkOptions.sendLessOften(this.entity, this.trackedPlayers) && ++this.dreamSkipped < com.dreamserver.template.GlobalSettings.INSTANCE.networkFarFactor) {
++                dreamSend = false;
++            } else {
++                this.dreamSkipped = 0;
++            }
++        }
++        if (dreamSend) {
++        // DreamServer end - network.entities.far-distance
+             byte yRotn = Mth.packDegrees(this.entity.getYRot());
+             byte xRotn = Mth.packDegrees(this.entity.getXRot());
+             boolean shouldSendRotation = Math.abs(yRotn - this.lastSentYRot) >= 1 || Math.abs(xRotn - this.lastSentXRot) >= 1;
+diff --git a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
+index eea7dd596eb9ac75dee29d843d786493d44034f3..f590314522f0a33cae75a8a5592621eddd462703 100644
+--- a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
+@@ -215,7 +215,7 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
+         if (error != null) {
+             this.disconnectAsync(error); // Paper
+         } else {
+-            if (this.server.getCompressionThreshold() >= 0 && !this.connection.isMemoryConnection()) {
++            if (this.server.getCompressionThreshold() >= 0 && !this.connection.isMemoryConnection() && !com.dreamserver.network.NetworkOptions.skipCompression(this.connection)) { // DreamServer - network.compression.skip-local
+                 // Paper start - Keep compression packet write and setup in the same Netty task
+                 final int compressionThreshold = this.server.getCompressionThreshold();
+                 this.connection.sendPacketAndScheduleNettyTask(

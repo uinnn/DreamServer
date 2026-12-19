@@ -170,6 +170,15 @@
          }
  
          return null;
+@@ -304,6 +_,8 @@
+         final MobSpawnSettings.SpawnerData spawnerData,
+         final BlockPos pos
+     ) {
++        if (!level.dreamSettings.allowsNaturalSpawn(mobCategory)) return false; // DreamServer - template natural spawning
++        if (!level.dreamSettings.spawnDisabledEntityTypes.isEmpty() && level.dreamSettings.spawnDisabledEntityTypes.contains(spawnerData.type())) return false; // DreamServer - template natural spawning
+         return mobsAt(level, structureManager, generator, mobCategory, pos).contains(spawnerData);
+     }
+ 
 @@ -393,6 +_,7 @@
                                          entity = spawnerData.type().create(level.getLevel(), EntitySpawnReason.NATURAL);
                                      } catch (Exception e) {

@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator.java
++++ b/net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator.java
+@@ -8,6 +_,7 @@
+ import org.jspecify.annotations.Nullable;
+ 
+ public class AmphibiousNodeEvaluator extends WalkNodeEvaluator {
++    private static final Direction[] DIRECTIONS = Direction.values(); // DreamServer - avoid cloning the enum array in pathfinding
+     private final boolean prefersShallowSwimming;
+     private float oldWalkableCost;
+     private float oldWaterBorderCost;
+@@ -97,7 +_,7 @@
+         if (blockPathType == PathType.WATER) {
+             BlockPos.MutableBlockPos reusablePos = new BlockPos.MutableBlockPos();
+ 
+-            for (Direction direction : Direction.values()) {
++            for (Direction direction : DIRECTIONS) { // DreamServer
+                 reusablePos.set(x, y, z).move(direction);
+                 PathType pathType = context.getPathTypeFromState(reusablePos.getX(), reusablePos.getY(), reusablePos.getZ());
+                 if (pathType == PathType.BLOCKED) {

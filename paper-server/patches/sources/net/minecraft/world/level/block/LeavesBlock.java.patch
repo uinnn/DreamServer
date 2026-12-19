@@ -1,5 +1,13 @@
 --- a/net/minecraft/world/level/block/LeavesBlock.java
 +++ b/net/minecraft/world/level/block/LeavesBlock.java
+@@ -27,6 +_,7 @@
+ import net.minecraft.world.phys.shapes.VoxelShape;
+ 
+ public class LeavesBlock extends Block implements SimpleWaterloggedBlock {
++    private static final Direction[] DIRECTIONS = Direction.values(); // DreamServer - avoid cloning the enum array on every distance update
+     public static final int DECAY_DISTANCE = 7;
+     public static final IntegerProperty DISTANCE = BlockStateProperties.DISTANCE;
+     public static final BooleanProperty PERSISTENT = BlockStateProperties.PERSISTENT;
 @@ -63,6 +_,14 @@
      @Override
      protected void randomTick(final BlockState state, final ServerLevel level, final BlockPos pos, final RandomSource random) {
@@ -15,3 +23,12 @@
              dropResources(state, level, pos);
              level.removeBlock(pos, false);
          }
+@@ -109,7 +_,7 @@
+         int newDistance = 7;
+         BlockPos.MutableBlockPos neighborPos = new BlockPos.MutableBlockPos();
+ 
+-        for (Direction direction : Direction.values()) {
++        for (Direction direction : DIRECTIONS) { // DreamServer
+             neighborPos.setWithOffset(pos, direction);
+             newDistance = Math.min(newDistance, getDistanceAt(level.getBlockState(neighborPos)) + 1);
+             if (newDistance == 1) {

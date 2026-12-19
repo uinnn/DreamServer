@@ -1,0 +1,115 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Fri, 18 Dec 2026 17:57:43 -0400
+Subject: [PATCH] DreamServer worlds that live in memory
+
+
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index fd0b9f20fbdd523d51550fd6009b5011e6e7e6e6..49c79060a2a15cfcdb9b96cfb9963c2c3f4b93b4 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -416,6 +416,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+ 
+     private void processUnloads(final BooleanSupplier haveTime) {
+         ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.processUnloads(); // Paper - rewrite chunk system
++        if (!com.dreamserver.world.MemoryStorage.has(this.level.dimension())) // DreamServer - chunks of worlds that live in memory are kept when they unload
+         ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.autoSave(); // Paper - rewrite chunk system
+     }
+ 
+diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index b4567fc194796360272c61449630c60cabff8371..52bfa3e53199564447bb73093cc505aeeffbe39e 100644
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -1499,7 +1499,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+     }
+     // Paper start - Incremental chunk and player saving
+     public void saveIncrementally(final boolean doFull) {
+-        if (doFull) {
++        if (doFull && !com.dreamserver.world.MemoryStorage.has(this.dimension())) { // DreamServer - worlds that live in memory are never written
+             org.bukkit.Bukkit.getPluginManager().callEvent(new org.bukkit.event.world.WorldSaveEvent(this.getWorld()));
+             this.saveLevelData(false);
+         }
+@@ -1514,7 +1514,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+     public void save(final @Nullable ProgressListener progressListener, final boolean flush, final boolean noSave, final boolean close) {
+         // Paper end - add close param
+         ServerChunkCache chunkSource = this.getChunkSource();
+-        if (!noSave) {
++        if (!noSave && !com.dreamserver.world.MemoryStorage.has(this.dimension())) { // DreamServer - worlds that live in memory are never written
+             new org.bukkit.event.world.WorldSaveEvent(this.getWorld()).callEvent(); // CraftBukkit
+             if (progressListener != null) {
+                 progressListener.progressStartNoAbort(Component.translatable("menu.savingLevel"));
+diff --git a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
+index 7dece486325e6fe21d17081b74ae5449a9b1d997..f998839f2182b981d78b25df6966e700cd63fdd0 100644
+--- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
++++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
+@@ -94,6 +94,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+         final int chunkX, final int chunkZ, final CompoundTag compound
+     ) throws IOException {
+     // DreamServer end - profiler chunk IO timing
++        if (this.dreamMemory != null) return new ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData(compound, compound == null ? ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.DELETE : ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.WRITE, null, null); // DreamServer - worlds that live in memory
+         if (compound == null) {
+             return new ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData(
+                 compound, ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.DELETE,
+@@ -148,6 +149,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+         final int chunkX, final int chunkZ, final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData writeData
+     ) throws IOException {
+     // DreamServer end - profiler chunk IO timing
++        if (this.dreamMemory != null) { this.dreamMemory.write(chunkX, chunkZ, writeData.input()); return; } // DreamServer - worlds that live in memory
+         final ChunkPos pos = new ChunkPos(chunkX, chunkZ);
+         if (writeData.result() == ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.DELETE) {
+             final RegionFile regionFile = this.moonrise$getRegionFileIfExists(chunkX, chunkZ);
+@@ -165,6 +167,12 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+     public final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.ReadData moonrise$readData(
+         final int chunkX, final int chunkZ
+     ) throws IOException {
++        // DreamServer start - worlds that live in memory
++        if (this.dreamMemory != null) {
++            final CompoundTag dreamTag = this.dreamMemory.read(chunkX, chunkZ);
++            return new ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.ReadData(dreamTag == null ? ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.ReadData.ReadResult.NO_DATA : ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.ReadData.ReadResult.SYNC_READ, null, dreamTag, 0);
++        }
++        // DreamServer end - worlds that live in memory
+         final RegionFile regionFile = this.moonrise$getRegionFileIfExists(chunkX, chunkZ);
+ 
+         // retrieve the count after reading under the regionfile lock, so that it matches the header the data was read with
+@@ -255,8 +263,11 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+         this.folder = folder;
+         this.sync = sync;
+         this.info = info;
++        this.dreamMemory = com.dreamserver.world.MemoryStorage.of(info); // DreamServer - worlds that live in memory
+     }
+ 
++    private final com.dreamserver.world.@Nullable MemoryStorage dreamMemory; // DreamServer - worlds that live in memory
++
+     private @Nullable RegionFile getRegionFile(final ChunkPos pos, final boolean create) throws IOException {
+         // Paper start - rewrite chunk system
+         synchronized (this) {
+@@ -325,6 +336,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+ 
+     private @Nullable CompoundTag dreamRead(final ChunkPos pos) throws IOException {
+     // DreamServer end - profiler chunk IO timing
++        if (this.dreamMemory != null) return this.dreamMemory.read(pos.x(), pos.z()); // DreamServer - worlds that live in memory
+         RegionFile region = this.getRegionFile(pos, false);
+         if (region == null) {
+             return null;
+@@ -364,6 +376,13 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+     }
+ 
+     public void scanChunk(final ChunkPos pos, final StreamTagVisitor scanner) throws IOException {
++        // DreamServer start - worlds that live in memory
++        if (this.dreamMemory != null) {
++            final CompoundTag dreamTag = this.dreamMemory.read(pos.x(), pos.z());
++            if (dreamTag != null) dreamTag.acceptAsRoot(scanner);
++            return;
++        }
++        // DreamServer end - worlds that live in memory
+         RegionFile region = this.getRegionFile(pos, false);
+         if (region != null) {
+             try (DataInputStream regionChunkInputStream = region.getChunkDataInputStream(pos)) {
+@@ -375,6 +394,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+     }
+ 
+     public void write(final ChunkPos pos, final @Nullable CompoundTag value) throws IOException {
++        if (this.dreamMemory != null) { this.dreamMemory.write(pos.x(), pos.z(), value); return; } // DreamServer - worlds that live in memory
+         // Paper start - rewrite chunk system
+         // if the RegionFile doesn't exist, no point in deleting from it
+         if (value == null && this.moonrise$getRegionFileIfExists(pos.x(), pos.z()) == null) {

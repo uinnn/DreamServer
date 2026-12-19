@@ -16,6 +16,14 @@
          this.axis = axis;
          this.numPortalBlocks = portalBlockCount;
          this.rightDir = rightDir;
+@@ -50,6 +_,7 @@
+     }
+ 
+     public static Optional<PortalShape> findEmptyPortalShape(final LevelAccessor level, final BlockPos pos, final Direction.Axis preferredAxis) {
++        if (level.getMinecraftWorld() instanceof net.minecraft.server.level.ServerLevel dreamLevel && !dreamLevel.dreamSettings.netherPortals) return Optional.empty(); // DreamServer - template nether portals
+         return findPortalShape(level, pos, shape -> shape.isValid() && shape.numPortalBlocks == 0, preferredAxis);
+     }
+ 
 @@ -66,23 +_,24 @@
      }
  

@@ -1,0 +1,38 @@
+name: Sync with Paper upstream
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.repository == 'uinnn/DreamServer'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge PaperMC/Paper ver/26.3
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/PaperMC/Paper.git
+          git fetch upstream ver/26.3:refs/remotes/upstream/ver/26.3
+          if git merge-base --is-ancestor upstream/ver/26.3 HEAD; then
+            echo "Already up to date with Paper."
+            exit 0
+          fi
+          # DreamServer is pinned to one Minecraft version (mcVersion in gradle.properties): an upstream on
+          # another version is not merged until the pin is changed by hand.
+          ours=$(grep '^mcVersion=' gradle.properties | cut -d= -f2)
+          theirs=$(git show upstream/ver/26.3:gradle.properties | grep '^mcVersion=' | cut -d= -f2)
+          if [ "$ours" != "$theirs" ]; then
+            echo "::warning::Paper is on Minecraft $theirs, DreamServer is pinned to $ours. Not merging."
+            exit 0
+          fi
+          git merge --no-edit upstream/ver/26.3 -m "Merge upstream Paper changes"
+          git push origin HEAD:ver/26.3

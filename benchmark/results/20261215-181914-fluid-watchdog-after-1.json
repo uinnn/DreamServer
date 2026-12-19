@@ -1,0 +1,74 @@
+{
+  "label": "fluid-watchdog-after-1",
+  "time": "2026-12-15T18:19:14",
+  "commit": "f8e370bbd6",
+  "jar": "after.jar",
+  "params": {
+    "entities": 2000,
+    "radius": 128,
+    "warmup": 30,
+    "duration": 45,
+    "memory": "2G",
+    "jvm_args": "-XX:StartFlightRecording=filename=rec.jfr,settings=profile,dumponexit=true"
+  },
+  "startup_s": 30.9,
+  "entities_alive": null,
+  "mspt_avg": 23.644,
+  "mspt_p95_of_5s_avg": 41.1,
+  "mspt_max": 90.1,
+  "tps_estimate": 20.0,
+  "alloc_mb_per_s": 48.4,
+  "gc_count": 27,
+  "gc_pause_total_ms": 600.25,
+  "gc_pause_avg_ms": 22.232,
+  "gc_pause_max_ms": 104.662,
+  "heap_after_gc_avg_mb": 224.7,
+  "heap_after_gc_max_mb": 459,
+  "samples": [
+    [
+      41.1,
+      29.0,
+      90.1
+    ],
+    [
+      29.1,
+      14.0,
+      70.5
+    ],
+    [
+      24.1,
+      20.2,
+      33.1
+    ],
+    [
+      21.3,
+      18.1,
+      28.5
+    ],
+    [
+      19.5,
+      16.6,
+      24.4
+    ],
+    [
+      19.4,
+      16.9,
+      27.4
+    ],
+    [
+      19.0,
+      16.4,
+      26.7
+    ],
+    [
+      18.5,
+      16.0,
+      23.7
+    ],
+    [
+      20.8,
+      15.9,
+      46.3
+    ]
+  ]
+}

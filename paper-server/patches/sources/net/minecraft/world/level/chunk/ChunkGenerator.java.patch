@@ -11,7 +11,7 @@
      }
  
      public Optional<Identifier> getTypeNameForDataFixer() {
-@@ -160,16 +_,34 @@
+@@ -160,20 +_,39 @@
      }
  
      public @Nullable Pair<BlockPos, Holder<Structure>> findNearestMapStructure(
@@ -48,6 +48,11 @@
          ChunkGeneratorStructureState generatorState = level.getChunkSource().getGeneratorState();
          Map<StructurePlacement, Set<Holder<Structure>>> placementScans = new Object2ObjectArrayMap<>();
  
+         for (Holder<Structure> structure : wantedStructures) {
++            if (!level.dreamSettings.disabledStructureIds.isEmpty() && structure.unwrapKey().map(key -> level.dreamSettings.disabledStructureIds.contains(key.identifier())).orElse(false)) continue; // DreamServer - template disabled structures are never located
+             for (StructurePlacement placement : generatorState.getPlacementsForStructure(structure)) {
+                 placementScans.computeIfAbsent(placement, p -> new ObjectArraySet<>()).add(structure);
+             }
 @@ -264,6 +_,7 @@
          BlockPos.MutableBlockPos structurePos = new BlockPos.MutableBlockPos();
  
@@ -141,6 +146,19 @@
                              if (structures.size() == 1) {
                                  this.tryGenerateStructure(
                                      structures.get(0),
+@@ -603,6 +_,12 @@
+         final ResourceKey<Level> level,
+         final Climate.Sampler climateSampler
+     ) {
++        // DreamServer start - template disabled structures
++        final java.util.Set<net.minecraft.resources.Identifier> dreamDisabled = structureManager.level.getMinecraftWorld().dreamSettings.disabledStructureIds;
++        if (!dreamDisabled.isEmpty() && selected.structure().unwrapKey().map(key -> dreamDisabled.contains(key.identifier())).orElse(false)) {
++            return false;
++        }
++        // DreamServer end - template disabled structures
+         Structure structure = selected.structure().value();
+         int references = fetchReferences(structureManager, centerChunk, structure);
+         HolderSet<Biome> biomeAllowedForStructure = structure.biomes();
 @@ -623,6 +_,14 @@
              biomePredicate
          );

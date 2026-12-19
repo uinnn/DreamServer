@@ -19,18 +19,27 @@
              if (this.lastStep != step) {
                  this.lastStep = step;
                  this.flushStep();
-@@ -69,8 +_,8 @@
+@@ -67,21 +_,25 @@
+         private void flushStep() {
+             for (InsideBlockEffectType type : APPLY_ORDER) {
                  List<Consumer<Entity>> beforeEffects = this.beforeEffectsInStep.get(type);
++                if (!beforeEffects.isEmpty()) { // DreamServer - addAll allocates an array even for empty lists
                  this.finalEffects.addAll(beforeEffects);
                  beforeEffects.clear();
 -                if (this.effectsInStep.remove(type)) {
 -                    this.finalEffects.add(type.effect());
++                } // DreamServer
 +                if (this.effectsInStep.remove(type) instanceof final Consumer<Entity> recordedEffect) { // Paper - track position inside effect was triggered on - better than null check to avoid diff.
 +                    this.finalEffects.add(recordedEffect); // Paper - track position inside effect was triggered on
                  }
  
                  List<Consumer<Entity>> afterEffects = this.afterEffectsInStep.get(type);
-@@ -81,7 +_,7 @@
++                if (!afterEffects.isEmpty()) { // DreamServer - addAll allocates an array even for empty lists
+                 this.finalEffects.addAll(afterEffects);
+                 afterEffects.clear();
++                } // DreamServer
+             }
+         }
  
          @Override
          public void apply(final InsideBlockEffectType type) {

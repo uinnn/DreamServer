@@ -1,0 +1,74 @@
+{
+  "label": "scratch-alloc-before-1",
+  "time": "2026-12-15T18:04:43",
+  "commit": "24d5fe67dc",
+  "jar": "before.jar",
+  "params": {
+    "entities": 2000,
+    "radius": 128,
+    "warmup": 30,
+    "duration": 45,
+    "memory": "2G",
+    "jvm_args": "-XX:StartFlightRecording=filename=rec.jfr,settings=profile,dumponexit=true"
+  },
+  "startup_s": 28.99,
+  "entities_alive": null,
+  "mspt_avg": 32.356,
+  "mspt_p95_of_5s_avg": 93.0,
+  "mspt_max": 210.8,
+  "tps_estimate": 20.0,
+  "alloc_mb_per_s": 58.8,
+  "gc_count": 27,
+  "gc_pause_total_ms": 581.86,
+  "gc_pause_avg_ms": 21.551,
+  "gc_pause_max_ms": 84.004,
+  "heap_after_gc_avg_mb": 235.5,
+  "heap_after_gc_max_mb": 546,
+  "samples": [
+    [
+      93.0,
+      39.5,
+      210.8
+    ],
+    [
+      40.2,
+      15.2,
+      62.0
+    ],
+    [
+      29.9,
+      22.7,
+      46.9
+    ],
+    [
+      24.6,
+      20.1,
+      32.0
+    ],
+    [
+      21.6,
+      18.4,
+      29.0
+    ],
+    [
+      21.3,
+      17.8,
+      43.6
+    ],
+    [
+      20.4,
+      17.4,
+      36.5
+    ],
+    [
+      19.7,
+      16.5,
+      25.5
+    ],
+    [
+      20.5,
+      16.6,
+      32.4
+    ]
+  ]
+}

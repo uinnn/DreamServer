@@ -246,15 +246,38 @@
      public boolean isEmpty() {
          return false;
      }
-@@ -697,6 +_,7 @@
+@@ -697,6 +_,9 @@
      }
  
      private <T extends BlockEntity> void updateBlockEntityTicker(final T blockEntity) {
 +        if (!this.level.paperConfig().unsupportedSettings.ticking.blockEntities) return; // Paper - option to disable ticking
++        if (this.level instanceof net.minecraft.server.level.ServerLevel serverLevel) blockEntity.dreamDecorative = com.dreamserver.block.DecorativeBlocks.readMark(blockEntity) || serverLevel.dreamSettings.decorativeBlockEntityTypes.contains(blockEntity.getType()); // DreamServer - template decorative types
++        if (blockEntity.dreamDecorative || (this.level instanceof net.minecraft.server.level.ServerLevel serverLevel && !serverLevel.dreamSettings.ticks(blockEntity.getType()))) { this.removeBlockEntityTicker(blockEntity.getBlockPos()); return; } // DreamServer - decorative block entities and template block entity ticking
          BlockState state = blockEntity.getBlockState();
          BlockEntityTicker<T> ticker = state.getTicker(this.level, (BlockEntityType<T>)blockEntity.getType());
          if (ticker == null) {
-@@ -744,7 +_,11 @@
+@@ -718,6 +_,8 @@
+         }
+     }
+ 
++    public void dreamRefreshBlockEntityTicker(final BlockEntity blockEntity) { this.updateBlockEntityTicker(blockEntity); } // DreamServer - decorative block entities
++
+     private <T extends BlockEntity> TickingBlockEntity createTicker(final T blockEntity, final BlockEntityTicker<T> ticker) {
+         return new LevelChunk.BoundTickingBlockEntity<>(blockEntity, ticker);
+     }
+@@ -734,17 +_,23 @@
+ 
+         @Override
+         public void tick() {
++            if (this.blockEntity.dreamDecorative) return; // DreamServer - marked decorative after its ticker was created
+             if (!this.blockEntity.isRemoved() && this.blockEntity.hasLevel()) {
+                 BlockPos pos = this.blockEntity.getBlockPos();
+                 if (LevelChunk.this.isTicking(pos)) {
+                     try {
+                         ProfilerFiller profiler = Profiler.get();
++                        final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler
+                         profiler.push(this::getType);
+                         BlockState blockState = LevelChunk.this.getBlockState(pos);
                          if (this.blockEntity.getType().isValid(blockState)) {
                              this.ticker.tick(LevelChunk.this.level, this.blockEntity.getBlockPos(), blockState, this.blockEntity);
                              this.loggedInvalidBlockState = false;
@@ -267,7 +290,7 @@
                              this.loggedInvalidBlockState = true;
                              LevelChunk.LOGGER
                                  .warn(
-@@ -753,14 +_,17 @@
+@@ -753,14 +_,18 @@
                                      LogUtils.defer(this::getPos),
                                      blockState
                                  );
@@ -275,6 +298,7 @@
                          }
  
                          profiler.pop();
++                        com.dreamserver.profiler.DreamProfiler.blockEntityEnd(this.blockEntity, dreamStart); // DreamServer - profiler
                      } catch (Throwable t) {
 -                        CrashReport report = CrashReport.forThrowable(t, "Ticking block entity");
 -                        CrashReportCategory category = report.addCategory("Block entity being ticked");

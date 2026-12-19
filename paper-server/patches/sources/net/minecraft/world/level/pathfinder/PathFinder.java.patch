@@ -1,0 +1,12 @@
+--- a/net/minecraft/world/level/pathfinder/PathFinder.java
++++ b/net/minecraft/world/level/pathfinder/PathFinder.java
+@@ -57,7 +_,9 @@
+ 
+         Map<Target, BlockPos> tos = targets.stream()
+             .collect(Collectors.toMap(pos -> this.nodeEvaluator.getTarget(pos.getX(), pos.getY(), pos.getZ()), Function.identity()));
++        final long dreamStart = com.dreamserver.profiler.DreamProfiler.aiStart(); // DreamServer - profiler
+         Path path = this.findPath(from, tos, maxPathLength, reachRange, maxVisitedNodesMultiplier);
++        com.dreamserver.profiler.DreamProfiler.aiEnd("path", PathFinder.class, false, dreamStart); // DreamServer - profiler
+         this.nodeEvaluator.done();
+         return path;
+     }

@@ -1,0 +1,77 @@
+{
+  "label": "baseline",
+  "commit": "fa21a45134",
+  "bots": 100,
+  "mobs": 300,
+  "settings": [],
+  "lost": 0,
+  "network_cpu_ms_per_s": 3964.59,
+  "network_alloc_mb_per_s": 127.87,
+  "server_cpu_ms_per_s": 991.72,
+  "server_alloc_mb_per_s": 132.19,
+  "packets_per_s": 265833.61,
+  "kb_per_s": 7223.6,
+  "reads_per_s": 108427.73,
+  "network_us_per_packet": 14.91,
+  "ping_p50_us": 509607,
+  "ping_p99_us": 1004699,
+  "top_packets": {
+    "waypoint": [
+      97870,
+      4932
+    ],
+    "set_entity_motion": [
+      64334,
+      605
+    ],
+    "rotate_head": [
+      33688,
+      156
+    ],
+    "move_entity_pos": [
+      28167,
+      356
+    ],
+    "move_entity_pos_rot": [
+      23655,
+      338
+    ],
+    "sound": [
+      16730,
+      539
+    ],
+    "move_entity_rot": [
+      455,
+      3
+    ],
+    "forget_level_chunk": [
+      250,
+      2
+    ],
+    "level_chunk_with_light": [
+      248,
+      28
+    ],
+    "pong_response": [
+      206,
+      2
+    ],
+    "keep_alive": [
+      72,
+      1
+    ],
+    "block_update": [
+      42,
+      0
+    ],
+    "level_event": [
+      42,
+      1
+    ],
+    "entity_event": [
+      33,
+      0
+    ]
+  },
+  "mspt": 282.0
+}

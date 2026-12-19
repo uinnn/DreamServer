@@ -561,7 +561,7 @@
              } else {
                  this.awardStat(Stats.MOB_KILLS);
              }
-@@ -984,11 +_,11 @@
+@@ -984,25 +_,37 @@
  
      private void handleTeamKill(final ScoreHolder source, final ScoreHolder target, final Map<TeamColor, ObjectiveCriteria> criteriaByTeam) {
          Scoreboard scoreboard = this.level().getScoreboard();
@@ -575,7 +575,12 @@
              }
          }
      }
-@@ -1000,9 +_,20 @@
+ 
+     @Override
+     public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
++        if (!com.dreamserver.template.GlobalSettings.INSTANCE.playerDamage && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false; // DreamServer - template player damage
+         if (this.isInvulnerableTo(level, source)) {
+             return false;
          }
  
          Entity entity = source.getEntity();
@@ -988,9 +993,11 @@
      }
  
      @Override
-@@ -1387,12 +_,39 @@
+@@ -1386,13 +_,41 @@
+         if (provider == null) {
              return OptionalInt.empty();
          }
++        if (provider instanceof net.minecraft.world.level.block.entity.BlockEntity blockEntity && blockEntity.dreamDecorative) return OptionalInt.empty(); // DreamServer - decorative block entities have no menu
  
 -        if (this.containerMenu != this.inventoryMenu) {
 +        if (false && this.containerMenu != this.inventoryMenu) { // CraftBukkit - SPIGOT-6552: Handle inventory closing in CraftEventFactory#callInventoryOpenEventWithTitle(...)
@@ -1172,9 +1179,11 @@
                      }
                  }
              } else if (this.isFallFlying()) {
-@@ -1562,13 +_,13 @@
+@@ -1561,18 +_,20 @@
+ 
      @Override
      public void awardStat(final Stat<?> stat, final int count) {
++        if (!com.dreamserver.template.GlobalSettings.INSTANCE.statistics) return; // DreamServer - template statistics
          this.stats.increment(this, stat, count);
 -        this.level().getScoreboard().forAllObjectives(stat, this, score -> score.add(count));
 +        this.level().getCraftServer().getScoreboardManager().forAllObjectives(stat, this, score -> score.add(count)); // CraftBukkit - Get our scores instead
@@ -1188,6 +1197,11 @@
      }
  
      @Override
+     public int awardRecipes(final Collection<RecipeHolder<?>> recipes) {
++        if (!com.dreamserver.template.GlobalSettings.INSTANCE.recipeUnlocks) return 0; // DreamServer - template recipe unlocks
+         return this.recipeBook.addRecipes(recipes, this);
+     }
+ 
 @@ -1597,9 +_,9 @@
          super.jumpFromGround();
          this.awardStat(Stats.JUMP);

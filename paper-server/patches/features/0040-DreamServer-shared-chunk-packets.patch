@@ -1,0 +1,121 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Fri, 18 Dec 2026 16:17:14 -0400
+Subject: [PATCH] DreamServer shared chunk packets
+
+network.chunks.share, off by default. Long arrays are written in one copy.
+
+diff --git a/io/papermc/paper/FeatureHooks.java b/io/papermc/paper/FeatureHooks.java
+index f943a67365d04b72002e88386d7a8d2291b4d48e..b89ec326caead7f2499a498a801389bba2083951 100644
+--- a/io/papermc/paper/FeatureHooks.java
++++ b/io/papermc/paper/FeatureHooks.java
+@@ -52,6 +52,7 @@ public final class FeatureHooks {
+ 
+     public static void sendChunkRefreshPackets(final List<ServerPlayer> playersInRange, final LevelChunk chunk) {
+         // Paper start - Anti-Xray
++        chunk.dreamVersion++; // DreamServer - a plugin may have changed the chunk directly
+         final Map<Object, ClientboundLevelChunkWithLightPacket> refreshPackets = new HashMap<>();
+         for (final ServerPlayer player : playersInRange) {
+             if (player.connection == null) continue;
+diff --git a/net/minecraft/network/CompressionEncoder.java b/net/minecraft/network/CompressionEncoder.java
+index ac095f59d9f17d8239d6493d1c1e3942139b039f..2c30173c30efead32022c2f1b3a293c843e6c4f5 100644
+--- a/net/minecraft/network/CompressionEncoder.java
++++ b/net/minecraft/network/CompressionEncoder.java
+@@ -57,12 +57,19 @@ public class CompressionEncoder extends MessageToByteEncoder<ByteBuf> {
+             }
+ 
+             VarInt.write(out, uncompressedLength);
++            // DreamServer start - the same content is compressed only once
++            final long dreamKey = com.dreamserver.network.CompressionCache.key(uncompressed);
++            final int dreamStart = out.writerIndex();
++            if (dreamKey != 0 && com.dreamserver.network.CompressionCache.write(dreamKey, uncompressed, out)) return;
++            final byte[] dreamRaw = dreamKey == 0 ? null : io.netty.buffer.ByteBufUtil.getBytes(uncompressed);
++            // DreamServer end
+             final ByteBuf compatibleIn = com.velocitypowered.natives.util.MoreByteBufUtils.ensureCompatible(ctx.alloc(), this.compressor, uncompressed);
+             try {
+                 this.compressor.deflate(compatibleIn, out);
+             } finally {
+                 compatibleIn.release();
+             }
++            com.dreamserver.network.CompressionCache.store(dreamKey, dreamRaw, out, dreamStart); // DreamServer - the same content is compressed only once
+             // Paper end - Use Velocity cipher
+         }
+     }
+diff --git a/net/minecraft/network/FriendlyByteBuf.java b/net/minecraft/network/FriendlyByteBuf.java
+index 4f2bd2e89f683bbc148e49cc8262c9b1f4544031..e1308257682f9a82b9b5b5b143fab3f616a86cf7 100644
+--- a/net/minecraft/network/FriendlyByteBuf.java
++++ b/net/minecraft/network/FriendlyByteBuf.java
+@@ -267,6 +267,7 @@ public class FriendlyByteBuf extends ByteBuf {
+     }
+ 
+     public static void writeFixedSizeLongArray(final ByteBuf output, final long[] longs) {
++        if (com.dreamserver.network.NetworkOptions.writeLongs(output, longs)) return; // DreamServer - copy all at once, same bytes
+         for (long l : longs) {
+             output.writeLong(l);
+         }
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index c3cde51e1c61d210754a4f37ecbe4d78cbea1c8d..3587a6bbacded0f84bb55dc0d207aa4fc89985d8 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -1566,6 +1566,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+ 
+     protected void tickServer(final BooleanSupplier haveTime) {
+         org.spigotmc.WatchdogThread.tick(); // Spigot
++        com.dreamserver.network.ChunkPacketCache.tick(this); // DreamServer - share chunk packets between players
+         com.dreamserver.world.ChunkJobs.tick(this); // DreamServer - pre-generation and chunk tools, also while the empty server sleeps
+         long nano = Util.getNanos();
+         int emptyTickThreshold = this.pauseWhenEmptySeconds() * 20;
+diff --git a/net/minecraft/server/level/ChunkHolder.java b/net/minecraft/server/level/ChunkHolder.java
+index cd5a325d37f617431ceb568a655701601618198f..39fb27e4fd9c6c46bf9bc4d0146150d0f69985bd 100644
+--- a/net/minecraft/server/level/ChunkHolder.java
++++ b/net/minecraft/server/level/ChunkHolder.java
+@@ -221,6 +221,7 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
+     }
+ 
+     public boolean blockChanged(final BlockPos pos) {
++        if (com.dreamserver.template.GlobalSettings.INSTANCE.networkShareChunks && this.getChunkIfPresent(ChunkStatus.FULL) instanceof LevelChunk dreamChunk) dreamChunk.dreamVersion++; // DreamServer - share chunk packets between players
+         LevelChunk chunk = this.playersSentChunkTo.size() == 0 ? null : this.getChunkToSend(); // Paper - rewrite chunk system
+         if (chunk == null) {
+             return false;
+diff --git a/net/minecraft/server/network/PlayerChunkSender.java b/net/minecraft/server/network/PlayerChunkSender.java
+index 196c01fe5f200ed57e6f23e0939cac616305571a..7232836adb545c48fd0a3d5eac18690701c9b111 100644
+--- a/net/minecraft/server/network/PlayerChunkSender.java
++++ b/net/minecraft/server/network/PlayerChunkSender.java
+@@ -81,7 +81,7 @@ public class PlayerChunkSender {
+     public static void sendChunk(final ServerGamePacketListenerImpl connection, final ServerLevel level, final LevelChunk chunk) { // Paper - rewrite chunk system - public
+         // Paper start - Anti-Xray
+         final boolean shouldModify = level.chunkPacketBlockController.shouldModify(connection.player, chunk);
+-        connection.send(new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null, shouldModify));
++        connection.send(com.dreamserver.network.ChunkPacketCache.get(level, chunk, shouldModify)); // DreamServer - share chunk packets between players
+         // Paper end - Anti-Xray
+         // Paper start - PlayerChunkLoadEvent
+         if (io.papermc.paper.event.packet.PlayerChunkLoadEvent.getHandlerList().getRegisteredListeners().length > 0) {
+diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
+index f2b40c956f65afa46cbaab33989fe7e72581b735..066d4dfcb64b68030155eea544c922366f5d6e83 100644
+--- a/net/minecraft/world/level/chunk/LevelChunk.java
++++ b/net/minecraft/world/level/chunk/LevelChunk.java
+@@ -64,6 +64,8 @@ import org.slf4j.Logger;
+ 
+ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemLevelChunk, ca.spottedleaf.moonrise.patches.starlight.chunk.StarlightChunk, ca.spottedleaf.moonrise.patches.getblock.GetBlockChunk { // Paper - rewrite chunk system // Paper - get block chunk optimisation
+     private static final Logger LOGGER = LogUtils.getLogger();
++    public int dreamVersion; // DreamServer - counts changes players can see
++    public com.dreamserver.network.ChunkPacketCache.@Nullable Entry dreamPacket; // DreamServer - packet shared between players
+     private static final TickingBlockEntity NULL_TICKER = new TickingBlockEntity() {
+         @Override
+         public void tick() {
+@@ -243,6 +245,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+ 
+     @Override
+     public void markUnsaved() {
++        this.dreamVersion++; // DreamServer - share chunk packets between players
+         boolean wasUnsaved = this.isUnsaved();
+         super.markUnsaved();
+         if (!wasUnsaved) {
+@@ -383,6 +386,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+         if (oldState == state) {
+             return null;
+         }
++        this.dreamVersion++; // DreamServer - share chunk packets between players
+ 
+         Block newBlock = state.getBlock();
+         this.heightmaps.get(Heightmap.Types.MOTION_BLOCKING).update(localX, y, localZ, state);

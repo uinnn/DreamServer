@@ -549,7 +549,7 @@
      }
  
      protected GlobalPos selectLevelLoadFocusPos() {
-@@ -623,19 +_,49 @@
+@@ -623,19 +_,51 @@
          this.stopServer();
      }
  
@@ -565,6 +565,8 @@
 +    // CraftBukkit end
 +
      protected void stopServer() {
++        com.dreamserver.profiler.DreamProfiler.shutdown(); // DreamServer - profiler: write the running session
++        com.dreamserver.world.ChunkJobs.shutdown(); // DreamServer - remember the pre-generation
 +        if (Thread.currentThread() == this.serverThread) this.executeAllRecentInternalTasks(); // Paper - execute tasks on stop
 +        // CraftBukkit start - prevent double stopping on multiple threads
 +        synchronized (this.stopLock) {
@@ -967,11 +969,12 @@
      }
  
      @Override
-@@ -947,26 +_,44 @@
+@@ -947,26 +_,45 @@
      }
  
      protected void tickServer(final BooleanSupplier haveTime) {
 +        org.spigotmc.WatchdogThread.tick(); // Spigot
++        com.dreamserver.world.ChunkJobs.tick(this); // DreamServer - pre-generation and chunk tools, also while the empty server sleeps
          long nano = Util.getNanos();
          int emptyTickThreshold = this.pauseWhenEmptySeconds() * 20;
 +        this.removeDisabledPluginsBlockingSleep(); // Paper - API to allow/disallow tick sleeping
@@ -1013,7 +1016,7 @@
          this.tickCount++;
          this.tickRateManager.tick();
          this.tickChildren(haveTime);
-@@ -976,11 +_,18 @@
+@@ -976,11 +_,19 @@
          }
  
          this.ticksUntilAutosave--;
@@ -1030,6 +1033,7 @@
 +        new com.destroystokyo.paper.event.server.ServerTickEndEvent(this.tickCount, ((double)(endTime - this.currentTickStart) / 1000000D), remaining).callEvent();
 +        // Paper end - Server Tick Events
 +        this.server.spark.tickEnd(((double)(endTime - this.currentTickStart) / 1000000D)); // Paper - spark
++        com.dreamserver.profiler.DreamProfiler.tickEnd(this.currentTickStart, endTime); // DreamServer - profiler
          profiler.push("tallying");
          long tickTime = Util.getNanos() - nano;
          int tickIndex = this.tickCount % 100;
@@ -1072,7 +1076,7 @@
          ObjectArrayList<NameAndId> sample = new ObjectArrayList<>(sampleSize);
          int offset = Mth.nextInt(this.random, 0, players.size() - sampleSize);
  
-@@ -1078,12 +_,46 @@
+@@ -1078,14 +_,50 @@
      protected void tickChildren(final BooleanSupplier haveTime) {
          ProfilerFiller profiler = Profiler.get();
          this.getPlayerList().getPlayers().forEach(playerx -> playerx.connection.suspendFlushing());
@@ -1119,7 +1123,11 @@
 +            // Paper end - per-world time
              profiler.pop();
          }
++
++        if (this.tickCount % 1200 == 0) this.structureTemplateManager.dreamExpireIdleTemplates(); // DreamServer - expire idle structure templates
  
+         if (this.tickCount % 20 == 0) {
+             profiler.push("timeSync");
 @@ -1093,10 +_,20 @@
              profiler.pop();
          }
@@ -1493,6 +1501,15 @@
      private ProfilerFiller createProfiler() {
          if (this.willStartRecordingMetrics) {
              this.metricsRecorder = ActiveMetricsRecorder.createStarted(
+@@ -1928,7 +_,7 @@
+         }
+ 
+         this.metricsRecorder.startTick();
+-        return SingleTickProfiler.decorateFiller(this.metricsRecorder.getProfiler(), SingleTickProfiler.createTickProfiler("Server"));
++        return com.dreamserver.profiler.DreamProfiler.tickProfiler(SingleTickProfiler.decorateFiller(this.metricsRecorder.getProfiler(), SingleTickProfiler.createTickProfiler("Server"))); // DreamServer - profiler tick stages
+     }
+ 
+     protected void endMetricsRecordingTick() {
 @@ -2038,16 +_,22 @@
      }
  

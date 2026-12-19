@@ -16,10 +16,10 @@ This lets us get faster foreach iteration, as well as avoids map lookups on
 the values when needed.
 
 diff --git a/net/minecraft/world/level/pathfinder/PathFinder.java b/net/minecraft/world/level/pathfinder/PathFinder.java
-index 8f29c76b050e6d5cc3f93ce008be2de1e869b2d6..b903ae067130b460fca782fa8f37e9405670eeee 100644
+index 7b0936982ff9561f35946e5afd4a28927aa47972..bc969d2702d85a2e46e9d1d47b90d2c20caf8363 100644
 --- a/net/minecraft/world/level/pathfinder/PathFinder.java
 +++ b/net/minecraft/world/level/pathfinder/PathFinder.java
-@@ -55,20 +55,24 @@ public class PathFinder {
+@@ -55,8 +55,12 @@ public class PathFinder {
              return null;
          }
  
@@ -31,9 +31,10 @@ index 8f29c76b050e6d5cc3f93ce008be2de1e869b2d6..b903ae067130b460fca782fa8f37e940
 +            tos.add(new java.util.AbstractMap.SimpleEntry<>(this.nodeEvaluator.getTarget(pos.getX(), pos.getY(), pos.getZ()), pos));
 +        }
 +        // Paper end - Perf: remove streams and optimize collection
+         final long dreamStart = com.dreamserver.profiler.DreamProfiler.aiStart(); // DreamServer - profiler
          Path path = this.findPath(from, tos, maxPathLength, reachRange, maxVisitedNodesMultiplier);
-         this.nodeEvaluator.done();
-         return path;
+         com.dreamserver.profiler.DreamProfiler.aiEnd("path", PathFinder.class, false, dreamStart); // DreamServer - profiler
+@@ -65,12 +69,12 @@ public class PathFinder {
      }
  
      private @Nullable Path findPath(
@@ -48,7 +49,7 @@ index 8f29c76b050e6d5cc3f93ce008be2de1e869b2d6..b903ae067130b460fca782fa8f37e940
          from.g = 0.0F;
          from.h = this.getBestH(from, targets);
          from.f = from.h;
-@@ -77,7 +81,7 @@ public class PathFinder {
+@@ -79,7 +83,7 @@ public class PathFinder {
          boolean captureDebug = this.captureDebug.getAsBoolean();
          Set<Node> closedSet = captureDebug ? new HashSet<>() : Set.of();
          int count = 0;
@@ -57,7 +58,7 @@ index 8f29c76b050e6d5cc3f93ce008be2de1e869b2d6..b903ae067130b460fca782fa8f37e940
          int maxVisitedNodesAdjusted = (int)(this.maxVisitedNodes * maxVisitedNodesMultiplier);
  
          while (!this.openSet.isEmpty()) {
-@@ -88,10 +92,14 @@ public class PathFinder {
+@@ -90,10 +94,14 @@ public class PathFinder {
              Node current = this.openSet.pop();
              current.closed = true;
  
@@ -74,7 +75,7 @@ index 8f29c76b050e6d5cc3f93ce008be2de1e869b2d6..b903ae067130b460fca782fa8f37e940
                  }
              }
  
-@@ -126,34 +134,41 @@ public class PathFinder {
+@@ -128,34 +136,41 @@ public class PathFinder {
              }
          }
  

@@ -1,0 +1,92 @@
+{
+  "label": "hoppers-normal",
+  "time": "2026-12-15T19:38:28",
+  "commit": "0d3b836e0c",
+  "jar": "after.jar",
+  "params": {
+    "entities": 0,
+    "radius": 128,
+    "warmup": 40,
+    "duration": 60,
+    "memory": "2G",
+    "jvm_args": "",
+    "hoppers": 400,
+    "redstone": 0,
+    "command": []
+  },
+  "startup_s": 26.5,
+  "entities_alive": 58,
+  "mspt_avg": 5.883,
+  "mspt_p95_of_5s_avg": 6.3,
+  "mspt_max": 25.0,
+  "tps_estimate": 20.0,
+  "alloc_mb_per_s": 17.9,
+  "gc_count": 26,
+  "gc_pause_total_ms": 699.6,
+  "gc_pause_avg_ms": 26.907,
+  "gc_pause_max_ms": 204.993,
+  "heap_after_gc_avg_mb": 183.1,
+  "heap_after_gc_max_mb": 588,
+  "samples": [
+    [
+      6.3,
+      5.4,
+      24.6
+    ],
+    [
+      5.7,
+      5.2,
+      7.7
+    ],
+    [
+      6.7,
+      5.2,
+      11.7
+    ],
+    [
+      5.9,
+      5.2,
+      8.9
+    ],
+    [
+      5.9,
+      4.9,
+      25.0
+    ],
+    [
+      5.4,
+      4.8,
+      6.9
+    ],
+    [
+      5.6,
+      5.0,
+      9.3
+    ],
+    [
+      5.5,
+      5.0,
+      6.9
+    ],
+    [
+      6.0,
+      5.1,
+      11.0
+    ],
+    [
+      5.7,
+      5.1,
+      9.0
+    ],
+    [
+      6.0,
+      5.2,
+      14.1
+    ],
+    [
+      5.9,
+      5.1,
+      9.0
+    ]
+  ]
+}

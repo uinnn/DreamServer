@@ -25,7 +25,12 @@
                  LOGGER.warn("Ignored advancement '{}' in progress file {} - it doesn't exist anymore?", id, this.playerSavePath);
              } else {
                  this.startProgress(advancement, progress);
-@@ -169,14 +_,30 @@
+@@ -165,18 +_,35 @@
+     }
+ 
+     public boolean award(final AdvancementHolder holder, final String criterion) {
++        if (!com.dreamserver.template.GlobalSettings.INSTANCE.advancements) return false; // DreamServer - template advancements
+         boolean result = false;
          AdvancementProgress progress = this.getOrStartProgress(holder);
          boolean wasDone = progress.isDone();
          if (progress.grantProgress(criterion)) {
