@@ -1,0 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Sat, 19 Dec 2026 10:30:05 -0400
+Subject: [PATCH] DreamServer profiler viewer on the game port
+
+
+diff --git a/net/minecraft/server/network/ServerConnectionListener.java b/net/minecraft/server/network/ServerConnectionListener.java
+index e405d0d2b70b05908a3dcf8a780ec2fc05b46c58..528b7d38379d8e2f752e4b13e63e75509e62c256 100644
+--- a/net/minecraft/server/network/ServerConnectionListener.java
++++ b/net/minecraft/server/network/ServerConnectionListener.java
+@@ -141,6 +141,7 @@ public class ServerConnectionListener {
+                                         new ServerHandshakePacketListenerImpl(ServerConnectionListener.this.server, connection)
+                                     );
+                                     io.papermc.paper.network.ChannelInitializeListenerHolder.callListeners(channel); // Paper - Add Channel initialization listeners
++                                    com.dreamserver.network.WebOnGamePort.add(channel); // DreamServer - profiler.web.game-port
+                                 }
+                             }
+                         )

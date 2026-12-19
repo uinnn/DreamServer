@@ -1,5 +1,7 @@
 package com.dreamserver.profiler;
 
+import com.dreamserver.network.OwnAddress;
+import com.dreamserver.network.WebOnGamePort;
 import com.dreamserver.template.GlobalSettings;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -8,6 +10,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +22,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
+import org.bukkit.Bukkit;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,11 +47,17 @@ public final class ProfilerWeb {
         if (!s.profilerWebEnabled || server != null) return;
         try {
             token = loadToken();
-            final HttpServer http = HttpServer.create(new InetSocketAddress(s.profilerWebBind, s.profilerWebPort), 32);
+            final HttpServer http = HttpServer.create(gamePort()
+                ? new InetSocketAddress(InetAddress.getLoopbackAddress(), 0) // reached through the port of the game
+                : new InetSocketAddress(s.profilerWebBind, s.profilerWebPort), 32);
             http.setExecutor(Executors.newFixedThreadPool(4, r -> Thread.ofPlatform().name("DreamProfiler-web").daemon(true).unstarted(r)));
             http.createContext("/", ProfilerWeb::handle);
             http.start();
             server = http;
+            if (gamePort()) {
+                WebOnGamePort.viewer(http.getAddress());
+                if (s.profilerWebPublicUrl.equals("default") || s.profilerWebPublicUrl.isBlank()) OwnAddress.find();
+            }
             LOGGER.info("Profiler viewer on {}", url());
         } catch (final IOException | RuntimeException ex) {
             LOGGER.error("Could not start the profiler viewer on {}:{}", s.profilerWebBind, s.profilerWebPort, ex);
@@ -57,6 +67,7 @@ public final class ProfilerWeb {
     public static void stop() {
         final HttpServer http = server;
         if (http != null) {
+            WebOnGamePort.viewer(null);
             http.stop(0);
             server = null;
         }
@@ -66,10 +77,25 @@ public final class ProfilerWeb {
         return server != null;
     }
 
+    private static boolean gamePort() {
+        return GlobalSettings.INSTANCE.profilerWebGamePort;
+    }
+
+    /** The server itself, never the proxy in front of it: its numeric address and its own port. */
+    private static String gameAddress() {
+        if (Bukkit.getServer() == null) return "http://<address of the server>:<port of the game>"; // still starting
+        String host = OwnAddress.isPublic(Bukkit.getIp()) ? Bukkit.getIp() : OwnAddress.get();
+        if (host == null) {
+            OwnAddress.find(); // asked again for the next link
+            host = Bukkit.getIp().isBlank() || Bukkit.getIp().equals("0.0.0.0") ? "localhost" : Bukkit.getIp();
+        }
+        return "http://" + host + ":" + Bukkit.getPort();
+    }
+
     public static String url() {
         final GlobalSettings s = GlobalSettings.INSTANCE;
         final String base = s.profilerWebPublicUrl.equals("default") || s.profilerWebPublicUrl.isBlank()
-            ? "http://" + (s.profilerWebBind.equals("0.0.0.0") ? "localhost" : s.profilerWebBind) + ":" + s.profilerWebPort
+            ? gamePort() ? gameAddress() : "http://" + (s.profilerWebBind.equals("0.0.0.0") ? "localhost" : s.profilerWebBind) + ":" + s.profilerWebPort
             : s.profilerWebPublicUrl.replaceAll("/+$", "");
         return base + "/";
     }

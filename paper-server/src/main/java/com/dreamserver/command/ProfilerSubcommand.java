@@ -98,6 +98,7 @@ final class ProfilerSubcommand {
         card.section("Latest").stat("Report", id == null ? "none yet" : id, id == null ? Card.WARN : Card.WHITE);
         link(card, id);
         card.send(sender);
+        if (ProfilerWeb.enabled() && sender instanceof org.bukkit.command.ConsoleCommandSender) sender.sendMessage(ProfilerWeb.link(id)); // nothing to click there
     }
 
     private static void link(final Card card, final @Nullable String id) {

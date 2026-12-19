@@ -18,6 +18,29 @@ overrides:
 - Relatórios em `profiler/<id>.json.gz` (os 30 mais novos ficam; `profiler.keep-reports`).
 - O token de acesso fica em `profiler/.token`; apague o arquivo para gerar outro.
 
+### Host sem porta extra
+O site pode abrir na própria porta do jogo. `bind` e `port` deixam de valer e nenhuma outra porta fica aberta:
+```yaml
+overrides:
+  profiler:
+    web:
+      enabled: true
+      game-port: true      # padrão false; precisa reiniciar
+```
+Use `/dream profiler open`: o link sai com o **IP numérico e a porta deste servidor**, mesmo que você tenha entrado por um proxy. Pelo
+console o link aparece por extenso; ele leva o token, então não publique o log com ele.
+
+O IP vem de `server-ip`, do painel da host (`SERVER_IP`) ou da placa de rede. Se nenhum for público, o servidor pergunta ao iniciar a um
+serviço que só responde qual é o IP de quem chama (`checkip.amazonaws.com`, depois `api.ipify.org`). Com `public-url` definido, vale o
+que você escreveu e nada é perguntado.
+
+- Os primeiros bytes da conexão dizem se é um navegador ou o jogo. Quem joga não é afetado.
+- Não funciona se a host só deixar passar o protocolo do Minecraft, se um firewall só aceitar conexões do proxy ou com
+  `proxy-protocol` ligado.
+- A conexão é `http`, sem criptografia. No máximo 64 ao mesmo tempo, e elas contam em `network.per-address`.
+
+Conferido com 10 bots jogando, ViaVersion e packetevents: site, gravação, lista de servidores e jogo na mesma porta, sem quedas.
+
 ## O que coleta
 - **CPU:** amostras de pilha do JFR a cada 10 ms (`profiler.sample-interval-ms`), agregadas por grupo de thread
   numa árvore de chamadas em arrays planos (memória não cresce com o tempo).

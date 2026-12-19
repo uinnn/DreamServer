@@ -136,6 +136,8 @@ public final class GlobalSettings {
     public int profilerHistoryDays = 30;
     @Setting(value = "profiler.web.bind", description = "Dream Profiler: address of the viewer; 127.0.0.1 = only this machine, 0.0.0.0 = everyone (links need the access token)", restart = true)
     public String profilerWebBind = "127.0.0.1";
+    @Setting(value = "profiler.web.game-port", description = "Dream Profiler: open the viewer on the port of the game, for hosts without another port; bind and port are not used then. Not with proxy-protocol", restart = true)
+    public boolean profilerWebGamePort = false;
     @Setting(value = "profiler.web.port", description = "Dream Profiler: port of the viewer", restart = true)
     public int profilerWebPort = 8770;
     @Setting(value = "profiler.web.public-url", description = "Dream Profiler: address shown in links, e.g. http://my.host:8770 (default: http://<bind>:<port>)")
