@@ -37,6 +37,13 @@ Medido com servidores reais, um de cada vez, na ordem antigo, novo, novo, antigo
 | **Ticks agendados:** um heap diz quais chunks vencem agora, em vez de olhar todos | só a coleta, 10 mil chunks esperando | 103 µs | **0,01 µs** |
 | | só a coleta, 10 mil chunks vencidos que não ticam | 440 µs | **93 µs** |
 
+| **Camas e locais de trabalho** (aldeões, portais, abelhas): a fila de seções usa um bitset só da área da busca, em vez de tabela hash | só a busca, nada por perto, raio 48 | 70–73 µs | **29 µs (−60%)** |
+| | só a busca, raio 128 | 763 µs | **325 µs (−57%)** |
+
+- A busca por camas e trabalho era ~10% do tick com 500 aldeões sem nada por perto e caiu para ~6% (perfil). No tick inteiro a
+  diferença ficou dentro do ruído da máquina (37–48 ms nos dois lados). Teste da ordem de visita: `SectionWalkTest`.
+- Medidos e **não feitos** por pesarem pouco: caches do pathfinding (a busca de caminho foi 0,7% do tick com 300 mobs perseguindo
+  alvos inalcançáveis) e ordenação dos sensores (2,2% com 500 aldeões).
 - Ticks agendados quase não pesam em servidor pequeno (3–4 µs com 500 chunks); o ganho cresce com o número de chunks carregados.
 - Se dois ticks empatam em prioridade e ordem (só entre chunks vindos do disco), o desempate já dependia da tabela hash e continua arbitrário.
 - Testes: `FluidSlopeTest` (20 mil terrenos, contra a busca do jogo) e `ScheduledTicksTest` (ordem, contra um modelo que olha todos os chunks).

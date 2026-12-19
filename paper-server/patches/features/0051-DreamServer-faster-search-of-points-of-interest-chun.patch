@@ -1,0 +1,117 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Sat, 19 Dec 2026 13:18:00 -0400
+Subject: [PATCH] DreamServer faster search of points of interest, chunks where
+ the player goes
+
+
+diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+index ea9d95a6bccd2bb8531f7ff79e3b51a673865f8f..dadfd4f62f98fcd261ec79996ffa60cb0b56c082 100644
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+@@ -420,6 +420,7 @@ public final class RegionizedPlayerChunkLoader {
+         /** Where the player looked when the queues were last ordered; (0, 0) = plain distance. Only changes together with the queues. */
+         private double dreamLookX, dreamLookZ;
+         private int dreamTurnWait;
++        private double dreamLastX, dreamLastZ;
+ 
+         /** Distance, up to twice as far for what is behind. The nearest chunks count the same on every side. */
+         private double dreamOrder(final int dx, final int dz) {
+@@ -435,7 +436,17 @@ public final class RegionizedPlayerChunkLoader {
+             final boolean ordered = this.dreamLookX != 0.0 || this.dreamLookZ != 0.0;
+             if ((!wanted && !ordered) || --this.dreamTurnWait > 0) return;
+             this.dreamTurnWait = DREAM_TURN_TICKS;
+-            final double yaw = Math.toRadians(this.player.getYRot()), x = wanted ? -Math.sin(yaw) : 0.0, z = wanted ? Math.cos(yaw) : 0.0;
++            final double yaw = Math.toRadians(this.player.getYRot());
++            double x = wanted ? -Math.sin(yaw) : 0.0, z = wanted ? Math.cos(yaw) : 0.0;
++            // what comes next for a player who moves fast (elytra, horse, boat) is where it goes, not where it looks
++            final double movedX = this.player.getX() - this.dreamLastX, movedZ = this.player.getZ() - this.dreamLastZ;
++            this.dreamLastX = this.player.getX();
++            this.dreamLastZ = this.player.getZ();
++            final double moved = Math.sqrt(movedX * movedX + movedZ * movedZ) / DREAM_TURN_TICKS; // blocks per tick
++            if (wanted && moved > 0.4 && moved < 10.0) { // faster than sprinting, slower than a teleport
++                x = movedX / (moved * DREAM_TURN_TICKS);
++                z = movedZ / (moved * DREAM_TURN_TICKS);
++            }
+             if (wanted && ordered && x * this.dreamLookX + z * this.dreamLookZ > 0.85) return; // turned less than 30 degrees
+             final LongHeapPriorityQueue[] queues = {this.sendQueue, this.tickingQueue, this.generatingQueue, this.genQueue, this.loadingQueue, this.loadQueue};
+             final LongArrayList[] chunks = new LongArrayList[queues.length];
+diff --git a/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java b/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
+index 85d80b3952a76b0ca7f67401a659cf35dd55b082..90231498c87eb7505c96397d02770b461a0a7e89 100644
+--- a/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
++++ b/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
+@@ -5,8 +5,6 @@ import ca.spottedleaf.moonrise.common.util.WorldUtil;
+ import com.mojang.datafixers.util.Pair;
+ import it.unimi.dsi.fastutil.doubles.Double2ObjectMap;
+ import it.unimi.dsi.fastutil.doubles.Double2ObjectRBTreeMap;
+-import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+ import java.util.function.BiPredicate;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Holder;
+@@ -114,15 +112,13 @@ public final class PoiAccess {
+         final int centerX = sourcePosition.getX() >> 4;
+         final int centerY = Mth.clamp(sourcePosition.getY() >> 4, lowerY, upperY);
+         final int centerZ = sourcePosition.getZ() >> 4;
+-        final long centerKey = CoordinateUtils.getChunkSectionKey(centerX, centerY, centerZ);
+-
+-        final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+-        final LongOpenHashSet seen = new LongOpenHashSet();
+-        seen.add(centerKey);
+-        queue.enqueue(centerKey);
++        // DreamServer start - sections in a bit set, without the ones out of bounds; same order
++        final com.dreamserver.util.SectionWalk queue = new com.dreamserver.util.SectionWalk(lowerX, lowerY, lowerZ, upperX, upperY, upperZ);
++        queue.add(centerX, centerY, centerZ);
++        // DreamServer end - sections in a bit set
+ 
+         while (!queue.isEmpty()) {
+-            final long key = queue.dequeueLong();
++            final long key = queue.next(); // DreamServer - sections in a bit set
+             final int sectionX = CoordinateUtils.getChunkSectionX(key);
+             final int sectionY = CoordinateUtils.getChunkSectionY(key);
+             final int sectionZ = CoordinateUtils.getChunkSectionZ(key);
+@@ -159,10 +155,7 @@ public final class PoiAccess {
+                         final int neighbourY = sectionY + dy;
+                         final int neighbourZ = sectionZ + dz;
+ 
+-                        final long neighbourKey = CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ);
+-                        if (seen.add(neighbourKey)) {
+-                            queue.enqueue(neighbourKey);
+-                        }
++                        queue.add(neighbourX, neighbourY, neighbourZ); // DreamServer - sections in a bit set
+                     }
+                 }
+             }
+@@ -357,15 +350,13 @@ public final class PoiAccess {
+         final int centerX = sourcePosition.getX() >> 4;
+         final int centerY = Mth.clamp(sourcePosition.getY() >> 4, lowerY, upperY);
+         final int centerZ = sourcePosition.getZ() >> 4;
+-        final long centerKey = CoordinateUtils.getChunkSectionKey(centerX, centerY, centerZ);
+-
+-        final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+-        final LongOpenHashSet seen = new LongOpenHashSet();
+-        seen.add(centerKey);
+-        queue.enqueue(centerKey);
++        // DreamServer start - sections in a bit set, without the ones out of bounds; same order
++        final com.dreamserver.util.SectionWalk queue = new com.dreamserver.util.SectionWalk(lowerX, lowerY, lowerZ, upperX, upperY, upperZ);
++        queue.add(centerX, centerY, centerZ);
++        // DreamServer end - sections in a bit set
+ 
+         while (!queue.isEmpty()) {
+-            final long key = queue.dequeueLong();
++            final long key = queue.next(); // DreamServer - sections in a bit set
+             final int sectionX = CoordinateUtils.getChunkSectionX(key);
+             final int sectionY = CoordinateUtils.getChunkSectionY(key);
+             final int sectionZ = CoordinateUtils.getChunkSectionZ(key);
+@@ -403,10 +394,7 @@ public final class PoiAccess {
+                         final int neighbourY = sectionY + dy;
+                         final int neighbourZ = sectionZ + dz;
+ 
+-                        final long neighbourKey = CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ);
+-                        if (seen.add(neighbourKey)) {
+-                            queue.enqueue(neighbourKey);
+-                        }
++                        queue.add(neighbourX, neighbourY, neighbourZ); // DreamServer - sections in a bit set
+                     }
+                 }
+             }

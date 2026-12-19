@@ -47,7 +47,7 @@ Quantas vezes menos os mobs distantes são enviados. Só vale com far-distance l
 [network.chunks]
 Envio do terreno.
 [network.chunks.look-first]
-Carrega e envia primeiro os chunks para onde o jogador está olhando.
+Carrega e envia primeiro os chunks para onde o jogador está olhando ou, quando vai rápido (elytra, cavalo, barco), para onde está indo.
 true: o terreno à frente aparece antes. Não gasta menos, só muda a ordem. false: do mais perto ao mais longe.
 [network.chunks.share]
 Jogadores que precisam do mesmo chunk recebem o mesmo pacote, montado e comprimido uma vez só.

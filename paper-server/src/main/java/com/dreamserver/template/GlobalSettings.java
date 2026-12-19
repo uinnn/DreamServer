@@ -40,7 +40,7 @@ public final class GlobalSettings {
     public int networkFarDistance = 0;
     @Setting(value = "network.entities.far-factor", description = "How many times less often far mobs are sent")
     public int networkFarFactor = 2;
-    @Setting(value = "network.chunks.look-first", description = "Load and send first the chunks the player is looking at (the closest ones always come first)")
+    @Setting(value = "network.chunks.look-first", description = "Load and send first the chunks the player is looking at, or moving to when fast (the closest ones always come first)")
     public boolean networkLookFirst = false;
     @Setting(value = "network.chunks.share", description = "Players who need the same unchanged chunk get the same packet, built and compressed once")
     public boolean networkShareChunks = false;

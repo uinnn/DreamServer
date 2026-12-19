@@ -47,6 +47,10 @@ Conferido com 100 mobs a mais de 28 blocos de um jogador: 366 → 164 pacotes pe
 Com `look-first`, o que está atrás conta como até duas vezes mais longe na fila de carregar, gerar e enviar. Os chunks a até 3 de
 distância vêm sempre primeiro. A fila é refeita quando o jogador gira mais de 30 graus. Não economiza banda.
 
+Acima de 8 blocos por segundo (elytra, cavalo, barco) vale a direção do movimento, não a do olhar. Antes, voar olhando para o lado
+deixava menos terreno à frente do que sem a opção. Simulado a 33 blocos/s com 15 chunks/s e distância 10, em chunks prontos à frente:
+sem a opção 2,9; olhando para o lado 2,3 → 4,2; olhando para a frente 4,2, como já era.
+
 Conferido: os mesmos 473 chunks chegam; entre os 80 primeiros, os da frente passaram de 47% para 76%.
 
 ## Chunks compartilhados entre jogadores
