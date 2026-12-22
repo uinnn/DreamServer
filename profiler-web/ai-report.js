@@ -8,6 +8,7 @@ import { commandsOf } from "./commands.js";
 import { waitsOf, KINDS } from "./blocking.js";
 import { playerCosts } from "./players.js";
 import { SETTINGS, tuning } from "./tuning.js";
+import { moduleSections } from "./modules.js";
 import { show } from "./explain-panel.js";
 
 const text = (html) => String(html || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -64,6 +65,7 @@ export async function aiText(r, findings, health, opt = {}) {
     const traces = new Map((r.spikeTraces || []).filter((s) => s.samples).map((s) => [s.tick, s]));
     section("Piores picos de lag", ...tableOf(["Quando", "Duração", "GC perto", "O que a thread principal fazia"], [...r.ticks.spikes].sort((a, b) => b[2] - a[2]).slice(0, 8).map((s) => { const tr = traces.get(s[0]), near = r.gc.filter((g) => Math.abs(g.t - s[1]) <= Math.max(2000, s[2] / 1000)); return [dur(s[1]), fmt(s[2] / 1000, 0) + " ms", near.length ? fmt(sum(near.map((g) => g.pauseMs)), 0) + " ms" : "não", tr ? bySubject(r, { ...tr, name: "pico" }).flatMap((a) => a.subjects).sort((a, b) => b.value - a.value).slice(0, 3).map((x) => `${x.subject.name} ${pct(x.value / tr.samples, 0)}`).join(", ") : "sem amostras"]; })));
   }
+  for (const m of moduleSections(r, tableOf)) section(m.title, ...m.lines);
   const now = await tuning();
   if (now) section("Configurações que posso mudar (valores de agora)", "Estas ficam no `dream.yml` e podem ser trocadas com o servidor ligado. −1 = padrão do Minecraft ou do Paper.", "", ...tableOf(["Chave", "Valor", "O que faz", "Cuidado"], now.items.filter((i) => SETTINGS[i.key]).map((i) => [`\`${i.key}\``, i.value, SETTINGS[i.key][1], SETTINGS[i.key][2]])));
   return out.join("\n");

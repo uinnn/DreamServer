@@ -126,6 +126,7 @@ final class ServerTimings {
     final NetworkStats network = new NetworkStats();
     final EventStats events = new EventStats();
     final CommandStats commands = new CommandStats();
+    final ModuleStats modules = new ModuleStats();
     final Map<String, Stat> chunkIo = new java.util.LinkedHashMap<>();
 
     /** Exact timings are taken on one tick in {@link #every}; chunk IO (other threads) is always timed. */

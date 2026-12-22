@@ -39,6 +39,12 @@ public final class DreamProfiler {
     private static boolean statsBlocked;
     private static boolean plansBlocked;
 
+    /** Marks of the plugin modules; null when no exact recording runs. */
+    static @Nullable ModuleStats modules() {
+        final ServerTimings t = timings;
+        return t == null ? null : t.modules;
+    }
+
     static @Nullable LiveStats live() {
         return live;
     }

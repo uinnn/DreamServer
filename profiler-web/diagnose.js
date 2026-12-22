@@ -1,5 +1,6 @@
 // Diagnostics: rules over a report -> findings { level: "bad"|"warn"|"info"|"good", title, evidence, fix, link, apply }.
 // link = tab with the details; apply = [[setting, value], ...] that the page can change (see tuning.js).
+import { moduleFindings } from "./modules.js";
 import { timeByOwner } from "./stacks.js";
 import { simple } from "./util.js";
 import { waitsOf, KINDS } from "./blocking.js";
@@ -224,6 +225,7 @@ export function diagnose(r) {
   }
 
   const order = { bad: 0, warn: 1, info: 2, good: 3 };
+  out.push(...moduleFindings(r)); // limits set by the modules of plugins
   return out.sort((a, b) => order[a.level] - order[b.level]);
 }
 

@@ -79,6 +79,7 @@ public final class DreamConfig {
         TemplateManager.load(config.getString("template", "vanilla"), overrides, worlds);
         TemplateManager.writeDream(FILE, config, config.getString("template", "vanilla"), written, worlds);
         com.dreamserver.world.DreamApi.install(); // before any plugin
+        com.dreamserver.profiler.ProfilerModules.install();
         LOGGER.info("Loaded {} (template: {})", FILE.getName(), TemplateManager.activeTemplate());
         TemplateManager.logSummary();
         com.dreamserver.storage.RegionStorage.loadGlobal();

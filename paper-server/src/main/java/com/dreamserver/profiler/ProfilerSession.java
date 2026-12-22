@@ -60,6 +60,7 @@ final class ProfilerSession {
     /** Exact server timings (null when profiler.instrument is off). */
     @Nullable ServerTimings timings;
     @Nullable PluginFacts plugins;
+    final ProfilerModules.Gauges gauges = new ProfilerModules.Gauges();
     /** Waits of the server thread; null when built from the black box. */
     private @Nullable BlockingStats blocking;
 
@@ -262,6 +263,7 @@ final class ProfilerSession {
                 this.gcPauseThisSecond = 0;
             }
             this.seconds.add(row);
+            this.gauges.sample();
             if (this.timings != null) this.timings.second();
         }
         return tickEnd - this.startNanos >= this.maxNanos;

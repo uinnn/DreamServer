@@ -44,6 +44,7 @@ final class ReportWriter {
             system(w);
             PluginFacts.write(w, s.plugins);
             worlds(w);
+            ProfilerModules.write(w, s.timings == null ? null : s.timings.modules, s.gauges);
             ticks(w, s);
             synchronized (s) {
                 seconds(w, s);

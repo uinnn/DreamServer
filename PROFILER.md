@@ -258,3 +258,44 @@ tema claro e escuro).
   O simulador traça uma reta do tempo do tick pelo número de jogadores e precisa de 3 quantidades diferentes; sem isso, usa
   uma gravação e avisa que a estimativa é fraca.
 - Tudo fica em `profiler/plans.json` e só pode ser mudado com `profiler.web.edit` ligado. Sem perfil nem teste, nada roda.
+
+## Módulos de plugins
+
+Um plugin pode pôr as próprias medidas no relatório, com o significado delas. Aparecem na aba **Módulos**, no Diagnóstico, na busca e
+no **Relatório para IA**.
+
+```java
+ProfilerModule module = ProfilerModule.register(plugin, "loja", "Loja")
+    .about("Lojas de jogadores com banco de dados.")
+    .per("buscas", "busca")                                   // os tempos aparecem também por busca
+    .explain("procurar", "Procura as ofertas na memória.", "até 1 ms", "Diminua search.max-results.")
+    .warnAbove("procurar", 5, "Diminua search.max-results.")  // média em ms; vira aviso no Diagnóstico
+    .context(() -> Map.of("ofertas", offers.size()))          // lido ao gravar o relatório, em qualquer thread
+    .gauge("fila", "itens", () -> queue.size())               // lido a cada segundo, na thread principal
+    .cpu("Banco de dados", "com.exemplo.loja.db");            // amostras de CPU que passam por este código
+
+module.count("buscas", 1);
+module.push("procurar");                                      // etapas podem ficar uma dentro da outra
+try { ... } finally { module.pop("procurar"); }
+module.group("categoria", "armas", nanos);                    // tempo dividido por outra coisa
+```
+
+- **O que cada gravação tem:** contexto, `gauge` e `cpu` em gravações manuais e automáticas. Etapas, contadores e grupos só com medição
+  exata (`/dream profiler start`, ou `profiler.background.exact: true`). A caixa-preta não lê `gauge`.
+- **Threads:** as marcas podem vir de qualquer uma; cada thread soma na própria árvore e tudo é juntado no fim.
+- **Limites:** 512 nomes de etapa por módulo e thread, 32 níveis; o que passar vai para "(outros)". Nomes devem ser poucos e fixos.
+- **Erros:** uma exceção em `context` ou `gauge` desliga só aquele módulo, com aviso no log e no relatório. Um `push` sem `pop` (exceção no
+  meio) não estraga as etapas seguintes.
+- **Paper comum:** a classe não existe. Procure com `Class.forName("com.dreamserver.api.profiler.ProfilerModule")` e deixe o código que a usa
+  numa classe separada.
+- **Compilar:** o pacote `com.dreamserver.api.profiler` não depende do resto da API do DreamServer, então um jar só com ele basta.
+- Não ponha nomes de jogadores, coordenadas nem senhas nos textos: o relatório é feito para ser compartilhado.
+
+**Terra (geração de mundo):** o fork da Vernearth registra o módulo `terra`, em cima das marcas que o Terra já tinha: terreno, fórmulas de
+ruído, cada etapa de decoração, cada feature e script, por chunk e por bioma, mais a CPU por parte do código. As fórmulas rodam vezes
+demais para cronometrar uma a uma, por isso aparecem pelas amostras de CPU.
+
+**Custo das marcas** (5 threads ao mesmo tempo, cinco rodadas, máquina em uso): 5 a 24 ns cada par `push`/`pop` sem gravação e 217 a 568 ns
+gravando. O Terra faz uns 6.000 pares por chunk no pack Palecrest, quase todos de features testadas em cada coluna: até 0,14 ms por chunk
+sem gravação e 1,3 a 3,4 ms gravando, em chunks de uns 50 ms (**estimativa de 3% a 6%, só enquanto grava**). A comparação direta (gerar 1.680
+chunks, quatro rodadas de cada lado) não serviu: variou de 12% a 30% entre rodadas iguais, mais que o efeito.

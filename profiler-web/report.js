@@ -12,6 +12,7 @@ import { renderCommands, commandsOf } from "./commands.js";
 import { renderBlocking } from "./blocking.js";
 import { renderPlayers } from "./players.js";
 import { renderScreens } from "./screens.js";
+import { renderModules, modulesOf } from "./modules.js";
 import { checkReport } from "./planning.js";
 import { goalRow } from "./plan.js";
 import { api } from "./net.js";
@@ -178,6 +179,7 @@ const TABS = {
   screens: ["Textos e menus", renderScreens],
   players: ["Jogadores", renderPlayers],
   plugins: ["Plugins", renderPlugins],
+  modules: ["Módulos", renderModules],
 
   chunks: ["Chunks", (el, r) => {
     const t = facts(r).t;
@@ -253,7 +255,7 @@ const TABS = {
     table($("v-plugins"), [{ label: "Plugin", value: (p) => p.name }, { label: "Versão", value: (p) => p.version, cls: "mono" }, { label: "Estado", value: (p) => (p.enabled ? "ativo" : "desativado"), html: (p) => pill(p.enabled ? "ativo" : "desativado", p.enabled ? "good" : "bad") }], r.plugins, { sort: 0, empty: "Nenhum plugin." });
   }],
 };
-const GROUPS = [["", ["overview", "diagnosis", "timeline", "spikes"]], ["O que pesa", ["tick", "map", "players", "entities", "blocks", "ai", "waits"]], ["Plugins", ["plugins", "events", "commands", "screens"]], ["Sistema", ["chunks", "network", "cpu", "memory", "server"]]];
+const GROUPS = [["", ["overview", "diagnosis", "timeline", "spikes"]], ["O que pesa", ["tick", "map", "players", "entities", "blocks", "ai", "waits"]], ["Plugins", ["plugins", "modules", "events", "commands", "screens"]], ["Sistema", ["chunks", "network", "cpu", "memory", "server"]]];
 const OLD = { diagnostico: "diagnosis", tempo: "timeline", stages: "tick", chunkio: "chunks", spike: "spikes", gc: "memory" }; // links of the previous version
 
 // ---------------------------------------------------------------- entities and block entities
@@ -348,6 +350,7 @@ function searchIndex(r) {
   for (const [id, [label]] of Object.entries(TABS)) add(id, label, "aba", "");
   for (const x of f.findings) add("diagnosis", x.title, "diagnóstico", "");
   for (const p of r.plugins) out.push({ tab: "plugins", item: p.name, label: p.name, sub: "plugin", filter: "", key: `${p.name} ${p.description || ""}`.toLowerCase() });
+  for (const m of modulesOf(r)) { const go = (label, sub) => out.push({ tab: "modules", item: m.id, label, sub, filter: label === m.title ? "" : label, key: `${label} ${sub}`.toLowerCase() }); go(m.title, "módulo de plugin"); for (const name of new Set(m.all.map((s) => s.name))) go(name, `etapa de ${m.title}`); }
   if (t) {
     for (const w of t.worlds) { for (const e of w.entityTypes) add("entities", short(e[0]), `entidade · ${ms(f.per(e[1]))}`); for (const b of w.blockTypes) add("blocks", short(b[0]), `bloco · ${ms(f.per(b[1]))}`); }
     for (const e of eventsOf(r)) out.push({ tab: "events", item: e.key, label: e.name, sub: `evento · ${eventName(e.name) || "de plugin"}`, filter: "", key: `${e.name} ${eventName(e.name)}`.toLowerCase() });
@@ -367,7 +370,7 @@ export async function renderReport($app, r, parts, alive) {
   if (!alive()) return;
   resetGroups();
   closeExplain();
-  const open = f.findings.filter((x) => x.level === "bad" || x.level === "warn").length, missing = (id) => !f.t && ["map", "entities", "blocks", "ai", "events", "commands", "players", "chunks", "network"].includes(id);
+  const open = f.findings.filter((x) => x.level === "bad" || x.level === "warn").length, missing = (id) => (id === "modules" && !r.modules?.length) || !f.t && ["map", "entities", "blocks", "ai", "events", "commands", "players", "chunks", "network"].includes(id);
   const badge = { diagnosis: open, spikes: r.ticks.spikes.length };
   if ($app.dataset.report !== r.id || !$("tab-body")) {
     $app.dataset.report = r.id;
