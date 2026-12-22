@@ -92,6 +92,15 @@ public final class ColdTier {
             for (int i = 0; i < 1024; i++) {
                 final byte[] payload = container.read(i);
                 if (payload == null || payload.length < 2) continue;
+                if (payload[0] == LucidChunks.PAYLOAD_TYPE) {
+                    final byte[] cold = LucidChunks.recompress(payload, level);
+                    if (cold == null) LOGGER.warn("[cold-tier] chunk {} of {} did not round-trip; kept unchanged", i, file);
+                    else if (cold.length < payload.length) {
+                        container.write(i, cold);
+                        count++;
+                    }
+                    continue;
+                }
                 final byte[] raw = RegionCodecs.decompressAny(payload[0] & 0x7F, java.util.Arrays.copyOfRange(payload, 1, payload.length));
                 if (raw == null) continue; // unreadable chunk: keep it as is
                 final ByteArrayOutputStream bytes = new ByteArrayOutputStream(raw.length / 6 + 64);

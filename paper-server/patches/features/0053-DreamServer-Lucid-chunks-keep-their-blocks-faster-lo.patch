@@ -1,0 +1,118 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Tue, 22 Dec 2026 12:49:24 -0400
+Subject: [PATCH] DreamServer Lucid chunks keep their blocks, faster loading
+
+
+diff --git a/net/minecraft/nbt/LongArrayTag.java b/net/minecraft/nbt/LongArrayTag.java
+index 202ce0d0465517e51207a33b86c24c030bedd64a..9d6a0ff3729aa6732485976b1d6f631cc070daf3 100644
+--- a/net/minecraft/nbt/LongArrayTag.java
++++ b/net/minecraft/nbt/LongArrayTag.java
+@@ -72,6 +72,7 @@ public final class LongArrayTag implements CollectionTag {
+         }
+     };
+     private long[] data;
++    public @org.jspecify.annotations.Nullable Object dreamLucid; // DreamServer - Lucid chunk format: blocks that travel with the tag
+ 
+     public LongArrayTag(final long[] data) {
+         this.data = data;
+@@ -112,7 +113,11 @@ public final class LongArrayTag implements CollectionTag {
+     public LongArrayTag copy() {
+         long[] cp = new long[this.data.length];
+         System.arraycopy(this.data, 0, cp, 0, this.data.length);
+-        return new LongArrayTag(cp);
++        // DreamServer start - Lucid chunk format
++        final LongArrayTag copy = new LongArrayTag(cp);
++        copy.dreamLucid = this.dreamLucid;
++        return copy;
++        // DreamServer end - Lucid chunk format
+     }
+ 
+     @Override
+diff --git a/net/minecraft/util/SimpleBitStorage.java b/net/minecraft/util/SimpleBitStorage.java
+index bc48900cc4aa557852a9279649aac4e336f32007..881ce864662e0fce71e8b221d4f8e771fc4325f8 100644
+--- a/net/minecraft/util/SimpleBitStorage.java
++++ b/net/minecraft/util/SimpleBitStorage.java
+@@ -421,6 +421,7 @@ public class SimpleBitStorage implements BitStorage {
+         final long mask = (1L << bits) - 1L;
+         final int size = this.size;
+ 
++        if (bits <= com.dreamserver.util.BlockCounter.MAX_BITS) return com.dreamserver.util.BlockCounter.count(this.data, bits, valuesPerLong, size, palette); // DreamServer - faster count of the blocks of a section
+         if (bits <= 6) {
+             final ca.spottedleaf.moonrise.patches.block_counting.BlockCountingEntry[] byPaletteId = new ca.spottedleaf.moonrise.patches.block_counting.BlockCountingEntry[1 << bits];
+             final java.util.List<ca.spottedleaf.moonrise.patches.block_counting.BlockCountingEntry> ret = new java.util.ArrayList<>(1 << bits);
+diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
+index 8bba756aa7abb2f86756a1a46c1c91e8c38175c5..026f6f522a10f397925e3acb8f8594f946f31afd 100644
+--- a/net/minecraft/world/level/chunk/LevelChunk.java
++++ b/net/minecraft/world/level/chunk/LevelChunk.java
+@@ -158,7 +158,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+         final LevelChunk.@Nullable PostLoadProcessor postLoad,
+         final @Nullable BlendingData blendingData
+     ) {
+-        super(pos, upgradeData, level, PalettedContainerFactory.create(net.minecraft.server.MinecraftServer.getServer().registryAccess()), inhabitedTime, sections, blendingData); // Paper - Anti-Xray - The world isn't ready yet, use server singleton for registry
++        super(pos, upgradeData, level, (level.palettedContainerFactory() != null ? level.palettedContainerFactory() /* DreamServer - do not build every codec again for each chunk */ : PalettedContainerFactory.create(net.minecraft.server.MinecraftServer.getServer().registryAccess())), inhabitedTime, sections, blendingData); // Paper - Anti-Xray - The world isn't ready yet, use server singleton for registry
+         this.level = (ServerLevel) level; // CraftBukkit - type
+         this.gameEventListenerRegistrySections = new Int2ObjectOpenHashMap<>();
+ 
+diff --git a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
+index f998839f2182b981d78b25df6966e700cd63fdd0..a8e279c0a993d2835b1b62cc640c1fc6ddc59b0d 100644
+--- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
++++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
+@@ -225,7 +225,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+         final CompoundTag ret;
+         final long dreamStart = com.dreamserver.profiler.DreamProfiler.start(); // DreamServer - profiler chunk IO timing
+         try {
+-            ret = ca.spottedleaf.moonrise.patches.nbt_rw.FastNBTParser.nbtIoRead(readData.input()); // Paper - Optimize NBT reading/writing
++            ret = com.dreamserver.storage.DreamRegionIO.readTag(readData.input()); // Paper - Optimize NBT reading/writing // DreamServer - Lucid chunk format
+         } finally {
+             com.dreamserver.profiler.DreamProfiler.chunkIoEnd("decode", dreamStart); // DreamServer - profiler chunk IO timing
+             readData.input().close();
+@@ -345,7 +345,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+         // Paper start - rewrite chunk system
+         final CompoundTag serialisedChunkData;
+         try (DataInputStream regionChunkInputStream = region.getChunkDataInputStream(pos)) {
+-            serialisedChunkData = regionChunkInputStream == null ? null : ca.spottedleaf.moonrise.patches.nbt_rw.FastNBTParser.nbtIoRead(regionChunkInputStream);
++            serialisedChunkData = regionChunkInputStream == null ? null : com.dreamserver.storage.DreamRegionIO.readTag(regionChunkInputStream); // DreamServer - Lucid chunk format
+         }
+ 
+         if (serialisedChunkData == null || !ca.spottedleaf.moonrise.patches.chunk_system.storage.RegionFileRecovery.isChunkStorage(this.info)) {
+@@ -386,6 +386,7 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise
+         RegionFile region = this.getRegionFile(pos, false);
+         if (region != null) {
+             try (DataInputStream regionChunkInputStream = region.getChunkDataInputStream(pos)) {
++                if (regionChunkInputStream instanceof com.dreamserver.storage.DreamRegionIO.LucidSource) com.dreamserver.storage.DreamRegionIO.readTag(regionChunkInputStream).acceptAsRoot(scanner); else // DreamServer - Lucid chunk format
+                 if (regionChunkInputStream != null) {
+                     NbtIo.parse(regionChunkInputStream, scanner, NbtAccounter.unlimitedHeap());
+                 }
+diff --git a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
+index 40dcf60bac34152cc201ced81bccb4e34cf36452..e9a1167434ec2b58585a546907b8b0305947d97a 100644
+--- a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
++++ b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
+@@ -202,24 +202,23 @@ public record SerializableChunkData(
+                 int y = sectionTag.getByteOr("Y", (byte)0);
+                 LevelChunkSection section;
+                 if (y >= levelHeight.getMinSectionY() && y <= levelHeight.getMaxSectionY()) {
++                    final com.dreamserver.storage.LucidChunks.Section dreamLucid = com.dreamserver.storage.LucidChunks.takeDecoded(sectionTag); // DreamServer - Lucid chunk format
+                     final BlockState[] presetBlockStates = serverLevel.chunkPacketBlockController.getPresetBlockStates(serverLevel, chunkPos, y); // Paper - Anti-Xray - Add preset block states
+                     final Codec<PalettedContainer<BlockState>> antiXrayBlockStateCodec = presetBlockStates == null ? blockStatesCodec : PalettedContainer.codecRW(BlockState.CODEC, containerFactory.blockStatesStrategy(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), presetBlockStates); // Paper - Anti-Xray
+-                    PalettedContainer<BlockState> blocks = sectionTag.getCompound("block_states")
++                    PalettedContainer<BlockState> blocks = dreamLucid != null ? dreamLucid.blocks() : sectionTag.getCompound("block_states") // DreamServer - Lucid chunk format
+                         .map(
+                             container -> antiXrayBlockStateCodec.parse(NbtOps.INSTANCE, container) // Paper - Anti-Xray
+                                 .promotePartial(msg -> logErrors(chunkPos, y, msg))
+                                 .getOrThrow(SerializableChunkData.ChunkReadException::new)
+                         )
+                         .orElseGet(containerFactory::createForBlockStates);
+-                    PalettedContainer<Holder<Biome>> biomes = sectionTag.getCompound("biomes") // CraftBukkit - read/write
++                    PalettedContainer<Holder<Biome>> biomes = dreamLucid != null ? dreamLucid.biomes() : sectionTag.getCompound("biomes") // CraftBukkit - read/write // DreamServer - Lucid chunk format
+                         .map(
+                             container -> biomesCodec.parse(NbtOps.INSTANCE, container)
+                                 .promotePartial(msg -> logErrors(chunkPos, y, msg))
+                                 .getOrThrow(SerializableChunkData.ChunkReadException::new)
+                         )
+                         .orElseGet(containerFactory::createForBiomes);
+-                    final com.dreamserver.storage.LucidChunks.Section dreamLucid = com.dreamserver.storage.LucidChunks.takeDecoded(sectionTag); // DreamServer - Lucid chunk format
+-                    if (dreamLucid != null) { blocks = dreamLucid.blocks(); biomes = dreamLucid.biomes(); } // DreamServer
+                     section = new LevelChunkSection(blocks, biomes);
+                 } else {
+                     section = null;

@@ -39,6 +39,11 @@ public final class RegionBenchmark {
 
     /** Uncompressed NBT bytes of up to {@code limit} chunks found in region/ folders below {@code worldFolder}. */
     public static List<byte[]> loadChunks(final Path worldFolder, final int limit) throws IOException {
+        return loadChunks(worldFolder, limit, false);
+    }
+
+    /** With lucid, Lucid chunks come too, as the bytes that are compressed for them and not as NBT. */
+    static List<byte[]> loadChunks(final Path worldFolder, final int limit, final boolean lucid) throws IOException {
         final List<Path> regions;
         try (Stream<Path> walk = Files.walk(worldFolder)) {
             regions = walk.filter(p -> (p.getFileName().toString().endsWith(".mca") || p.getFileName().toString().endsWith(DreamRegionContainer.EXTENSION))
@@ -48,24 +53,24 @@ public final class RegionBenchmark {
         final List<byte[]> out = new ArrayList<>();
         for (final Path region : regions) {
             if (out.size() >= limit) break;
-            readRegion(region, out, limit);
+            readRegion(region, out, limit, lucid);
         }
         return out;
     }
 
     public static List<byte[]> loadChunksFromFile(final Path region, final int limit) throws IOException {
         final List<byte[]> out = new ArrayList<>();
-        readRegion(region, out, limit);
+        readRegion(region, out, limit, false);
         return out;
     }
 
-    private static void readRegion(final Path file, final List<byte[]> out, final int limit) throws IOException {
+    private static void readRegion(final Path file, final List<byte[]> out, final int limit, final boolean lucid) throws IOException {
         if (file.getFileName().toString().endsWith(DreamRegionContainer.EXTENSION)) {
             try (DreamRegionContainer container = new DreamRegionContainer(file, false)) {
                 for (int i = 0; i < 1024 && out.size() < limit; i++) {
                     final byte[] payload = container.read(i);
                     if (payload == null || payload.length < 2) continue;
-                    final byte[] raw = RegionCodecs.decompressAny(payload[0] & 0x7F, java.util.Arrays.copyOfRange(payload, 1, payload.length));
+                    final byte[] raw = lucid && payload[0] == LucidChunks.PAYLOAD_TYPE ? LucidChunks.body(payload) : RegionCodecs.decompressAny(payload[0] & 0x7F, java.util.Arrays.copyOfRange(payload, 1, payload.length));
                     if (raw != null) out.add(raw);
                 }
             }

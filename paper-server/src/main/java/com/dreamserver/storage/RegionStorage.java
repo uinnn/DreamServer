@@ -119,7 +119,7 @@ public final class RegionStorage {
                 final List<byte[]> chunks = new ArrayList<>();
                 for (final Path world : worldFolders) {
                     if (chunks.size() >= samples) break;
-                    chunks.addAll(RegionBenchmark.loadChunks(world, samples - chunks.size()));
+                    chunks.addAll(RegionBenchmark.loadChunks(world, samples - chunks.size(), true));
                 }
                 if (chunks.size() < 200) {
                     report.accept("Only " + chunks.size() + " chunks on disk; need at least 200 to train a useful dictionary. Writing zstd without a dictionary for now.");

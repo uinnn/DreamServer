@@ -42,11 +42,14 @@ public final class DreamRegionContainer implements java.io.Closeable {
     private static final short MARKER = (short) 0xD7EA;
     private static final int RECORD_HEADER = 2 + 2 + 4 + 8 + 4;
     private static final double COMPACT_GARBAGE_FRACTION = 0.30;
+    private static final double CLOSE_GARBAGE_FRACTION = 0.10;
     private static final long COMPACT_MIN_GARBAGE = 64 * 1024;
 
     private final Path path;
     private final boolean sync;
     private FileChannel file;
+    private static final int SCAN_BLOCK = 128 * 1024;
+
     private final int[] offsets = new int[1024];
     private final int[] lengths = new int[1024];
     private long end;
@@ -205,13 +208,21 @@ public final class DreamRegionContainer implements java.io.Closeable {
     private long scanRecords() throws IOException {
         long max = 0;
         long position = HEADER_SIZE;
-        final ByteBuffer head = ByteBuffer.allocate(RECORD_HEADER);
+        // many records for each read: one read for each of the up to 1024 chunks took most of the time of opening a region
+        final ByteBuffer block = ByteBuffer.allocate((int) Math.min(SCAN_BLOCK, Math.max(RECORD_HEADER, this.end - HEADER_SIZE)));
+        long blockStart = 0;
+        long blockEnd = 0;
         while (position + RECORD_HEADER <= this.end) {
-            head.clear();
-            readFully(this.file, head, position);
-            final int payloadLength = head.getInt(4);
-            if (head.getShort(0) != MARKER || payloadLength < 0 || position + RECORD_HEADER + payloadLength > this.end) break;
-            max = Math.max(max, head.getLong(8));
+            if (position + RECORD_HEADER > blockEnd) {
+                blockStart = position;
+                blockEnd = Math.min(this.end, position + block.capacity());
+                block.clear().limit((int) (blockEnd - blockStart));
+                readFully(this.file, block, blockStart);
+            }
+            final int head = (int) (position - blockStart);
+            final int payloadLength = block.getInt(head + 4);
+            if (block.getShort(head) != MARKER || payloadLength < 0 || position + RECORD_HEADER + payloadLength > this.end) break;
+            max = Math.max(max, block.getLong(head + 8));
             position += RECORD_HEADER + (long) payloadLength;
         }
         if (position < this.end) {
@@ -343,6 +354,14 @@ public final class DreamRegionContainer implements java.io.Closeable {
 
     public synchronized void close() throws IOException {
         if (this.closed) return;
+        // nobody waits for a region that closes: a good moment to give back what old versions of its chunks take
+        if (this.garbage >= COMPACT_MIN_GARBAGE && this.garbage >= (this.end - HEADER_SIZE) * CLOSE_GARBAGE_FRACTION) {
+            try {
+                this.compact();
+            } catch (final IOException ex) {
+                LOGGER.warn("Could not compact {}, it stays as it is", this.path, ex);
+            }
+        }
         this.closed = true;
         try {
             this.file.force(true);

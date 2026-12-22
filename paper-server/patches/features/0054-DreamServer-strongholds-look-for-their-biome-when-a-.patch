@@ -1,0 +1,148 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: carrara <uin.carrara@gmail.com>
+Date: Tue, 22 Dec 2026 12:49:25 -0400
+Subject: [PATCH] DreamServer strongholds look for their biome when a chunk is
+ near
+
+
+diff --git a/net/minecraft/world/level/chunk/ChunkGenerator.java b/net/minecraft/world/level/chunk/ChunkGenerator.java
+index 7c438cf39bb4ddb663bda6ff73c2f1c25b95d50c..6312e7a6b22e316bb8f476baf4f53161f7305e52 100644
+--- a/net/minecraft/world/level/chunk/ChunkGenerator.java
++++ b/net/minecraft/world/level/chunk/ChunkGenerator.java
+@@ -282,6 +282,19 @@ public abstract class ChunkGenerator {
+         final boolean createReference,
+         final ConcentricRingsStructurePlacement rings
+     ) {
++        // DreamServer start - nearest first, without looking for the biome of all of them (references are added in the order of the game)
++        final com.dreamserver.world.StructureRings dreamRings = createReference ? null : level.getChunkSource().getGeneratorState().dreamRings(rings);
++        if (dreamRings != null) {
++            final Map<ChunkPos, Pair<BlockPos, Holder<Structure>>> dreamFound = new java.util.HashMap<>();
++            final ChunkPos dreamNearest = dreamRings.nearest(pos.getX(), pos.getZ(), chunkPos -> {
++                if (!level.paperConfig().environment.locateStructuresOutsideWorldBorder && !level.getWorldBorder().isChunkInBounds(chunkPos.x(), chunkPos.z())) return false;
++                final Pair<BlockPos, Holder<Structure>> generating = getStructureGeneratingAt(structures, level, structureManager, false, rings, chunkPos);
++                if (generating != null) dreamFound.put(chunkPos, generating);
++                return generating != null;
++            });
++            return dreamNearest == null ? null : dreamFound.get(dreamNearest);
++        }
++        // DreamServer end
+         List<ChunkPos> positions = level.getChunkSource().getGeneratorState().getRingPositionsFor(rings);
+         if (positions == null) {
+             throw new IllegalStateException("Somehow tried to find structures for a placement that doesn't exist");
+diff --git a/net/minecraft/world/level/chunk/ChunkGeneratorStructureState.java b/net/minecraft/world/level/chunk/ChunkGeneratorStructureState.java
+index 8547fccf2216867147adcefa3e58a2c9ce58eadb..312bc66555ef15e4a9b06a6581219f244e73840b 100644
+--- a/net/minecraft/world/level/chunk/ChunkGeneratorStructureState.java
++++ b/net/minecraft/world/level/chunk/ChunkGeneratorStructureState.java
+@@ -38,7 +38,7 @@ public class ChunkGeneratorStructureState {
+     private final long levelSeed;
+     private final long concentricRingsSeed;
+     private final Map<Structure, List<StructurePlacement>> placementsForStructure = new Object2ObjectOpenHashMap<>();
+-    private final Map<ConcentricRingsStructurePlacement, CompletableFuture<List<ChunkPos>>> ringPositions = new Object2ObjectArrayMap<>();
++    private final Map<ConcentricRingsStructurePlacement, com.dreamserver.world.StructureRings> ringPositions = new Object2ObjectArrayMap<>();
+     private boolean hasGeneratedPositions;
+     private final ChunkPos origin;
+     private final List<Holder<StructureSet>> possibleStructureSets;
+@@ -171,15 +171,15 @@ public class ChunkGeneratorStructureState {
+         });
+     }
+ 
+-    private CompletableFuture<List<ChunkPos>> generateRingPositions(final Holder<StructureSet> structureSet, final ConcentricRingsStructurePlacement placement) {
++    private com.dreamserver.world.StructureRings generateRingPositions( // DreamServer - look for the biome of a place when a chunk near it asks
++        final Holder<StructureSet> structureSet, final ConcentricRingsStructurePlacement placement) {
+         if (placement.count() == 0) {
+-            return CompletableFuture.completedFuture(List.of());
++            return new com.dreamserver.world.StructureRings(Runnable::run); // DreamServer
+         }
+ 
+-        Stopwatch stopwatch = Stopwatch.createStarted(Util.TICKER);
+         int distance = placement.distance();
+         int count = placement.count();
+-        List<CompletableFuture<ChunkPos>> tasks = new ArrayList<>(count);
++        com.dreamserver.world.StructureRings tasks = new com.dreamserver.world.StructureRings(Util.backgroundExecutor().forName("structureRings")); // DreamServer
+         int spread = placement.spread();
+         HolderSet<Biome> preferredBiomes = placement.preferredBiomes();
+         RandomSource random = RandomSource.create();
+@@ -199,15 +199,16 @@ public class ChunkGeneratorStructureState {
+             int initialX = (int)Math.round(Math.cos(angle) * dist);
+             int initialZ = (int)Math.round(Math.sin(angle) * dist);
+             RandomSource biomeSearchGenerator = random.fork();
++            // DreamServer start - look for the biome of a place when a chunk near it asks
+             tasks.add(
+-                CompletableFuture.supplyAsync(
++                    initialX, initialZ,
+                     () -> {
+                         Pair<BlockPos, Holder<Biome>> closestBiome = this.biomeSource
+                             .findBiomeHorizontal(
+                                 SectionPos.sectionToBlockCoord(initialX, 8),
+                                 0,
+                                 SectionPos.sectionToBlockCoord(initialZ, 8),
+-                                112,
++                                com.dreamserver.world.StructureRings.SEARCH,
+                                 preferredBiomes::contains,
+                                 biomeSearchGenerator,
+                                 this.randomState
+@@ -216,12 +217,11 @@ public class ChunkGeneratorStructureState {
+                             BlockPos position = closestBiome.getFirst();
+                             return new ChunkPos(SectionPos.blockToSectionCoord(position.getX()), SectionPos.blockToSectionCoord(position.getZ()));
+                         } else {
+-                            return new ChunkPos(initialX, initialZ);
++                            return null;
+                         }
+-                    },
+-                    Util.backgroundExecutor().forName("structureRings")
+-                )
++                    }
+             );
++            // DreamServer end
+             angle += (Math.PI * 2) / spread;
+             if (++positionInCircle == spread) {
+                 circle++;
+@@ -232,11 +232,7 @@ public class ChunkGeneratorStructureState {
+             }
+         }
+ 
+-        return Util.sequence(tasks).thenApply(ringPositions -> {
+-            double elapsedSeconds = stopwatch.stop().elapsed(TimeUnit.MILLISECONDS) / 1000.0;
+-            LOGGER.debug("Calculation for {} took {}s", structureSet, elapsedSeconds);
+-            return ringPositions;
+-        });
++        return tasks; // DreamServer
+     }
+ 
+     public ChunkPos getDimensionOrigin() {
+@@ -251,10 +247,16 @@ public class ChunkGeneratorStructureState {
+     }
+ 
+     public @Nullable List<ChunkPos> getRingPositionsFor(final ConcentricRingsStructurePlacement placement) {
++        // DreamServer start - look for the biome of a place when a chunk near it asks
++        com.dreamserver.world.StructureRings result = this.dreamRings(placement);
++        return result != null ? result.all() : null;
++    }
++
++    public com.dreamserver.world.@Nullable StructureRings dreamRings(final ConcentricRingsStructurePlacement placement) {
+         this.ensureStructuresGenerated();
+-        CompletableFuture<List<ChunkPos>> result = this.ringPositions.get(placement);
+-        return result != null ? result.join() : null;
++        return this.ringPositions.get(placement);
+     }
++    // DreamServer end
+ 
+     public List<StructurePlacement> getPlacementsForStructure(final Holder<Structure> structure) {
+         this.ensureStructuresGenerated();
+diff --git a/net/minecraft/world/level/levelgen/structure/placement/ConcentricRingsStructurePlacement.java b/net/minecraft/world/level/levelgen/structure/placement/ConcentricRingsStructurePlacement.java
+index 8d79996e1f195e596091774490a570c856b3ee35..89c5a47329450ce8234f0ada57e33751988f61db 100644
+--- a/net/minecraft/world/level/levelgen/structure/placement/ConcentricRingsStructurePlacement.java
++++ b/net/minecraft/world/level/levelgen/structure/placement/ConcentricRingsStructurePlacement.java
+@@ -92,8 +92,10 @@ public class ConcentricRingsStructurePlacement extends AbstractSpreadingStructur
+ 
+     @Override
+     protected boolean isPlacementChunk(final ChunkGeneratorStructureState generatorState, final int sourceX, final int sourceZ) {
+-        List<ChunkPos> positions = generatorState.getRingPositionsFor(this);
+-        return positions != null && positions.contains(new ChunkPos(sourceX, sourceZ));
++        // DreamServer start - only look for the biome of the places near this chunk
++        com.dreamserver.world.StructureRings positions = generatorState.dreamRings(this);
++        return positions != null && positions.contains(sourceX, sourceZ);
++        // DreamServer end
+     }
+ 
+     @Override

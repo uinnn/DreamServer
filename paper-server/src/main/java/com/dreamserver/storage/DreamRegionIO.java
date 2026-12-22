@@ -1,6 +1,7 @@
 package com.dreamserver.storage;
 
 import ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO;
+import ca.spottedleaf.moonrise.patches.nbt_rw.FastNBTParser;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -27,16 +28,59 @@ public final class DreamRegionIO {
             return null;
         }
         if (payload[0] == LucidChunks.PAYLOAD_TYPE) {
-            // skeleton NBT whose sections point at the already decoded containers
-            final ByteArrayOutputStream skeleton = new ByteArrayOutputStream(16384);
-            net.minecraft.nbt.NbtIo.write(LucidChunks.decode(payload, false), new DataOutputStream(skeleton));
-            return new DataInputStream(new ByteArrayInputStream(skeleton.toByteArray()));
+            return new LucidSource(payload);
         }
         final RegionFileVersion version = RegionFileVersion.fromId(payload[0] & 0x7F);
         if (version == null) {
             throw new IOException("Chunk " + pos + " uses unknown compression " + (payload[0] & 0xFF));
         }
         return new DataInputStream(version.wrap(new ByteArrayInputStream(payload, 1, payload.length - 1)));
+    }
+
+    /** The chunk of a stream given by {@link #read}. Lucid chunks skip the bytes. */
+    public static CompoundTag readTag(final DataInputStream in) throws IOException {
+        return in instanceof LucidSource lucid ? LucidChunks.decode(lucid.payload, false) : FastNBTParser.nbtIoRead(in);
+    }
+
+    /** A Lucid chunk. Whoever reads the bytes, and not {@link #readTag}, gets complete NBT. */
+    public static final class LucidSource extends DataInputStream {
+        private final byte[] payload;
+
+        private LucidSource(final byte[] payload) {
+            super(new java.io.InputStream() {
+                private @Nullable ByteArrayInputStream nbt;
+
+                private ByteArrayInputStream nbt() throws IOException {
+                    if (this.nbt == null) {
+                        final ByteArrayOutputStream out = new ByteArrayOutputStream(65536);
+                        net.minecraft.nbt.NbtIo.write(LucidChunks.decode(payload, true), new DataOutputStream(out));
+                        this.nbt = new ByteArrayInputStream(out.toByteArray());
+                    }
+                    return this.nbt;
+                }
+
+                @Override
+                public int read() throws IOException {
+                    return this.nbt().read();
+                }
+
+                @Override
+                public int read(final byte[] to, final int offset, final int length) throws IOException {
+                    return this.nbt().read(to, offset, length);
+                }
+
+                @Override
+                public long skip(final long bytes) throws IOException {
+                    return this.nbt().skip(bytes);
+                }
+
+                @Override
+                public int available() throws IOException {
+                    return this.nbt().available();
+                }
+            });
+            this.payload = payload;
+        }
     }
 
     /** Output for one chunk: on close, the compression byte + compressed data are appended to the container. */

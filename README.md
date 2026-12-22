@@ -23,7 +23,7 @@
 | 🌐 Threads de rede com 60 jogadores juntos | **−50% a −64% de CPU** | envio agrupado, buffer único e compressão compartilhada |
 | ⚙️ Tick com 400 cadeias de funis | **−75%** (5,88 → 1,47 ms) | blocos decorativos |
 | 🐄 Tick com 2000 mobs longe de jogadores | **−19%** (16,5 → 13,3 ms) | mobs distantes pensam menos (DAB) |
-| 💾 Salvar e carregar um chunk | **5,4× e 9× mais rápido** | formato Lucid |
+| 💾 Salvar e carregar um chunk | **5,6× e 3,5× mais rápido** | formato Lucid |
 | 📦 Tamanho do mundo no disco | **−40%** (62 → 37 MiB) | arquivos sem espaço vazio (`.dreg`) |
 
 **Funciona no Paper, funciona aqui.** Com a configuração de fábrica, o jogo se comporta como no Paper. As opções que mudam alguma coisa
@@ -88,7 +88,7 @@ vêm desligadas, e você liga só o que quiser em um único arquivo, o `dream.ym
 | `zstd` com dicionário treinado no seu mundo | salvar **6,2×** e ler **2,7×** mais rápido, quase o mesmo tamanho | desligado |
 | `zstd` nível 6 | **−10%** de tamanho, ainda 2× mais rápido para salvar | desligado |
 | Arquivos `.dreg`, sem espaço vazio | **62 → 37 MiB (−40%)**; salvar −41% de tempo com zstd, ler +3 a 5% | desligado |
-| Formato Lucid | salvar **5,4×** (454 → 85 µs) e carregar **9×** (447 → 50 µs) mais rápido, −10% de tamanho | desligado |
+| Formato Lucid | salvar **5,6×** (2520 → 448 µs) e carregar **3,5×** (1101 → 318 µs) mais rápido que o Paper, com o arquivo e a luz | desligado |
 | Camada fria para regiões paradas | 81,6 → 57,4 MB (−30%) | desligado |
 | Não salvar luz e heightmaps | −18% por chunk; a luz é recalculada ao carregar | desligado |
 | Podar chunks que ninguém visitou | 1979 de 15.671 chunks removidos no mundo de teste | desligado |

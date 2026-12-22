@@ -124,7 +124,7 @@ Moonrise reilumina o chunk ao carregar; heightmaps ausentes são recalculados pe
   (arquivo −3%); no `.dreg` o ganho é integral.
 - **Correção:** depois de recarregar, a luz recalculada foi idêntica à original em todos os chunks cujos blocos eram
   iguais (0 valores de luz diferentes).
-- **Custo:** cada chunk é reiluminado ao carregar (CPU extra no carregamento; não medido ainda).
+- **Custo:** cada chunk é reiluminado ao carregar: ~900 µs de CPU por chunk no Palecrest, mais que todo o resto do carregamento.
 
 ## Podar chunks virgens (opcional, mais agressivo)
 No boot, antes de carregar os mundos, chunks gerados onde nenhum jogador ficou por perto são apagados de `region`,
@@ -175,7 +175,15 @@ overrides:
     container: dream      # obrigatório
     chunk-format: lucid   # padrão nbt
 ```
-- **Medido (`/dream region lucidbench`):** salvar 5,4× mais rápido, carregar 9× mais rápido, disco −10%.
+- **Medido no Palecrest (1200 chunks completos, com o arquivo e a luz, contra Anvil + deflate do Paper):** salvar
+  2520 → 448 µs (**5,6×**), carregar 1101 → 318 µs (**3,5×**). No servidor inteiro, carregar os 31 mil chunks do mundo usa
+  cerca de 2,2× menos CPU: o resto do carregamento não é armazenamento. Antes esta página dizia 9×, que era só a conversão dos blocos.
+- **Disco, mundo inteiro (31.189 chunks), com a luz guardada:** 197,1 MB em `.mca` → 97,3 MB (**−51%**); com a camada
+  fria, 79,4 MB (**−60%**). Vale treinar um dicionário depois de mudar para Lucid (`/dream region train`): −4%.
+- **Deixe `drop-light` desligado com Lucid.** Economiza 6% de disco, mas refazer a luz custa ~900 µs por chunk, três vezes
+  tudo o que o Lucid gasta para carregar.
+- **Quem lê um chunk que ainda espera para ser gravado** recebe uma cópia dos blocos. Até a versão 6243d25 ele os levava embora,
+  e o chunk era gravado sem blocos.
 - **Conversão automática:** com `lucid`, cada chunk vira Lucid quando é salvo; com `nbt`, os chunks Lucid voltam a NBT
   quando o mundo carrega (o mundo volta a abrir no Paper puro depois de `container: anvil`).
 - **Conversão manual:** `/dream region convert lucid` agenda a conversão do mundo inteiro para o próximo boot (antes de

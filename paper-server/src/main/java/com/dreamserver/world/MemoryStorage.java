@@ -71,9 +71,9 @@ public final class MemoryStorage {
         return original == null ? null : original.copy();
     }
 
-    public void write(final int x, final int z, final @Nullable CompoundTag tag) {
+    public void write(final int x, final int z, final @Nullable CompoundTag given) {
         final boolean chunk = this.type.equals("chunk");
-        if (tag != null && chunk) com.dreamserver.storage.LucidChunks.materialize(tag); // plain data, whatever the format on disk is
+        final CompoundTag tag = given != null && chunk ? com.dreamserver.storage.LucidChunks.materialize(given) : given; // plain data, whatever the format on disk is
         // the same as the model: nothing to keep, light is made again when it is needed
         if (tag == null ? !this.type.equals("entities") || this.model.entities(x, z) == null : chunk && this.model.same(x, z, tag)) this.saved.remove(ChunkPos.pack(x, z));
         else this.saved.put(ChunkPos.pack(x, z), tag == null ? NOTHING : tag);
