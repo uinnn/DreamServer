@@ -60,6 +60,8 @@ serviço que só responde qual é o IP de quem chama (`checkip.amazonaws.com`, d
 que você escreveu e nada é perguntado.
 
 - Os primeiros bytes da conexão dizem se é um navegador ou o jogo. Quem joga não é afetado.
+- O servidor só atende as páginas do profiler (`/`, `/api/` e os arquivos do site). Qualquer outro pedido segue para os plugins que
+  também usam esta porta, como a hospedagem do resource pack.
 - Não funciona se a host só deixar passar o protocolo do Minecraft, se um firewall só aceitar conexões do proxy ou com
   `proxy-protocol` ligado.
 - A conexão é `http`, sem criptografia. No máximo 64 ao mesmo tempo, e elas contam em `network.per-address`.

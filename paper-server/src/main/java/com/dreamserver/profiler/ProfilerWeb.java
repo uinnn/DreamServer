@@ -128,8 +128,17 @@ public final class ProfilerWeb {
         return given != null && MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** Whether a path is a page of the viewer. On the port of the game the others belong to plugins. */
+    public static boolean serves(final String path) {
+        if (path.equals("/") || path.startsWith("/api/")) return true;
+        return path.startsWith("/") && STATIC.matcher(path.substring(1)).matches()
+            && ProfilerWeb.class.getClassLoader().getResource("profiler-web/" + path.substring(1)) != null;
+    }
+
     private static void handle(final HttpExchange exchange) throws IOException {
         try (exchange) {
+            // the next request of this browser may be for a plugin, and who gets a connection is decided only once
+            if (gamePort()) exchange.getResponseHeaders().set("Connection", "close");
             if (exchange.getRequestMethod().equals("POST") && exchange.getRequestURI().getPath().startsWith("/api/control/")) {
                 control(exchange, exchange.getRequestURI().getPath().substring("/api/control/".length()));
                 return;

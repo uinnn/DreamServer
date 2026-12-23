@@ -1,5 +1,6 @@
 package com.dreamserver.network;
 
+import com.dreamserver.profiler.ProfilerWeb;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -21,13 +22,14 @@ import org.jspecify.annotations.Nullable;
 /**
  * Lets a browser open the profiler viewer on the port of the game (profiler.web.game-port). The first bytes of a connection
  * tell who it is: a browser starts with "GET " or "POST ", which can never be the start of the game's handshake. The bytes of
- * a browser are passed on to the viewer, which then only listens inside this machine. Players lose this handler with their
- * first packet. One per connection, network thread only.
+ * a browser are passed on to the viewer, which then only listens inside this machine. Only the pages of the viewer are taken:
+ * every other request goes on to the plugins that also serve HTTP on this port (resource packs, web editors). Players lose
+ * this handler with their first packet. One per connection, network thread only.
  */
 public final class WebOnGamePort extends ChannelInboundHandlerAdapter {
 
     private static final List<byte[]> STARTS = List.of("GET ".getBytes(StandardCharsets.US_ASCII), "POST ".getBytes(StandardCharsets.US_ASCII));
-    private static final int MAX_OPEN = 64, IDLE_SECONDS = 60;
+    private static final int MAX_OPEN = 64, IDLE_SECONDS = 60, MAX_LINE = 8192;
     private static final AtomicInteger OPEN = new AtomicInteger();
 
     /** Where the viewer listens; null while the option is off. */
@@ -59,6 +61,17 @@ public final class WebOnGamePort extends ChannelInboundHandlerAdapter {
         return Boolean.FALSE;
     }
 
+    /** The path a browser asks for, without the query; empty when there is none, null when more bytes are needed. */
+    static @Nullable String path(final ByteBuf bytes) {
+        final int from = bytes.readerIndex(), end = from + Math.min(bytes.readableBytes(), MAX_LINE);
+        final int start = bytes.indexOf(from, end, (byte) ' ') + 1; // after "GET " or "POST "
+        for (int i = start; i < end; i++) {
+            final byte b = bytes.getByte(i);
+            if (b == ' ' || b == '?' || b == '\r' || b == '\n') return bytes.toString(start, i - start, StandardCharsets.US_ASCII);
+        }
+        return end - from == MAX_LINE ? "" : null;
+    }
+
     @Override
     public void channelRead(final ChannelHandlerContext ctx, final Object msg) {
         if (!(msg instanceof final ByteBuf bytes)) {
@@ -69,7 +82,9 @@ public final class WebOnGamePort extends ChannelInboundHandlerAdapter {
         if (this.opening) return;
         final Boolean browser = browser(this.first);
         if (browser == null) return;
-        if (browser) {
+        final String path = browser ? path(this.first) : "";
+        if (path == null) return;
+        if (browser && ProfilerWeb.serves(path)) {
             this.open(ctx);
         } else {
             ctx.pipeline().remove(this); // handlerRemoved passes the bytes on
