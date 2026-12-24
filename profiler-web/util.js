@@ -1,6 +1,7 @@
 // Formatting and small page pieces shared by every page.
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-export const fmt = (n, d = 1) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString("pt-BR", { maximumFractionDigits: d, minimumFractionDigits: 0 }));
+const formats = []; // one per number of digits: making a formatter is the slow part
+export const fmt = (n, d = 1) => (n == null || isNaN(n) ? "–" : (formats[d] ||= new Intl.NumberFormat("pt-BR", { maximumFractionDigits: d, minimumFractionDigits: 0 })).format(Number(n)));
 export const pct = (f, d = 1) => fmt(f * 100, d) + "%";
 export const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 export const sum = (a) => a.reduce((x, y) => x + y, 0);

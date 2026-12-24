@@ -238,6 +238,8 @@ tema claro e escuro).
   carregados, o que fez (do mais caro ao mais barato), custo por segundo, CPU por assunto, eventos que provoca e threads.
 - **Relatório para IA**: um texto com o pedido, faixas do que é normal, diagnóstico, CPU por assunto, entidades, plugins,
   eventos, picos e as configurações que podem ser mudadas. Sem nomes de jogadores, mundos e coordenadas, a não ser que se marque.
+  A opção **completo** (`ai-full.js`) leva todas as threads com todos os métodos, a árvore de chamadas a partir de 1% e as listas inteiras.
+  Fica grande: baixe o `.md` e anexe. O que ainda falta está no JSON do botão Exportar.
 - **Como é medido**: `EventStats` conta os eventos dos ticks medidos; a pilha de quem disparou é lida nas 8 primeiras vezes
   e depois em 1 de cada 64. O tempo de um ouvinte ou tarefa é próprio: o que rodou dentro dele conta só para quem rodou.
 - **Qual tick é medido** é sorteado dentro de cada grupo de `profiler.instrument-every`. Antes era sempre o mesmo da

@@ -101,8 +101,9 @@ export function renderModules(el, r, o) {
   if (m.counters.length) table($("o-counters"), [{ label: "Contador", value: (c) => c[0], html: (c) => `<b>${esc(c[0])}</b>${helpText(m.help(c[0]))}` }, { label: "Total", num: 1, value: (c) => c[1], html: (c) => fmt(c[1], 0) }, ...(m.count ? [{ label: `Por ${esc(m.unit)}`, num: 1, value: (c) => c[1] / m.count, html: (c) => fmt(c[1] / m.count, 2) }] : [])], m.counters);
 }
 
-/** Sections for the text for an AI: [{ title, lines }]. */
-export function moduleSections(r, tableOf) {
+/** Sections for the text for an AI: [{ title, lines }]. full: whole lists. */
+export function moduleSections(r, tableOf, full) {
+  const top = (list, n) => (full ? list : list.slice(0, n));
   return modulesOf(r).map((m) => {
     const total = sum(m.stages.map((s) => s.total)), each = (v) => ms(m.count ? v / m.count : v), names = byName(m), lines = [], used = new Set();
     const note = (name) => { const e = find(m.explain, name); if (e) used.add(e); };
@@ -112,15 +113,15 @@ export function moduleSections(r, tableOf) {
     if (!m.exact) lines.push("", "Esta gravação não mediu as etapas, só contexto, valores e amostras de CPU.");
     if (m.count) lines.push("", `${m.per[0]}: ${fmt(m.count, 0)}. Tempo medido por ${m.unit}: ${ms(total / m.count)}.`);
     block("Contexto", ["Dado", "Valor"], m.context);
-    names.slice(0, 25).forEach((s) => note(s.name));
-    block(`Etapas (as 25 de maior tempo próprio, de ${names.length}; próprio = sem as etapas de dentro)`, ["Etapa", "Parte", `Próprio${m.count ? ` por ${m.unit}` : ""}`, `Total${m.count ? ` por ${m.unit}` : ""}`, "Vezes", "Cada vez", "Pior"], names.slice(0, 25).map((s) => [s.name, pct(s.own / Math.max(1e-9, total)), each(s.own), each(s.total), fmt(s.calls, 0), ns((s.total / s.calls) * 1e6), ms(s.max)]));
-    for (const g of m.groups) { const all = sum(g.rows.map((x) => x.total)); note(g.kind); block(`Por ${g.kind}`, ["Nome", "Parte", "Vezes", "Cada vez", "Pior"], g.rows.slice(0, 20).map((x) => [x.name, pct(x.total / Math.max(1e-9, all)), fmt(x.calls, 0), ms(x.total / Math.max(1, x.calls)), ms(x.max)])); }
+    top(names, 25).forEach((s) => note(s.name));
+    block(`Etapas (${full ? `todas as ${names.length}` : `as 25 de maior tempo próprio, de ${names.length}`}; próprio = sem as etapas de dentro)`, ["Etapa", "Parte", `Próprio${m.count ? ` por ${m.unit}` : ""}`, `Total${m.count ? ` por ${m.unit}` : ""}`, "Vezes", "Cada vez", "Pior"], top(names, 25).map((s) => [s.name, pct(s.own / Math.max(1e-9, total)), each(s.own), each(s.total), fmt(s.calls, 0), ns((s.total / s.calls) * 1e6), ms(s.max)]));
+    for (const g of m.groups) { const all = sum(g.rows.map((x) => x.total)); note(g.kind); block(`Por ${g.kind}`, ["Nome", "Parte", "Vezes", "Cada vez", "Pior"], top(g.rows, 20).map((x) => [x.name, pct(x.total / Math.max(1e-9, all)), fmt(x.calls, 0), ms(x.total / Math.max(1, x.calls)), ms(x.max)])); }
     m.gauges.forEach((g) => note(g.name));
     block("Valores lidos a cada segundo", ["Valor", "Média", "Menor", "Maior"], m.gauges.map((g) => [g.name, ...[g.avg, g.min, g.max].map((v) => `${fmt(v, 2)} ${g.unit}`)]));
     m.counters.forEach(([n]) => note(n));
-    block("Contadores", ["Contador", "Total"], m.counters.slice(0, 30).map(([n, v]) => [n, fmt(v, 0)]));
+    block("Contadores", ["Contador", "Total"], top(m.counters, 30).map(([n, v]) => [n, fmt(v, 0)]));
     m.cpuParts.parts.forEach((p) => note(p.label));
-    block("CPU por parte do código (amostras de todas as threads, aproximado)", ["Parte", "CPU do servidor", "Métodos que mais pesam"], m.cpuParts.parts.map((p) => [p.label, pct(p.samples / Math.max(1, m.cpuParts.total), 2), [...p.methods].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([f, v]) => `\`${splitFrame(f)[1]}\` ${pct(v / p.samples, 0)}`).join(", ")]));
+    block("CPU por parte do código (amostras de todas as threads, aproximado)", ["Parte", "CPU do servidor", "Métodos que mais pesam"], m.cpuParts.parts.map((p) => [p.label, pct(p.samples / Math.max(1, m.cpuParts.total), 2), top([...p.methods].sort((a, b) => b[1] - a[1]), 5).map(([f, v]) => `\`${splitFrame(f)[1]}\` ${pct(v / p.samples, 0)}`).join(", ")]));
     block("O que significa", ["Nome", "O que é", "Normal", "Como reduzir"], [...used].map((e) => [e[0], e[1], e[2] || "–", e[3] || "–"]));
     return { title: `Módulo: ${m.title}`, lines };
   });
